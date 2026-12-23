@@ -180,3 +180,58 @@ CREATE TABLE IF NOT EXISTS alerts_sent (
 );
 
 CREATE INDEX IF NOT EXISTS idx_alerts_sent_user ON alerts_sent(user_id, sent_at DESC);
+
+-- ─── Phase 3: RAG Knowledge Base ──────────────────────────────────────────────
+
+CREATE EXTENSION IF NOT EXISTS "vector";
+
+CREATE TABLE IF NOT EXISTS knowledge_documents (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    url TEXT NOT NULL UNIQUE,
+    title VARCHAR(500),
+    publisher VARCHAR(255),
+    published_at TIMESTAMPTZ,
+    license VARCHAR(128),
+    language VARCHAR(8) DEFAULT 'en',
+    crop VARCHAR(64),
+    state VARCHAR(128),
+    hazard VARCHAR(64),
+    document_type VARCHAR(32),
+    fetched_at TIMESTAMPTZ DEFAULT NOW(),
+    content_hash VARCHAR(64),
+    is_active BOOLEAN DEFAULT true
+);
+
+CREATE INDEX IF NOT EXISTS idx_knowledge_documents_crop ON knowledge_documents(crop) WHERE crop IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_knowledge_documents_state ON knowledge_documents(state) WHERE state IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_knowledge_documents_hazard ON knowledge_documents(hazard) WHERE hazard IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS knowledge_chunks (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    document_id UUID NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,
+    chunk_index INTEGER NOT NULL,
+    heading_path TEXT,
+    content TEXT NOT NULL,
+    embedding vector(1024),
+    token_count INTEGER,
+    metadata JSONB DEFAULT '{}',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_document ON knowledge_chunks(document_id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_embedding ON knowledge_chunks
+    USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_content_fts ON knowledge_chunks
+    USING gin(to_tsvector('english', content));
+
+CREATE TABLE IF NOT EXISTS rag_query_cache (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    query_hash VARCHAR(64) NOT NULL UNIQUE,
+    query_text TEXT NOT NULL,
+    language VARCHAR(8) DEFAULT 'en',
+    top_chunks JSONB DEFAULT '[]',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    expires_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '1 hour')
+);
+
+CREATE INDEX IF NOT EXISTS idx_rag_query_cache_hash ON rag_query_cache(query_hash);

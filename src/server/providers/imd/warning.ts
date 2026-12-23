@@ -12,9 +12,10 @@
  */
 
 import type { ResolvedLocation } from "../../core/models";
-import { providerError, type FetchLike } from "../types";
+import { providerError, type FetchLike, type AlertIngestionRecord } from "../types";
 import { normaliseSeverity, type Severity } from "./severity";
 import { getHazardType, getWarningText } from "./warningCodes";
+import { logger } from "../../logger";
 
 export interface ImdWarningRecord {
   id: string;
@@ -222,5 +223,22 @@ export class ImdWarningProvider {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * AlertIngestionSource interface.
+   *
+   * IMD's API is per-district (requires a districtId) and needs IP whitelisting,
+   * so there is no single global feed to poll. This returns an empty array;
+   * per-district ingestion must be wired separately when IMD_ENABLED is true
+   * and district IDs are configured. We never fabricate warnings.
+   */
+  async fetchAlerts(): Promise<AlertIngestionRecord[]> {
+    logger.warn(
+      "IMD fetchAlerts() called without district configuration — returning empty. " +
+        "IMD requires per-district polling (districtwarning?id={id}) and IP whitelisting.",
+      { provider: this.id }
+    );
+    return [];
   }
 }

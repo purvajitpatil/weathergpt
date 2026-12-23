@@ -51,6 +51,23 @@ class Database {
     }
   }
 
+  /** Run a callback inside a transaction. */
+  async transaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    if (!this.pool) throw new Error("Database unavailable: DATABASE_URL not configured");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await fn(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
   async runMigrations(): Promise<string[]> {
     if (!this.pool) return [];
     const applied: string[] = [];

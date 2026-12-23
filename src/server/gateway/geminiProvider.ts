@@ -1,8 +1,13 @@
 /**
- * WeatherGPT — Gemini LLM provider.
+ * WeatherGPT — Gemini LLM provider (Phase 2).
+ *
+ * Implements the OpenAI-compatible LLMProvider interface (messages-based) over
+ * the Google GenAI SDK. Accepts `messages[]` (system/user/assistant/tool) and
+ * maps them to the Gemini content format.
  */
+
 import { GoogleGenAI } from "@google/genai";
-import type { LLMProvider } from "./llmGateway";
+import type { LLMProvider, LLMGenerateOpts, LLMGenerateResult, LLMMessage, LLMToolCall } from "./llmGateway";
 import { LLMGatewayError } from "./llmGateway";
 
 export interface GeminiOptions {
@@ -32,14 +37,7 @@ export class GeminiProvider implements LLMProvider {
     return this.client !== null;
   }
 
-  async generate(opts: {
-    model: string;
-    system: string;
-    user: string;
-    mimeType?: "text/plain" | "application/json";
-    responseSchema?: unknown;
-    timeoutMs?: number;
-  }): Promise<{ text: string; model: string; usage?: { inputTokens?: number; outputTokens?: number } }> {
+  async generate(opts: LLMGenerateOpts): Promise<LLMGenerateResult> {
     if (!this.client) {
       throw new LLMGatewayError("Gemini provider not initialized (missing GEMINI_API_KEY)", "provider", false);
     }
@@ -48,16 +46,26 @@ export class GeminiProvider implements LLMProvider {
     const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 30_000);
 
     try {
+      const system = opts.messages.find((m) => m.role === "system")?.content ?? "";
+      const contents = opts.messages
+        .filter((m) => m.role !== "system")
+        .map((m) => ({
+          role: m.role === "tool" ? "function" : m.role,
+          parts: [{ text: m.content ?? "" }],
+        }));
+
       const config: Record<string, unknown> = {};
-      if (opts.system) config.systemInstruction = opts.system;
+      if (system) config.systemInstruction = system;
       if (opts.mimeType === "application/json") {
         config.responseMimeType = "application/json";
         if (opts.responseSchema) config.responseSchema = opts.responseSchema;
       }
+      if (opts.temperature !== undefined) config.temperature = opts.temperature;
+      if (opts.maxTokens) config.maxOutputTokens = opts.maxTokens;
 
       const resp = await this.client.models.generateContent({
         model: opts.model,
-        contents: opts.user,
+        contents,
         config,
       });
 
@@ -65,7 +73,6 @@ export class GeminiProvider implements LLMProvider {
       if (!text) {
         throw new LLMGatewayError("Gemini returned an empty response", "transport", true);
       }
-      // strip markdown code fences if present
       const cleaned = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
       const usage = resp.usageMetadata
         ? {

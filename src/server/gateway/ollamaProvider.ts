@@ -1,31 +1,25 @@
 /**
- * WeatherGPT — Ollama LLM provider.
+ * WeatherGPT — Ollama LLM provider (Phase 2).
  *
  * Ollama provides a local API for running open-source LLMs.
  * API: http://localhost:11434/api
  * Docs: https://github.com/ollama/ollama/blob/main/docs/api.md
  *
- * Use cases:
- * - Local development without external API keys
- * - Private deployment (no data leaves the server)
- * - Fallback when Gemini/OpenRouter is unavailable
- * - SIH demo showing self-hosted AI capability
+ * OpenAI-compatible-ish generate endpoint. Supports tool calling via the
+ * `tools` option passed as `format` + tool schema in options (Ollama
+ * 0.5+ native tool calling).
  *
- * Architecture:
- *   WeatherGPT → LLMGateway → OllamaProvider → Ollama → Local model
+ * Recommended local models (sized to hardware):
+ *   - Qwen3-4B (4GB RAM) — strong multilingual / Indian-language reasoning
+ *   - Qwen3-8B (8GB RAM) — better general capability
+ *   - Llama-3.1-8B (8GB RAM) — good general purpose
+ *   - Phi-3-mini (4GB RAM) — lightweight, fast
  *
- * Supported models (recommended for weather):
- * - llama3.1 (8B) — good general quality
- * - mistral (7B) — fast, good for structured output
- * - phi3 (3.8B) — lightweight, fast inference
+ * Set OLLAMA_MODEL to select. Default: Qwen3-4B.
  */
-import type { LLMProvider } from "./llmGateway";
-import { LLMGatewayError } from "./llmGateway";
 
-export interface OllamaOptions {
-  baseUrl?: string;
-  model?: string;
-}
+import type { LLMProvider, LLMGenerateOpts, LLMGenerateResult, LLMMessage, LLMToolCall } from "./llmGateway";
+import { LLMGatewayError } from "./llmGateway";
 
 interface OllamaGenerateRequest {
   model: string;
@@ -36,6 +30,9 @@ interface OllamaGenerateRequest {
   options?: {
     temperature?: number;
     num_predict?: number;
+    seed?: number;
+    tool_choice?: string;
+    tools?: unknown;
   };
 }
 
@@ -51,6 +48,11 @@ interface OllamaTagsResponse {
   models: Array<{ name: string; size: number; modified_at: string }>;
 }
 
+export interface OllamaOptions {
+  baseUrl?: string;
+  model?: string;
+}
+
 export class OllamaProvider implements LLMProvider {
   readonly id = "ollama";
   private baseUrl: string;
@@ -58,9 +60,8 @@ export class OllamaProvider implements LLMProvider {
   private available: boolean = false;
 
   constructor(opts: OllamaOptions = {}) {
-    this.baseUrl = opts.baseUrl ?? "http://localhost:11434";
-    this.model = opts.model ?? "llama3.1:8b";
-    // Check availability asynchronously
+    this.baseUrl = opts.baseUrl ?? process.env.OLLAMA_BASE_URL ?? "http://localhost:11434";
+    this.model = opts.model ?? process.env.OLLAMA_MODEL ?? "qwen3:4b";
     this.checkAvailability().catch(() => {
       this.available = false;
     });
@@ -84,36 +85,49 @@ export class OllamaProvider implements LLMProvider {
     return this.available;
   }
 
-  async generate(opts: {
-    model: string;
-    system: string;
-    user: string;
-    mimeType?: "text/plain" | "application/json";
-    responseSchema?: unknown;
-    timeoutMs?: number;
-  }): Promise<{ text: string; model: string; usage?: { inputTokens?: number; outputTokens?: number } }> {
+  async generate(opts: LLMGenerateOpts): Promise<LLMGenerateResult> {
     if (!this.available) {
       throw new LLMGatewayError("Ollama is not available (not running or no models installed)", "provider", false);
     }
 
+    const model = opts.model ?? this.model;
     const timeoutMs = opts.timeoutMs ?? 30_000;
-    const request: OllamaGenerateRequest = {
-      model: opts.model || this.model,
-      prompt: opts.user,
-      system: opts.system,
-      stream: false,
-      options: {
-        temperature: 0.3, // Low temperature for factual responses
-        num_predict: 1024,
-      },
-    };
-
-    if (opts.mimeType === "application/json") {
-      request.format = "json";
-    }
-
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    // Build a single prompt from messages (Ollama /api/generate is non-chat).
+    const prompt = opts.messages
+      .map((m) => {
+        const prefix = m.role === "system" ? "System: " : m.role === "user" ? "User: " : "Assistant: ";
+        return `${prefix}${m.content}`;
+      })
+      .join("\n\n");
+
+    // Build tool schema for Ollama native tool calling (0.5+).
+    let toolSchema: string | undefined;
+    if (opts.tools && opts.tools.length > 0) {
+      toolSchema = JSON.stringify(
+        opts.tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          parameters: t.parameters,
+        }))
+      );
+    }
+
+    const request: OllamaGenerateRequest = {
+      model,
+      prompt,
+      system: opts.messages.find((m) => m.role === "system")?.content,
+      format: opts.mimeType === "application/json" || opts.responseSchema ? "json" : undefined,
+      stream: false,
+      options: {
+        temperature: opts.temperature ?? 0.3,
+        num_predict: opts.maxTokens,
+        ...(toolSchema ? { tools: toolSchema } : {}),
+        ...(opts.toolChoice === "required" ? { tool_choice: "required" } : {}),
+      },
+    };
 
     try {
       const res = await fetch(`${this.baseUrl}/api/generate`, {
@@ -133,12 +147,35 @@ export class OllamaProvider implements LLMProvider {
         throw new LLMGatewayError("Ollama returned empty response", "transport", true);
       }
 
+      // Attempt to extract tool calls from JSON response if tools were requested.
+      let toolCalls: LLMToolCall[] | undefined;
+      if (opts.tools && opts.tools.length > 0) {
+        try {
+          const parsed = JSON.parse(data.response);
+          if (parsed && typeof parsed === "object" && parsed.tool_calls) {
+            const calls = Array.isArray(parsed.tool_calls) ? parsed.tool_calls : [parsed.tool_calls];
+            toolCalls = calls.map((tc: unknown) => {
+              const t = tc as { name?: string; arguments?: unknown };
+              return {
+                id: crypto.randomUUID(),
+                type: "function",
+                function: { name: t.name ?? "", arguments: JSON.stringify(t.arguments ?? {}) },
+              };
+            });
+          }
+        } catch {
+          // not tool-calling JSON; treat as plain text
+        }
+      }
+
+      const text = toolCalls ? "" : data.response;
+
       return {
-        text: data.response,
-        model: data.model,
-        usage: data.eval_count
-          ? { inputTokens: 0, outputTokens: data.eval_count }
-          : undefined,
+        text,
+        model: data.model ?? model,
+        usage: data.eval_count ? { inputTokens: 0, outputTokens: data.eval_count } : undefined,
+        toolCalls,
+        finishReason: "stop",
       };
     } catch (err) {
       if ((err as Error).name === "AbortError") {

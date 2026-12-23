@@ -88,6 +88,18 @@ function maxPopForDay(fc: WeatherForecast | undefined, dayOffset: number): numbe
     .reduce((acc, h) => Math.max(acc, h.precipitationProbability ?? 0), 0);
 }
 
+function maxPopNext24h(fc: WeatherForecast | undefined, fromTimestamp?: string): number {
+  if (!fc) return 0;
+  const from = fromTimestamp ? new Date(fromTimestamp) : new Date();
+  const end = new Date(from.getTime() + 24 * 60 * 60 * 1000);
+  return fc.hourly
+    .filter((h) => {
+      const ht = new Date(h.time);
+      return ht >= from && ht < end;
+    })
+    .reduce((acc, h) => Math.max(acc, h.precipitationProbability ?? 0), 0);
+}
+
 function maxWind(fc: WeatherForecast | undefined, obs: WeatherObservation | undefined): number {
   return Math.max(
     obs?.windSpeedKmh ?? 0,
@@ -116,7 +128,7 @@ function buildEnv(obs?: WeatherObservation, fc?: WeatherForecast): ConditionEnv 
     tempMin: dayMinTemp(fc) ?? 0,
     humidity: humidity(obs, fc),
     popToday: maxPopForDay(fc, 0),
-    popTomorrow: maxPopForDay(fc, 1),
+    popTomorrow: maxPopNext24h(fc, obs?.timestamp),
     wind: maxWind(fc, obs),
   };
 }

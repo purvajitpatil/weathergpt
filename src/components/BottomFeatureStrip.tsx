@@ -96,7 +96,7 @@ export const BottomFeatureStrip: React.FC<BottomFeatureStripProps> = ({
           </div>
 
           <div className="text-[10px] text-[#4CAF50] mt-3 pt-2 border-t border-[#1F2A44] flex items-center gap-1 font-mono">
-            <span>● Dynamic LLM translation active</span>
+
           </div>
         </div>
 
@@ -385,7 +385,7 @@ export const BottomFeatureStrip: React.FC<BottomFeatureStripProps> = ({
                   <span className="text-[11px] font-bold text-white">User Interface</span>
                 </div>
                 <div className="text-[9px] text-[#8B95A8] leading-tight pl-5">
-                  Web Dashboard, Mobile PWA, Voice交互, Real-Time SSE Alerts, 8 Indic Languages
+                  Web Dashboard, Mobile PWA, Real-Time Alerts, 8 Indic Languages
                 </div>
               </div>
 

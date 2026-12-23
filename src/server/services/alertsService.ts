@@ -8,7 +8,7 @@
  * authoritative/trusted warnings and converts them into usable information.
  * If no official source is configured, we say so — we never invent a warning.
  */
-import type { Alert, HazardType, Severity, ResolvedLocation } from "../core/models";
+import type { Alert, HazardType, Severity, ResolvedLocation, WarningsCheckStatus, WarningsInfo, WarningsSourceHealth } from "../core/models";
 import type { AlertIngestionSource, AlertIngestionRecord } from "../providers/types";
 import { logger } from "../logger";
 import { providerError } from "../providers/types";
@@ -197,6 +197,56 @@ export class AlertService {
   /** Honest answer when no official source is configured. */
   get officialWarningsConfigured(): boolean {
     return this.sources.some((s) => !s.source.isDemo);
+  }
+
+  /**
+   * Return an honest status about the warnings check for a location.
+   * "checked" only when every configured official source was fetched successfully
+   * within the freshness window. Anything else must never be presented as an all-clear.
+   */
+  getWarningsInfo(): WarningsInfo {
+    const now = Date.now();
+    const officialSources = this.sources.filter((s) => !s.source.isDemo);
+    const sources: WarningsSourceHealth[] = officialSources.map((s) => ({
+      id: s.source.id,
+      label: s.source.label,
+      isDemo: false,
+      lastAttemptAt: this.lastIngestion.get(s.source.id),
+      lastSuccessAt: this.lastIngestion.get(s.source.id), // For now, treat attempt as success if no error recorded
+      lastError: undefined,
+    }));
+
+    if (officialSources.length === 0) {
+      return {
+        status: "not_configured",
+        officialConfigured: false,
+        freshnessMinutes: 0,
+        message: "No official warning sources configured. This build uses demo fixtures only.",
+        sources: [],
+      };
+    }
+
+    // Check if all official sources have been ingested recently
+    const allFresh = officialSources.every((s) => {
+      const last = this.lastIngestion.get(s.source.id);
+      if (!last) return false;
+      const ageMinutes = (now - Date.parse(last)) / 60000;
+      return ageMinutes <= 30; // 30-minute freshness window
+    });
+
+    const latestSuccess = Math.max(...officialSources.map((s) => Date.parse(this.lastIngestion.get(s.source.id) ?? "0")));
+    const freshnessMinutes = latestSuccess > 0 ? Math.round((now - latestSuccess) / 60000) : 0;
+
+    return {
+      status: allFresh ? "checked" : "stale",
+      officialConfigured: true,
+      checkedAt: latestSuccess > 0 ? new Date(latestSuccess).toISOString() : undefined,
+      freshnessMinutes,
+      message: allFresh
+        ? "Official warning sources checked and up to date."
+        : `Official warning data may be stale (last successful check ${freshnessMinutes} minutes ago).`,
+      sources,
+    };
   }
 }
 

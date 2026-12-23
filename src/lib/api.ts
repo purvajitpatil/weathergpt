@@ -171,22 +171,25 @@ export function mapWeatherToLocationWeather(data: WeatherDataPayload): LocationW
   const aqi = data.aqi;
   const sourceLabel = data.sources.find((s) => !s.isDemo)?.label ?? data.sources[0]?.label ?? '—';
   let aqiLabel: LocationWeather['aqiLabel'] = 'Good';
-  if ((aqi?.usAqi ?? 0) >= 301) aqiLabel = 'Severe';
-  else if ((aqi?.usAqi ?? 0) >= 201) aqiLabel = 'Unhealthy';
-  else if ((aqi?.usAqi ?? 0) >= 101) aqiLabel = 'Poor';
-  else if ((aqi?.usAqi ?? 0) >= 51) aqiLabel = 'Moderate';
+  if (aqi?.usAqi === undefined) {
+    aqiLabel = 'Unavailable';
+  } else if (aqi.usAqi >= 301) aqiLabel = 'Hazardous';
+  else if (aqi.usAqi >= 201) aqiLabel = 'Very Unhealthy';
+  else if (aqi.usAqi >= 151) aqiLabel = 'Unhealthy';
+  else if (aqi.usAqi >= 101) aqiLabel = 'USG';
+  else if (aqi.usAqi >= 51) aqiLabel = 'Moderate';
 
   return {
     city: data.location.name,
     state: data.location.state ?? '',
     country: data.location.country ?? 'India',
-    temp: Math.round(cur?.temperatureC ?? 0),
-    feelsLike: Math.round(cur?.feelsLikeC ?? cur?.temperatureC ?? 0),
+    temp: cur?.temperatureC !== undefined ? Math.round(cur.temperatureC) : undefined as any,
+    feelsLike: cur?.feelsLikeC !== undefined ? Math.round(cur.feelsLikeC) : cur?.temperatureC !== undefined ? Math.round(cur.temperatureC) : undefined as any,
     condition: cur?.weatherText ?? '—',
-    high: Math.round(daily?.tempMaxC ?? cur?.temperatureC ?? 0),
-    low: Math.round(daily?.tempMinC ?? cur?.temperatureC ?? 0),
-    humidity: Math.round(cur?.humidityPercent ?? 0),
-    windSpeed: Math.round(cur?.windSpeedKmh ?? 0),
+    high: daily?.tempMaxC !== undefined ? Math.round(daily.tempMaxC) : undefined as any,
+    low: daily?.tempMinC !== undefined ? Math.round(daily.tempMinC) : undefined as any,
+    humidity: cur?.humidityPercent !== undefined ? Math.round(cur.humidityPercent) : undefined as any,
+    windSpeed: cur?.windSpeedKmh !== undefined ? Math.round(cur.windSpeedKmh) : undefined as any,
     aqi: aqi?.usAqi ?? 0,
     aqiLabel,
     dataMode: data.mode,
@@ -263,9 +266,10 @@ export function mapAlertsToItems(alerts: ServerAlert[]): AlertItem[] {
 export function mapAqi(aqi?: ServerAqi): AQIData | null {
   if (!aqi || aqi.usAqi === undefined) return null;
   let label: AQIData['label'] = 'Good';
-  if (aqi.usAqi >= 301) label = 'Severe';
-  else if (aqi.usAqi >= 201) label = 'Unhealthy';
-  else if (aqi.usAqi >= 151) label = 'Poor';
+  if (aqi.usAqi >= 301) label = 'Hazardous';
+  else if (aqi.usAqi >= 201) label = 'Very Unhealthy';
+  else if (aqi.usAqi >= 151) label = 'Unhealthy';
+  else if (aqi.usAqi >= 101) label = 'USG';
   else if (aqi.usAqi >= 51) label = 'Moderate';
   return {
     value: aqi.usAqi,

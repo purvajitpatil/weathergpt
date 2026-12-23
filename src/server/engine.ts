@@ -28,6 +28,7 @@ import type {
   StructuredChatResponse,
   QueryUnderstanding,
   EvidenceItem,
+  WarningsInfo,
 } from "./core/models";
 
 export interface ChatAnswerData {
@@ -60,6 +61,7 @@ export interface EngineData {
   flood?: FloodData;
   elevation?: number;
   sources: { label: string; retrievedAt?: string; validUntil?: string; isDemo: boolean }[];
+  warningsInfo: WarningsInfo;
 }
 
 export interface EngineResult {
@@ -124,6 +126,7 @@ export class WeatherGPTEngine {
     const registry = getRegistry();
     const mode = registry.mode;
     const alerts = await this.opts.alerts.getActiveForLocation(location);
+    const warningsInfo = this.opts.alerts.getWarningsInfo();
 
     const needWeather = [
       "current_weather", "forecast", "precipitation", "temperature",
@@ -240,6 +243,7 @@ export class WeatherGPTEngine {
           : []),
         ...alerts.map((a) => ({ label: a.source, retrievedAt: a.createdAt, validUntil: a.expiresAt, isDemo: a.provenance.isDemo })),
       ],
+      warningsInfo,
     };
   }
 
@@ -291,6 +295,10 @@ export class WeatherGPTEngine {
     const current = data.current;
     if (!current) return null;
 
+    // Helper to format temperature values - show "unavailable" when missing
+    const fmtTemp = (v: number | undefined) => v !== undefined ? Math.round(v) : "unavailable";
+    const fmtNum = (v: number | undefined) => v !== undefined ? Math.round(v) : "unavailable";
+
     const base = {
       rainChance: data.forecast?.hourly?.[0]?.precipitationProbability,
       tempMax: data.forecast?.daily?.[0]?.tempMaxC,
@@ -310,19 +318,42 @@ export class WeatherGPTEngine {
     const pop = hourly?.precipitationProbability ?? 0;
     const followUpSuggestions = followUpsFor(u.intent);
 
+    // Build warning status text
+    const warningStatus = data.alerts.length === 0
+      ? (() => {
+          switch (data.warningsInfo.status) {
+            case "checked":
+              return `No active warnings for ${data.location.name} (last checked ${data.warningsInfo.freshnessMinutes}m ago). `;
+            case "stale":
+              return `Warning data may be stale for ${data.location.name} (last checked ${data.warningsInfo.freshnessMinutes}m ago). `;
+            case "unavailable":
+              return `Warning data is currently unavailable for ${data.location.name}. `;
+            case "not_configured":
+            default:
+              return `Official warning sources not configured for ${data.location.name}. `;
+          }
+        })()
+      : '';
+
     switch (u.intent) {
       case "current_weather":
-      case "temperature":
+      case "temperature": {
+        const temp = current.temperatureC;
+        const feelsLike = current.feelsLikeC ?? current.temperatureC;
+        const humidity = current.humidityPercent;
+        const wind = current.windSpeedKmh;
+        const condition = current.weatherText ?? "";
         return {
-          answer: `${alertLead}Currently at ${data.location.name}: **${Math.round(current.temperatureC ?? 0)}°C** (feels like **${Math.round(current.feelsLikeC ?? current.temperatureC ?? 0)}°C**), ${current.weatherText ?? ""}. Humidity **${Math.round(current.humidityPercent ?? 0)}%**, wind **${Math.round(current.windSpeedKmh ?? 0)} km/h**.`,
+          answer: `${warningStatus}Currently at ${data.location.name}: **${fmtTemp(temp)}°C** (feels like **${fmtTemp(feelsLike)}°C**), ${condition}. Humidity **${fmtNum(humidity)}%**, wind **${fmtNum(wind)} km/h**.`,
           language: u.language,
           severity: severityFromEvidence(context),
           recommendation: data.alerts[0]
             ? `Follow the active ${data.alerts[0].severity} advisory for ${data.location.name}.`
-            : "No active official warnings for this location.",
+            : this.buildRecommendation(current, data.aqi, data.risk, data.forecast?.daily?.[0]),
           followUpSuggestions,
           statistics: base,
         };
+      }
       case "precipitation":
       case "event_weather": {
         const rainAnswer =
@@ -332,7 +363,7 @@ export class WeatherGPTEngine {
             ? `There is a **moderate chance of rain** (about **${Math.round(pop)}%**) for ${data.location.name}.`
             : `Rain is **unlikely** in the near term (about **${Math.round(pop)}%** probability).`;
         return {
-          answer: `${alertLead}${rainAnswer}${riskSentence(data.risk)}`,
+          answer: `${warningStatus}${rainAnswer}${riskSentence(data.risk)}`,
           language: u.language,
           severity: severityFromEvidence(context),
           recommendation:
@@ -458,22 +489,35 @@ export class WeatherGPTEngine {
 
     let answer: string;
     if (u.intent === "agriculture") {
-      answer = `${alertLead}To give a crop-specific advisory I need the crop stage. Based on current data for ${data.location.name}: **${current?.weatherText ?? "conditions"}**, humidity **${Math.round(current?.humidityPercent ?? 0)}%**, max **${Math.round(data.forecast?.daily?.[0]?.tempMaxC ?? 0)}°C**${data.risk ? `, heavy-rain risk score **${data.risk.riskScore}/100**` : ""}.`;
+      const fmtTemp = (v: number | undefined) => v !== undefined ? Math.round(v) : "unavailable";
+      const fmtNum = (v: number | undefined) => v !== undefined ? Math.round(v) : "unavailable";
+      answer = `${alertLead}To give a crop-specific advisory I need the crop stage. Based on current data for ${data.location.name}: **${current?.weatherText ?? "conditions"}**, humidity **${fmtNum(current?.humidityPercent)}%**, max **${fmtTemp(data.forecast?.daily?.[0]?.tempMaxC)}°C**${data.risk ? `, heavy-rain risk score **${data.risk.riskScore}/100**` : ""}.`;
     } else if (u.intent === "warning" || u.intent === "disaster") {
       if (context.mode === "demo") {
         answer = data.alerts.length
           ? `${alertLead}This alert is from the DEMO fixture source. Official IMD warning data is not configured in this build.`
           : "No active warnings for this location. Official IMD warning data is currently unavailable in this configuration.";
       } else {
-        answer = data.alerts.length
-          ? alertLead
-          : "No active official warnings for this location.";
+        if (data.alerts.length) {
+          answer = alertLead;
+        } else {
+          answer = data.warningsInfo.status == "checked"
+            ? "No active official warnings for " + data.location.name + " (last checked " + str(data.warningsInfo.freshnessMinutes) + "m ago)."
+            : data.warningsInfo.status == "stale"
+            ? "Warning data may be stale for " + data.location.name + " (last checked " + str(data.warningsInfo.freshnessMinutes) + "m ago). No active warnings returned."
+            : data.warningsInfo.status == "not_configured"
+            ? "Official warning sources not configured for " + data.location.name + ". Cannot confirm an all-clear."
+            : "Warning data is currently unavailable for " + data.location.name + ". Cannot confirm an all-clear.";
+        }
       }
     } else if (u.intent === "forecast") {
       const d = data.forecast?.daily?.[0];
-      answer = `${alertLead}Forecast for ${data.location.name} today: max **${Math.round(d?.tempMaxC ?? 0)}°C**, min **${Math.round(d?.tempMinC ?? 0)}°C**, rain probability up to **${Math.round(d?.precipitationProbabilityMax ?? 0)}%**.`;
+      const fmtTemp = (v: number | undefined) => v !== undefined ? Math.round(v) : "unavailable";
+      answer = `${alertLead}Forecast for ${data.location.name} today: max **${fmtTemp(d?.tempMaxC)}°C**, min **${fmtTemp(d?.tempMinC)}°C**, rain probability up to **${Math.round(d?.precipitationProbabilityMax ?? 0)}%**.`;
     } else if (current) {
-      answer = `${alertLead}Current conditions at ${data.location.name}: **${Math.round(current.temperatureC ?? 0)}°C**, ${current.weatherText ?? ""}. Humidity **${Math.round(current.humidityPercent ?? 0)}%**, wind **${Math.round(current.windSpeedKmh ?? 0)} km/h**.`;
+      const fmtTemp = (v: number | undefined) => v !== undefined ? Math.round(v) : "unavailable";
+      const fmtNum = (v: number | undefined) => v !== undefined ? Math.round(v) : "unavailable";
+      answer = `${alertLead}Current conditions at ${data.location.name}: **${fmtTemp(current.temperatureC)}°C**, ${current.weatherText ?? ""}. Humidity **${fmtNum(current.humidityPercent)}%**, wind **${fmtNum(current.windSpeedKmh)} km/h**.`;
     } else {
       answer = `Live data is temporarily unavailable for ${data.location.name}. Please try again shortly.`;
     }
@@ -484,10 +528,75 @@ export class WeatherGPTEngine {
       severity: severityFromEvidence(context),
       recommendation: data.alerts[0]
         ? `Follow the active ${data.alerts[0].severity} advisory (valid until ${new Date(data.alerts[0].expiresAt).toLocaleString()}).`
-        : "No active official warnings for this location.",
+        : this.buildRecommendation(current, data.aqi, data.risk, data.forecast?.daily?.[0]),
       followUpSuggestions: followUpsFor(u.intent),
       statistics: stats,
     };
+  }
+
+  // Build data-driven recommendation
+  private buildRecommendation(
+    current?: WeatherObservation,
+    aqi?: AirQualityObservation,
+    risk?: RiskResult,
+    daily?: WeatherForecast["daily"][0]
+  ): string {
+    const parts: string[] = [];
+
+    if (!current) return "No current data available for specific recommendations.";
+
+    // Rain recommendation
+    const pop = daily?.precipitationProbabilityMax ?? 0;
+    if (pop >= 70) {
+      parts.push("Carry rain protection and consider indoor alternatives.");
+    } else if (pop >= 40) {
+      parts.push("Rain possible — keep an umbrella handy.");
+    }
+
+    // Heat/UV recommendation
+    const tempMax = daily?.tempMaxC;
+    const uv = current.uvIndex;
+    if (tempMax !== undefined && tempMax >= 38) {
+      parts.push("Extreme heat expected — stay hydrated, avoid midday exertion.");
+    } else if (tempMax !== undefined && tempMax >= 32) {
+      parts.push("Hot day — limit outdoor activity during peak hours.");
+    } else if (uv !== undefined && uv >= 8) {
+      parts.push("Very high UV — apply sunscreen, wear hat.");
+    } else if (uv !== undefined && uv >= 5) {
+      parts.push("Moderate UV — sunscreen recommended.");
+    }
+
+    // Cold recommendation
+    if (tempMax !== undefined && tempMax <= 10) {
+      parts.push("Cold conditions — dress in layers.");
+    }
+
+    // Wind recommendation
+    if (current.windSpeedKmh !== undefined && current.windSpeedKmh >= 50) {
+      parts.push("Strong winds — secure loose objects, avoid tall structures.");
+    }
+
+    // AQI recommendation
+    if (aqi?.usAqi !== undefined) {
+      if (aqi.usAqi > 200) {
+        parts.push("Air quality very poor — sensitive groups avoid outdoor activity.");
+      } else if (aqi.usAqi > 150) {
+        parts.push("Air quality unhealthy for sensitive groups — limit exertion.");
+      } else if (aqi.usAqi > 100) {
+        parts.push("Air quality moderate — sensitive individuals consider limiting outdoor activity.");
+      }
+    }
+
+    // Risk recommendation
+    if (risk?.riskLevel === "high" || risk?.riskLevel === "extreme") {
+      parts.push("Elevated heavy-rain risk — monitor official warnings.");
+    } else if (risk?.riskLevel === "moderate") {
+      parts.push("Moderate rain risk — stay informed.");
+    }
+
+    return parts.length > 0
+      ? parts.join(" ")
+      : "Conditions are generally favorable. No special precautions needed at this time.";
   }
 }
 
@@ -498,12 +607,13 @@ function severityUi(sev: string): string {
 }
 
 function aqiLabel(v?: number): string {
-  if (v === undefined) return "";
+  if (v === undefined) return " (Unavailable)";
   if (v <= 50) return " (Good)";
   if (v <= 100) return " (Moderate)";
-  if (v <= 150) return " (Unhealthy for Sensitive Groups)";
+  if (v <= 150) return " (USG)";
   if (v <= 200) return " (Unhealthy)";
-  return " (Very Unhealthy)";
+  if (v <= 300) return " (Very Unhealthy)";
+  return " (Hazardous)";
 }
 
 function riskSentence(risk?: RiskResult): string {

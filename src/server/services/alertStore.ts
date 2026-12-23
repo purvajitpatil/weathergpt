@@ -108,23 +108,33 @@ export class PostgresAlertStore implements AlertStore {
   async findActive(): Promise<Alert[]> {
     if (!db.isConnected()) return [];
     const now = new Date().toISOString();
-    const res = await db.query(
-      `SELECT * FROM warnings
-       WHERE is_active = true AND expires_at > $1 AND issued_at <= $1
-       ORDER BY CASE severity WHEN 'red' THEN 0 WHEN 'orange' THEN 1 WHEN 'yellow' THEN 2 ELSE 3 END`,
-      [now]
-    );
-    return (res.rows as Record<string, unknown>[]).map(rowToAlert);
+    try {
+      const res = await db.query(
+        `SELECT * FROM warnings
+         WHERE is_active = true AND expires_at > $1 AND issued_at <= $1
+         ORDER BY CASE severity WHEN 'red' THEN 0 WHEN 'orange' THEN 1 WHEN 'yellow' THEN 2 ELSE 3 END`,
+        [now]
+      );
+      return (res.rows as Record<string, unknown>[]).map(rowToAlert);
+    } catch (err) {
+      logger.warn("Failed to fetch active alerts from DB", { error: (err as Error).message });
+      return [];
+    }
   }
 
   async findById(id: string): Promise<Alert | null> {
     if (!db.isConnected()) return null;
-    const res = await db.query(
-      `SELECT * FROM warnings WHERE external_id = $1 OR id::text = $1 LIMIT 1`,
-      [id]
-    );
-    if (!res.rows[0]) return null;
-    return rowToAlert(res.rows[0] as Record<string, unknown>);
+    try {
+      const res = await db.query(
+        `SELECT * FROM warnings WHERE external_id = $1 OR id::text = $1 LIMIT 1`,
+        [id]
+      );
+      if (!res.rows[0]) return null;
+      return rowToAlert(res.rows[0] as Record<string, unknown>);
+    } catch (err) {
+      logger.warn("Failed to fetch alert by id from DB", { error: (err as Error).message, alertId: id });
+      return null;
+    }
   }
 }
 

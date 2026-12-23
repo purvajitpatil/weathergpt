@@ -1,21 +1,22 @@
 /**
- * WeatherGPT — Background alert ingestion worker.
+ * WeatherGPT — BullMQ worker process.
  *
- * Runs periodic alert ingestion from configured sources and persists to PostgreSQL.
+ * Runs the consumer side of the weather-ingestion queue. Each job fetches
+ * weather/forecast/aqi/risk for one location and persists snapshots.
+ *
  * Start: npx tsx scripts/worker.ts
+ *
+ * Requires REDIS_URL. Deploy as a separate worker service (see docker-compose.yml).
  */
 import dotenv from "dotenv";
 import { loadConfig, validateConfig } from "../src/server/config";
 import { setLogLevel, logger } from "../src/server/logger";
 import { db } from "../src/server/db";
 import { createProviderRegistry } from "../src/server/providers";
-import { AlertService } from "../src/server/services/alertsService";
-import { createAlertStore } from "../src/server/services/alertStore";
-import { createDemoProviders } from "../src/server/providers/demo";
+import { startWorker } from "../src/server/workers/queue";
+import { processIngestionJob } from "../src/server/workers/ingestionWorker";
 
 dotenv.config();
-
-const INGEST_INTERVAL_MS = Number(process.env.WORKER_INGEST_INTERVAL_MS || 5 * 60 * 1000);
 
 async function main(): Promise<void> {
   const cfg = loadConfig();
@@ -27,34 +28,27 @@ async function main(): Promise<void> {
   db.init(cfg.databaseUrl);
   await db.runMigrations();
 
-  const registry = await createProviderRegistry(cfg);
-  const alerts = new AlertService(createAlertStore());
+  // Ensure provider registry is initialized (jobs call getRegistry()).
+  await createProviderRegistry(cfg);
 
-  if (registry.mode === "demo") {
-    const demo = createDemoProviders();
-    alerts.registerSource(demo.alertSource);
+  // BullMQ requires Redis.
+  if (!cfg.redisUrl) {
+    logger.error("REDIS_URL is required for the BullMQ worker. Failing fast.");
+    process.exit(1);
   }
 
-  if (alerts.configuredSources.length === 0) {
-    logger.warn("No alert sources configured — worker idle");
-  }
+  startWorker(processIngestionJob);
 
-  async function runIngestion(): Promise<void> {
-    const results = await alerts.ingest();
-    logger.info("Alert ingestion complete", { results, mode: registry.mode });
-  }
-
-  await runIngestion();
-  setInterval(() => {
-    runIngestion().catch((err) => {
-      logger.error("Ingestion cycle failed", { error: err instanceof Error ? err.message : String(err) });
-    });
-  }, INGEST_INTERVAL_MS).unref();
-
-  logger.info("WeatherGPT alert worker started", { intervalMs: INGEST_INTERVAL_MS, mode: registry.mode });
+  logger.info("WeatherGPT BullMQ worker started", {
+    queue: "weather-ingestion",
+    mode: cfg.demoMode,
+    nodeEnv: cfg.nodeEnv,
+  });
 }
 
 main().catch((err) => {
-  logger.error("Worker fatal error", { error: err instanceof Error ? err.message : String(err) });
+  logger.error("Worker fatal error", {
+    error: err instanceof Error ? err.message : String(err),
+  });
   process.exit(1);
 });

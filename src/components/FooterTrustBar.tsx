@@ -19,15 +19,6 @@ export const FooterTrustBar: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#141B2E]/40 border border-white/5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="font-bold text-[#F5F7FA] text-xs">AI Powered</div>
-              <div className="text-[10px] text-[#8B95A8]">Frontier Gemini LLM</div>
-            </div>
-          </div>
 
           <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#141B2E]/40 border border-white/5">
             <div className="w-8 h-8 rounded-lg bg-[#4CAF50]/10 border border-[#4CAF50]/20 flex items-center justify-center text-[#4CAF50]">

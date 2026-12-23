@@ -30,6 +30,25 @@ export interface AppConfig {
   requestTimeoutMs: number;
   llmTimeoutMs: number;
   logLevel: "debug" | "info" | "warn" | "error";
+  // ─── Phase 2: Open-source LLM providers ─────────────────────────────
+  // Default LLM provider: "huggingface" | "ollama" | "gemini" | "none"
+  llmProvider: "huggingface" | "ollama" | "gemini" | "none";
+  hfApiKey?: string;
+  hfBaseUrl?: string;
+  hfModel?: string;
+  ollamaBaseUrl?: string;
+  ollamaModel?: string;
+  // ─── Phase 3: RAG / Knowledge Base ─────────────────────────────────
+  ragEnabled: boolean;
+  ragEmbeddingModel?: string;
+  ragRerankerModel?: string;
+  ragTopK: number;
+  ragMinScore: number;
+  // ─── Official warning sources (Phase 1) ────────────────────────────
+  ndmaSachetEnabled: boolean;
+  ndmaSachetUrl?: string;
+  imdEnabled: boolean;
+  imdApiKey?: string;
 }
 
 const DEFAULT_ML_VERSION = "xgb-rain-v1.2";
@@ -74,6 +93,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     requestTimeoutMs: Number(env.REQUEST_TIMEOUT_MS || 20_000),
     llmTimeoutMs: Number(env.LLM_TIMEOUT_MS || 30_000),
     logLevel: (env.LOG_LEVEL as AppConfig["logLevel"]) || "info",
+    // ─── Phase 2: Open-source LLM providers ─────────────────────────────
+    llmProvider: ((env.LLM_PROVIDER || "huggingface") as AppConfig["llmProvider"]),
+    hfApiKey: env.HF_API_KEY || undefined,
+    hfBaseUrl: env.HF_BASE_URL || undefined,
+    hfModel: env.HF_MODEL || undefined,
+    ollamaBaseUrl: env.OLLAMA_BASE_URL || undefined,
+    ollamaModel: env.OLLAMA_MODEL || undefined,
+    // ─── Phase 3: RAG / Knowledge Base ─────────────────────────────────
+    ragEnabled: (env.RAG_ENABLED || "").toLowerCase() === "true",
+    ragEmbeddingModel: env.EMBEDDING_MODEL || undefined,
+    ragRerankerModel: env.RERANKER_MODEL || undefined,
+    ragTopK: Number(env.RAG_TOP_K || 5),
+    ragMinScore: Number(env.RAG_MIN_SCORE || 0.25),
+    // ─── Official warning sources (Phase 1) ────────────────────────────
+    ndmaSachetEnabled:
+      (env.NDMA_SACHET_ENABLED || "").toLowerCase() === "true",
+    ndmaSachetUrl: env.NDMA_SACHET_URL || undefined,
+    imdEnabled: (env.IMD_ENABLED || "").toLowerCase() === "true",
+    imdApiKey: env.IMD_API_KEY || undefined,
   };
 
   return config;

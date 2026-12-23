@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Header 
 } from './components/Header';
@@ -46,6 +46,7 @@ import {
   mapAlertsToItems, 
   mapAqi 
 } from './lib/api';
+import { useRealtime } from './lib/realtime';
 import { 
   Mic, 
   MicOff, 
@@ -99,6 +100,12 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [dataMode, setDataMode] = useState<'live' | 'demo' | undefined>(undefined);
   const [isWeatherLoading, setIsWeatherLoading] = useState<boolean>(true);
+
+  // Realtime (WebSocket) state
+  const realtime = useRealtime(DEFAULT_CITY);
+
+  // Track which location we're subscribed to on the WebSocket
+  const subscribedLocationRef = useRef<string | null>(DEFAULT_CITY);
   
   // Chat composer state
   const [inputText, setInputText] = useState<string>('');
@@ -126,6 +133,19 @@ export default function App() {
     }
   }, [messages, isAiLoading]);
 
+  // Load weather + alerts + aqi for a given city (shared by mount, location change, and realtime)
+  const loadWeatherForCity = useCallback(async (cityName: string) => {
+    try {
+      const data = await api.weather(cityName);
+      setWeather(mapWeatherToLocationWeather(data));
+      if (!dataMode) setDataMode(data.mode);
+      setAlerts(mapAlertsToItems(data.alerts));
+      setAqi(mapAqi(data.aqi));
+    } catch (err) {
+      console.error('Failed to load weather:', err);
+    }
+  }, [dataMode]);
+
   // Load system meta + default-location weather on mount (honest: from the API)
   useEffect(() => {
     let cancelled = false;
@@ -135,31 +155,30 @@ export default function App() {
         if (!cancelled) setDataMode(meta.mode);
       } catch { /* offline — leave undefined */ }
 
-      try {
-        const data = await api.weather(DEFAULT_CITY);
-        if (cancelled) return;
-        setWeather(mapWeatherToLocationWeather(data));
-        if (!dataMode) setDataMode(data.mode);
-        setAlerts(mapAlertsToItems(data.alerts));
-        setAqi(mapAqi(data.aqi));
-      } catch (err) {
-        console.error('Failed to load weather:', err);
-      } finally {
-        if (!cancelled) setIsWeatherLoading(false);
-      }
+      await loadWeatherForCity(DEFAULT_CITY);
+      if (!cancelled) setIsWeatherLoading(false);
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [loadWeatherForCity]);
+
+  // Realtime: whenever the server pushes a fresh update for the current city,
+  // refetch from the API so the UI always shows live data.
+  useEffect(() => {
+    if (!realtime.connected || !realtime.dataByLocation[DEFAULT_CITY]) return;
+    loadWeatherForCity(DEFAULT_CITY);
+  }, [realtime.connected, realtime.dataByLocation[DEFAULT_CITY], loadWeatherForCity]);
 
   // Handle location switch
   const handleLocationChange = async (cityName: string) => {
     setIsWeatherLoading(true);
     try {
-      const data = await api.weather(cityName);
-      setWeather(mapWeatherToLocationWeather(data));
-      setDataMode(data.mode);
-      setAlerts(mapAlertsToItems(data.alerts));
-      setAqi(mapAqi(data.aqi));
+      await loadWeatherForCity(cityName);
+      // Follow the new location on the realtime feed
+      if (subscribedLocationRef.current && subscribedLocationRef.current !== cityName) {
+        realtime.unsubscribe(subscribedLocationRef.current);
+      }
+      realtime.subscribe(cityName);
+      subscribedLocationRef.current = cityName;
     } catch (e) {
       console.error("Error fetching location data:", e);
     } finally {
@@ -308,6 +327,7 @@ export default function App() {
         mobilePreviewMode={mobilePreviewMode}
         onToggleMobilePreview={() => setMobilePreviewMode(!mobilePreviewMode)}
         dataMode={dataMode}
+        connectionStatus={realtime.connected ? 'LIVE' : realtime.connecting ? 'RECONNECTING' : 'OFFLINE'}
       />
 
       {/* Main Container */}

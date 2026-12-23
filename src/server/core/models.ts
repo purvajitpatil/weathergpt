@@ -163,7 +163,33 @@ export interface Alert {
 // NOTE: we must NOT label a risk score "confidence" unless it is a calibrated
 // probability. We use `riskScore` (0–100) and optionally `calibratedProbability`.
 
-export type RiskLevel = "low" | "moderate" | "high" | "extreme";
+export type RiskLevel = "low" | "moderate" | "high" | "extreme" | "unknown";
+
+/**
+ * Result of the official-warning check. "checked" is only valid when every
+ * configured official source was fetched successfully within the freshness
+ * window. Anything else must never be presented as an all-clear.
+ */
+export type WarningsCheckStatus = "checked" | "not_configured" | "unavailable" | "stale";
+
+export interface WarningsSourceHealth {
+  id: string;
+  label: string;
+  isDemo: boolean;
+  lastAttemptAt?: string;
+  lastSuccessAt?: string;
+  lastError?: string;
+}
+
+export interface WarningsInfo {
+  status: WarningsCheckStatus;
+  officialConfigured: boolean;
+  /** latest successful official ingestion time (only when status is checked/stale) */
+  checkedAt?: string;
+  freshnessMinutes: number;
+  message: string;
+  sources: WarningsSourceHealth[];
+}
 
 export interface RiskFactorDetail {
   name: string;
@@ -241,6 +267,8 @@ export interface QueryUnderstanding {
   rawQuery: string;
   intent: Intent;
   locationHint?: string;
+  /** Extracted place from the query text (coordinates or alias map match) */
+  extractedPlace?: ResolvedLocation;
   /** which weather variables the user asked about */
   variables: string[];
   timeRange?: TimeRange;

@@ -13,7 +13,7 @@ import { CacheService } from "./cache";
 import { LLMGateway } from "./gateway/llmGateway";
 import { getRegistry } from "./providers";
 import { agricultureEngine } from "./services/agricultureEngine";
-import { understand } from "./services/queryUnderstanding";
+import { understand, extractPlace } from "./services/queryUnderstanding";
 import { logger, newRequestId, type LogContext } from "./logger";
 import type { ResolvedLocation } from "./core/models";
 
@@ -276,8 +276,10 @@ export function createApi(deps: ApiDeps): ApiService {
     if (requestedLang && /^(en|hi|mr|ta|te|bn|gu|kn)$/.test(requestedLang)) {
       understanding.language = requestedLang;
     }
+    // Prefer extracted place from query understanding over location hint
+    const extractedPlace = understanding.extractedPlace;
     const location = await engine.resolveLocation(
-      locationHint ?? understanding.locationHint,
+      locationHint ?? extractedPlace?.fullLabel ?? understanding.locationHint,
       undefined
     );
     if (!location) {
@@ -333,6 +335,7 @@ export function createApi(deps: ApiDeps): ApiService {
         mode: data.mode,
         llmUsed,
         validationIssues,
+        timeRange: understanding.timeRange,
       },
       meta: metaResponse(cfg, { location }),
     });

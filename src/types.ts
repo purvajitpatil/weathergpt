@@ -68,7 +68,7 @@ export interface AlertItem {
 
 export interface AQIData {
   value: number;
-  label: "Good" | "Moderate" | "Poor" | "Unhealthy" | "Severe";
+  label: "Good" | "Moderate" | "USG" | "Unhealthy" | "Very Unhealthy" | "Hazardous";
   location: string;
   updatedAt: string;
   pm25: number;
@@ -84,15 +84,15 @@ export interface LocationWeather {
   city: string;
   state: string;
   country: string;
-  temp: number;
-  feelsLike: number;
+  temp?: number;
+  feelsLike?: number;
   condition: string;
-  high: number;
-  low: number;
-  humidity: number;
-  windSpeed: number;
+  high?: number;
+  low?: number;
+  humidity?: number;
+  windSpeed?: number;
   aqi: number;
-  aqiLabel: "Good" | "Moderate" | "Poor" | "Unhealthy" | "Severe";
+  aqiLabel: "Good" | "Moderate" | "USG" | "Unhealthy" | "Very Unhealthy" | "Hazardous" | "Unavailable";
   banner?: string;
   bgImage?: string;
   forecastHourly?: Array<{ time: string; temp: number; icon: string; pop: number }>;
