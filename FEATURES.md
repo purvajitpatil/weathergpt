@@ -9,10 +9,10 @@
 | 1.3 | Manali question answers for New Delhi | ✅ DONE | Fixed: `locationHint` no longer = whole query string |
 | 1.4 | Replace `?? 0` fabrications with `undefined` | ✅ DONE | `engine.ts` and `lib/api.ts` - show "unavailable" |
 | 1.5 | Fix AQI scale to US EPA standard | ✅ DONE | 0-50 Good, 51-100 Moderate, 101-150 USG, 151-200 Unhealthy, 201-300 Very Unhealthy, 301+ Hazardous |
-| 1.6 | Max/min show 0°C while current is 21°C | 🔄 IN PROGRESS | Use actual forecast data, not fallback to current |
-| 1.7 | "No warnings" only after successful recent check | 🔄 IN PROGRESS | Return `checked\|not_configured\|unavailable\|stale` |
-| 1.8 | Remove unproven UI claims | 🔄 IN PROGRESS | "Voice交互", "AI Powered" badges, "Dynamic LLM translation" |
-| 1.9 | Make recommendations data-driven | 🔄 IN PROGRESS | Use actual current/forecast/aqi/risk/season |
+| 1.6 | Max/min show 0°C while current is 21°C | ✅ DONE | Uses actual forecast daily data via fmtTemp; no fallback to current |
+| 1.7 | "No warnings" only after successful recent check | ✅ DONE | Returns `checked\|not_configured\|unavailable\|stale` with freshnessMinutes |
+| 1.8 | Remove unproven UI claims | ✅ DONE | Removed "Voice交互", "AI Powered" badges, "Dynamic LLM translation" |
+| 1.9 | Make recommendations data-driven | ✅ DONE | buildRecommendation uses current/forecast/aqi/risk data |
 
 ## Stage 2: Backend and Data
 | # | Feature | Status | Notes |

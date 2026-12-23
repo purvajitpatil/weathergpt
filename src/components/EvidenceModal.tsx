@@ -6,7 +6,13 @@
  */
 import React from 'react';
 import { X, ShieldCheck, ExternalLink, Clock, Database } from 'lucide-react';
-import type { EvidenceMetric } from '../server/gateway/aiToolRouter';
+interface EvidenceMetric {
+  label: string;
+  value: number | string;
+  unit?: string;
+  source?: string;
+  retrievedAt?: string;
+}
 
 interface EvidenceModalProps {
   isOpen: boolean;

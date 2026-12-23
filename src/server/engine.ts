@@ -502,9 +502,9 @@ export class WeatherGPTEngine {
           answer = alertLead;
         } else {
           answer = data.warningsInfo.status == "checked"
-            ? "No active official warnings for " + data.location.name + " (last checked " + str(data.warningsInfo.freshnessMinutes) + "m ago)."
+            ? "No active official warnings for " + data.location.name + " (last checked " + String(data.warningsInfo.freshnessMinutes) + "m ago)."
             : data.warningsInfo.status == "stale"
-            ? "Warning data may be stale for " + data.location.name + " (last checked " + str(data.warningsInfo.freshnessMinutes) + "m ago). No active warnings returned."
+            ? "Warning data may be stale for " + data.location.name + " (last checked " + String(data.warningsInfo.freshnessMinutes) + "m ago). No active warnings returned."
             : data.warningsInfo.status == "not_configured"
             ? "Official warning sources not configured for " + data.location.name + ". Cannot confirm an all-clear."
             : "Warning data is currently unavailable for " + data.location.name + ". Cannot confirm an all-clear.";
