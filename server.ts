@@ -115,7 +115,7 @@ async function main(): Promise<void> {
   if (cfg.hfApiKey && primaryId !== "huggingface") {
     llmProviders.push(new HFInferenceProvider({ apiKey: cfg.hfApiKey, baseUrl: cfg.hfBaseUrl, model: cfg.hfModel }));
   }
-  if (cfg.ollamaBaseUrl || cfg.ollamaModel || primaryId !== "ollama") {
+  if ((cfg.ollamaBaseUrl || cfg.ollamaModel) && primaryId !== "ollama") {
     llmProviders.push(new OllamaProvider({ baseUrl: cfg.ollamaBaseUrl, model: cfg.ollamaModel }));
   }
   if (cfg.geminiApiKey && primaryId !== "gemini") {
