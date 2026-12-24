@@ -34,24 +34,30 @@ const SPORTS: SportConfig[] = [
 export const OutdoorView: React.FC<OutdoorViewProps> = ({ weather, onAskAI }) => {
   const [selectedSport, setSelectedSport] = useState<OutdoorSport>('running');
 
-  const temp = Number.isFinite(weather.temp) ? Math.round(weather.temp) : 25;
-  const wind = weather.windSpeed || 10;
-  const humidity = weather.humidity || 50;
-  const pop = weather.forecastHourly?.[0]?.pop || 10;
-  const aqi = weather.aqi || 60;
+  // Do not fabricate missing inputs — only score with fields that actually exist.
+  const temp = Number.isFinite(weather.temp) ? Math.round(weather.temp as number) : undefined;
+  const wind = Number.isFinite(weather.windSpeed) ? (weather.windSpeed as number) : undefined;
+  const pop = weather.forecastHourly?.[0]?.pop;
+  const aqi = weather.aqi;
 
-  // Real calculation based on current location stats
+  // Real calculation based on currently available location stats
   let score = 95;
   const reasons: string[] = [];
+  let missingInputs = 0;
 
-  if (temp > 35) { score -= 30; reasons.push(`Elevated thermal stress (${temp}°C)`); }
+  if (temp === undefined) missingInputs++;
+  else if (temp > 35) { score -= 30; reasons.push(`Elevated thermal stress (${temp}°C)`); }
   else if (temp < 10) { score -= 20; reasons.push(`Cold temperature (${temp}°C)`); }
 
-  if (pop > 50) { score -= 45; reasons.push(`High probability of rain (${pop}%)`); }
+  if (pop === undefined) missingInputs++;
+  else if (pop > 50) { score -= 45; reasons.push(`High probability of rain (${pop}%)`); }
   else if (pop > 25) { score -= 20; reasons.push(`Risk of passing showers (${pop}%)`); }
 
-  if (wind > 35) { score -= 25; reasons.push(`Strong crosswinds (${wind} km/h)`); }
-  if (aqi > 150) { score -= 30; reasons.push(`Poor air quality (AQI ${aqi})`); }
+  if (wind === undefined) missingInputs++;
+  else if (wind > 35) { score -= 25; reasons.push(`Strong crosswinds (${wind} km/h)`); }
+
+  if (aqi === undefined) missingInputs++;
+  else if (aqi > 150) { score -= 30; reasons.push(`Poor air quality (AQI ${aqi})`); }
 
   score = Math.max(10, Math.min(100, score));
   const rating = score >= 80 ? 'Optimal' : score >= 60 ? 'Acceptable' : score >= 40 ? 'Marginal' : 'Unfavorable';

@@ -25,10 +25,10 @@ export interface HistoricalWeatherResult {
   endDate: string;
   points: HistoricalDailyPoint[];
   summary: {
-    avgTempMaxC: number;
-    avgTempMinC: number;
-    totalPrecipitationMm: number;
-    maxWindSpeedKmh: number;
+    avgTempMaxC?: number;
+    avgTempMinC?: number;
+    totalPrecipitationMm?: number;
+    maxWindSpeedKmh?: number;
   };
   provenance: Provenance;
 }
@@ -133,10 +133,10 @@ export class OpenMeteoHistoricalProvider {
         endDate,
         points,
         summary: {
-          avgTempMaxC: validMaxCount > 0 ? Math.round((sumMax / validMaxCount) * 10) / 10 : 0,
-          avgTempMinC: validMinCount > 0 ? Math.round((sumMin / validMinCount) * 10) / 10 : 0,
-          totalPrecipitationMm: Math.round(totalRain * 10) / 10,
-          maxWindSpeedKmh: Math.round(peakWind * 10) / 10,
+          avgTempMaxC: validMaxCount > 0 ? Math.round((sumMax / validMaxCount) * 10) / 10 : undefined,
+          avgTempMinC: validMinCount > 0 ? Math.round((sumMin / validMinCount) * 10) / 10 : undefined,
+          totalPrecipitationMm: points.some((p) => p.precipitationMm !== undefined) ? Math.round(totalRain * 10) / 10 : undefined,
+          maxWindSpeedKmh: points.some((p) => p.windSpeedMaxKmh !== undefined) ? Math.round(peakWind * 10) / 10 : undefined,
         },
         provenance,
       };

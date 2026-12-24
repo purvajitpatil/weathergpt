@@ -29,7 +29,9 @@ import type {
   QueryUnderstanding,
   EvidenceItem,
   WarningsInfo,
+  DataStatus,
 } from "./core/models";
+import { aqiStatus, combineStatus, forecastStatus, weatherStatus } from "./services/dataStatus";
 
 export interface ChatAnswerData {
   answer: string;
@@ -60,6 +62,10 @@ export interface EngineData {
   risk?: RiskResult;
   flood?: FloodData;
   elevation?: number;
+  /** Overall freshness state of the requested weather payload. */
+  dataStatus: DataStatus;
+  /** Per-component states so the UI can label each card honestly. */
+  componentStatus: { current: DataStatus; forecast: DataStatus; aqi: DataStatus };
   sources: { label: string; retrievedAt?: string; validUntil?: string; isDemo: boolean }[];
   warningsInfo: WarningsInfo;
 }
@@ -135,7 +141,7 @@ export class WeatherGPTEngine {
     ].includes(intent);
 
     const needForecast = [
-      "forecast", "precipitation", "agriculture", "event_weather",
+      "current_weather", "location_weather", "forecast", "precipitation", "agriculture", "event_weather",
       "unknown", "comparison", "explanation",
     ].includes(intent);
 
@@ -146,11 +152,34 @@ export class WeatherGPTEngine {
     let aqi: AirQualityObservation | undefined;
 
     const fetcher = this.fetcher;
-    if (needWeather) {
-      current = await fetcher.getCurrent(location);
-      if (needForecast && current) forecast = await fetcher.getForecast(location, 3);
+    try {
+      if (needWeather) {
+        try {
+          current = await fetcher.getCurrent(location);
+        } catch (err) {
+          logger.warn("Current weather unavailable", { error: (err as Error).message, location: location.fullLabel });
+          current = undefined;
+        }
+        if (needForecast && current) {
+          try {
+            forecast = await fetcher.getForecast(location, 3);
+          } catch (err) {
+            logger.warn("Forecast unavailable", { error: (err as Error).message, location: location.fullLabel });
+            forecast = undefined;
+          }
+        }
+      }
+      if (needAqi) {
+        try {
+          aqi = await fetcher.getAqi(location);
+        } catch (err) {
+          logger.warn("Air quality unavailable", { error: (err as Error).message, location: location.fullLabel });
+          aqi = undefined;
+        }
+      }
+    } catch (err) {
+      logger.warn("Weather gather failed", { error: (err as Error).message });
     }
-    if (needAqi) aqi = await fetcher.getAqi(location);
 
     // Flood data: fetch when precipitation/disaster intent, or for agriculture
     let flood: FloodData | undefined;
@@ -218,6 +247,23 @@ export class WeatherGPTEngine {
       }).catch(() => undefined);
     }
 
+    const componentStatus = {
+      current: needWeather ? weatherStatus(mode, current) : ("UNAVAILABLE" as DataStatus),
+      forecast: needForecast ? forecastStatus(mode, forecast) : ("UNAVAILABLE" as DataStatus),
+      aqi: needAqi ? aqiStatus(mode, aqi) : ("UNAVAILABLE" as DataStatus),
+    };
+    const requestedStatuses = [
+      ...(needWeather ? [componentStatus.current] : []),
+      ...(needForecast ? [componentStatus.forecast] : []),
+      ...(needAqi ? [componentStatus.aqi] : []),
+    ];
+    const overallStatus: DataStatus =
+      mode === "demo"
+        ? "DEMO"
+        : requestedStatuses.length === 0
+        ? alerts.length > 0 || warningsInfo.officialConfigured ? "LIVE" : "UNAVAILABLE"
+        : combineStatus(mode, requestedStatuses);
+
     return {
       mode,
       location,
@@ -228,6 +274,8 @@ export class WeatherGPTEngine {
       risk,
       flood,
       elevation,
+      dataStatus: overallStatus,
+      componentStatus,
       sources: [
         ...(current?.provenance
           ? [{ label: current.provenance.sourceLabel, retrievedAt: current.provenance.retrievedAt, validUntil: current.provenance.validUntil, isDemo: current.provenance.isDemo }]
@@ -268,21 +316,28 @@ export class WeatherGPTEngine {
     evidenceContext: EvidenceContext
   ): Promise<{ chat: ChatAnswerData; llmUsed: boolean; validationIssues: unknown[] }> {
     const deterministic = this.tryDeterministicAnswer(understanding, data, evidenceContext);
-    if (deterministic && data.current) {
-      void persistence.saveWeatherSnapshot({
-        location: data.location.fullLabel,
-        tempC: data.current.temperatureC,
-        humidity: data.current.humidityPercent,
-        windKmh: data.current.windSpeedKmh,
-        aqi: data.aqi?.usAqi,
-        source: data.current.provenance.sourceLabel,
-        raw: data.current,
-      }).catch(() => undefined);
+    if (deterministic) {
+      // Greetings may be answered without any weather data; only persist a
+      // snapshot when an observation actually exists.
+      if (data.current) {
+        void persistence.saveWeatherSnapshot({
+          location: data.location.fullLabel,
+          tempC: data.current.temperatureC,
+          humidity: data.current.humidityPercent,
+          windKmh: data.current.windSpeedKmh,
+          aqi: data.aqi?.usAqi,
+          source: data.current.provenance.sourceLabel,
+          raw: data.current,
+        }).catch(() => undefined);
+      }
       return { chat: deterministic, llmUsed: false, validationIssues: [] };
     }
 
     const llmOut = await this.answerWithLLM(understanding, data, evidence, evidenceContext);
-    return { chat: llmOut.chat, llmUsed: true, validationIssues: llmOut.issues };
+    // `llmUsed` reflects whether LLM text actually reached the answer. If the
+    // LLM call failed or was rejected by the safety validator, the grounded
+    // deterministic fallback was used and we must not claim LLM involvement.
+    return { chat: llmOut.chat, llmUsed: llmOut.usedLlm, validationIssues: llmOut.issues };
   }
 
   // ─── deterministic (no-LLM) answers ────────────────────────────────────────
@@ -292,6 +347,18 @@ export class WeatherGPTEngine {
     data: EngineData,
     context: EvidenceContext
   ): ChatAnswerData | null {
+    // Greetings never need weather data or the LLM.
+    if (u.intent === "greeting") {
+      return {
+        answer: `Hello! I can tell you about current weather, forecasts, alerts, air quality, and agriculture advisories for ${data.location.name}. Try: "Will it rain tomorrow in ${data.location.name}?"`,
+        language: u.language,
+        severity: "info",
+        recommendation: "",
+        followUpSuggestions: followUpsFor(u.intent),
+        statistics: {},
+      };
+    }
+
     const current = data.current;
     if (!current) return null;
 
@@ -356,18 +423,31 @@ export class WeatherGPTEngine {
       }
       case "precipitation":
       case "event_weather": {
+        const outlook = this.precipitationOutlook(u, data);
+        base.rainChance = outlook.pop;
+        if (outlook.pop === undefined) {
+          return {
+            answer: `${warningStatus}Rain outlook for ${data.location.name} ${outlook.label} is unavailable right now — forecast data could not be retrieved.`,
+            language: u.language,
+            severity: severityFromEvidence(context),
+            recommendation: "Check again shortly; no rain conclusion can be drawn without forecast data.",
+            followUpSuggestions,
+            statistics: base,
+          };
+        }
+        const pct = Math.round(outlook.pop);
         const rainAnswer =
-          pop >= 60
-            ? `Rain is **likely** for ${data.location.name} (up to **${Math.round(pop)}%** probability in the next few hours).`
-            : pop >= 30
-            ? `There is a **moderate chance of rain** (about **${Math.round(pop)}%**) for ${data.location.name}.`
-            : `Rain is **unlikely** in the near term (about **${Math.round(pop)}%** probability).`;
+          pct >= 60
+            ? `Rain is **likely** for ${data.location.name} ${outlook.label} (up to **${pct}%** probability).`
+            : pct >= 30
+            ? `There is a **moderate chance of rain** for ${data.location.name} ${outlook.label} (up to **${pct}%** probability).`
+            : `Rain is **unlikely** for ${data.location.name} ${outlook.label} (about **${pct}%** probability).`;
         return {
           answer: `${warningStatus}${rainAnswer}${riskSentence(data.risk)}`,
           language: u.language,
           severity: severityFromEvidence(context),
           recommendation:
-            pop >= 60
+            pct >= 60
               ? "Carry rain protection and consider an indoor alternative for outdoor plans."
               : "No special rain preparation needed, but conditions may change — check again before heading out.",
           followUpSuggestions,
@@ -388,15 +468,6 @@ export class WeatherGPTEngine {
           statistics: base,
         };
       }
-      case "greeting":
-        return {
-          answer: `Hello! I can tell you about current weather, forecasts, alerts, air quality, and agriculture advisories for ${data.location.name}. Try: "Will it rain tomorrow in ${data.location.name}?"`,
-          language: u.language,
-          severity: "info",
-          recommendation: "",
-          followUpSuggestions,
-          statistics: base,
-        };
       default:
         return null; // needs LLM (forecast narration, warnings, agriculture explanation)
     }
@@ -404,17 +475,111 @@ export class WeatherGPTEngine {
 
   // ─── LLM-grounded answers (evidence injected) ──────────────────────────────
 
+  /**
+   * Resolve the requested time window ("tomorrow", "tomorrow evening",
+   * "tonight", "weekend", "next week", "next hours") against the location's
+   * forecast. Returns the maximum precipitation probability for that window,
+   * or undefined when the forecast lacks the relevant data (never 0-filled).
+   */
+  private precipitationOutlook(
+    u: QueryUnderstanding,
+    data: EngineData
+  ): { pop?: number; label: string } {
+    const bucket = u.timeRange?.bucket ?? "now";
+    const daily = data.forecast?.daily ?? [];
+    const hourly = data.forecast?.hourly ?? [];
+
+    const labels: Record<string, string> = {
+      tomorrow: "tomorrow",
+      tomorrow_evening: "tomorrow evening",
+      tonight: "tonight",
+      evening: "this evening",
+      weekend: "this weekend",
+      week: "over the next week",
+      next_hours: "in the next few hours",
+      now: "in the next few hours",
+    };
+    const label = labels[bucket] ?? "in the next few hours";
+
+    if (daily.length === 0 && hourly.length === 0) return { pop: undefined, label };
+
+    const maxDefined = (values: (number | undefined)[]): number | undefined => {
+      const nums = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+      return nums.length ? Math.max(...nums) : undefined;
+    };
+
+    // Windowed hourly slices (local forecast timestamps, e.g. 2026-12-25T18:00).
+    const hourlyWindow = (
+      date: string | undefined,
+      fromHour: number,
+      toHour: number
+    ): number | undefined => {
+      if (!date) return undefined;
+      const points = hourly.filter((h) => {
+        const day = h.time.slice(0, 10);
+        const hour = Number(h.time.slice(11, 13));
+        return day === date && hour >= fromHour && hour <= toHour;
+      });
+      return maxDefined(points.map((p) => p.precipitationProbability));
+    };
+
+    const localHour = (): number => {
+      const now = new Date(data.current?.timestamp ?? Date.now());
+      try {
+        return Number(
+          new Intl.DateTimeFormat("en-GB", {
+            timeZone: data.location.timezone,
+            hour: "2-digit",
+            hourCycle: "h23",
+          }).format(now)
+        );
+      } catch {
+        return now.getUTCHours();
+      }
+    };
+
+    if (bucket === "tomorrow_evening") {
+      const windowPop = hourlyWindow(daily[1]?.date, 15, 23);
+      return { pop: windowPop ?? daily[1]?.precipitationProbabilityMax, label };
+    }
+    if (bucket === "evening" || bucket === "tonight") {
+      const start = bucket === "tonight" ? Math.max(18, localHour()) : 15;
+      const windowPop = hourlyWindow(daily[0]?.date, start, 23);
+      return { pop: windowPop ?? daily[0]?.precipitationProbabilityMax, label };
+    }
+    if (bucket === "now" || bucket === "next_hours") {
+      const start = localHour();
+      const windowPop = hourlyWindow(daily[0]?.date, start, Math.min(23, start + 11));
+      return { pop: windowPop ?? daily[0]?.precipitationProbabilityMax, label };
+    }
+    if (bucket === "tomorrow") {
+      return { pop: daily[1]?.precipitationProbabilityMax, label };
+    }
+    if (bucket === "weekend") {
+      const weekend = daily.filter((d) => {
+        const dow = new Date(`${d.date}T12:00:00Z`).getUTCDay();
+        return dow === 0 || dow === 6;
+      });
+      const days = weekend.length ? weekend : daily.slice(0, 2);
+      return { pop: maxDefined(days.map((d) => d.precipitationProbabilityMax)), label };
+    }
+    if (bucket === "week") {
+      return { pop: maxDefined(daily.map((d) => d.precipitationProbabilityMax)), label };
+    }
+    return { pop: daily[0]?.precipitationProbabilityMax, label };
+  }
+
   private async answerWithLLM(
     u: QueryUnderstanding,
     data: EngineData,
     evidence: EvidenceItem[],
     context: EvidenceContext
-  ): Promise<{ chat: ChatAnswerData; issues: unknown[] }> {
+  ): Promise<{ chat: ChatAnswerData; issues: unknown[]; usedLlm: boolean }> {
     const llm = this.opts.llm;
     if (!llm || !llm.isAvailable()) {
       // Honest deterministic fallback — grounded, no fabricated data.
       const fallback = this.deterministicFallbackAnswer(u, data, context);
-      return { chat: fallback, issues: [] };
+      return { chat: fallback, issues: [], usedLlm: false };
     }
 
     const langInstruction = LANGUAGE_INSTRUCTIONS[u.language] ?? LANGUAGE_INSTRUCTIONS.en;
@@ -443,7 +608,7 @@ export class WeatherGPTEngine {
           issues: validation.issues.map((i) => i.type),
         });
         const fallback = this.deterministicFallbackAnswer(u, data, context);
-        return { chat: fallback, issues: validation.issues };
+        return { chat: fallback, issues: validation.issues, usedLlm: false };
       }
 
       const chat: ChatAnswerData = {
@@ -456,11 +621,11 @@ export class WeatherGPTEngine {
         followUpSuggestions: validation.sanitizedResponse.followUpSuggestions ?? followUpsFor(u.intent),
         statistics: statsFromEvidence(data, evidence),
       };
-      return { chat, issues: validation.issues };
+      return { chat, issues: validation.issues, usedLlm: true };
     } catch (err) {
       logger.warn("LLM failed; using grounded deterministic fallback", { error: (err as Error).message });
       const fallback = this.deterministicFallbackAnswer(u, data, context);
-      return { chat: fallback, issues: [{ type: "llm_failed", description: (err as Error).message, severity: "warning" }] };
+      return { chat: fallback, usedLlm: false, issues: [{ type: "llm_failed", description: (err as Error).message, severity: "warning" }] };
     }
   }
 

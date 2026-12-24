@@ -109,6 +109,37 @@ function toResolved(entry: AliasEntry, source: string): ResolvedLocation {
   };
 }
 
+const ADMIN_SUFFIX_RE =
+  /\b(taluka|taluk|tehsil|tahsil|district|dist\.?|block|mandal|village|town|city|municipality|subdivision)\b/gi;
+
+/**
+ * Simpler spellings of a free-text place, tried only when the exact query
+ * returns nothing. "Pen Taluka, Maharashtra" → ["Pen, Maharashtra", "Pen", "Pen Taluka"].
+ */
+export function placeQueryVariants(raw: string): string[] {
+  const base = raw.trim().toLowerCase();
+  const parts = raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return [];
+  const out: string[] = [];
+  const push = (s: string) => {
+    const t = s.replace(/\s+/g, " ").replace(/^[,\s]+|[,\s]+$/g, "").trim();
+    if (!t || t.toLowerCase() === base) return;
+    if (!out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+  };
+  const stripped = parts
+    .map((p) => p.replace(ADMIN_SUFFIX_RE, "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  if (stripped.length > 0) {
+    push(stripped.join(", "));
+    for (let n = stripped.length - 1; n >= 1; n--) push(stripped.slice(0, n).join(", "));
+  }
+  for (let n = parts.length - 1; n >= 1; n--) push(parts.slice(0, n).join(", "));
+  return out.slice(0, 4);
+}
+
 const COORD_RE = /^([+-]?\d{1,2}\.\d{3,}),\s*([+-]?\d{1,3}\.\d{3,})$/;
 
 function parseCoordinates(query: string): { lat: number; lon: number } | null {
@@ -160,7 +191,14 @@ export class LocationService {
     const geocoder = this.geocoder ?? getRegistry().geocoding;
     if (!geocoder.isDemo) {
       try {
-        const results = await geocoder.search(query, { timeoutMs: opts?.timeoutMs ?? 8_000 });
+        let results = await geocoder.search(query, { timeoutMs: opts?.timeoutMs ?? 8_000 });
+        if (results.length === 0) {
+          // Village/taluka labels and "Place, Region" strings: try simpler forms.
+          for (const variant of placeQueryVariants(query).slice(0, 3)) {
+            results = await geocoder.search(variant, { timeoutMs: opts?.timeoutMs ?? 8_000 });
+            if (results.length > 0) break;
+          }
+        }
         if (results.length > 0) {
           await this.cache.set(cacheKey, results[0], this.cacheTtl.geo);
           return results[0];
@@ -185,7 +223,123 @@ export class LocationService {
     return null;
   }
 
+  /**
+   * Search worldwide locations and return multiple disambiguated candidates.
+   */
+  async searchMany(rawQuery: string, opts?: { timeoutMs?: number; language?: string; count?: number }): Promise<ResolvedLocation[]> {
+    const query = rawQuery.trim();
+    if (!query) return [];
+    const limit = Math.min(20, Math.max(1, opts?.count ?? 8));
+
+    const coords = parseCoordinates(query);
+    if (coords) {
+      const rev = await this.reverseGeocode(coords.lat, coords.lon, opts);
+      return rev ? [rev] : [{
+        name: `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`,
+        latitude: coords.lat,
+        longitude: coords.lon,
+        fullLabel: `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`,
+        source: "user-coordinates",
+        isDemo: false,
+      }];
+    }
+
+    const results: ResolvedLocation[] = [];
+    const seen = new Set<string>();
+    const pushUnique = (loc: ResolvedLocation) => {
+      const key = `${loc.name.toLowerCase()}|${(loc.state ?? "").toLowerCase()}|${(loc.countryCode ?? loc.country ?? "").toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        results.push(loc);
+      }
+    };
+
+    const aliasHit = findInAliasIndex(query);
+    if (aliasHit) pushUnique(aliasHit);
+
+    const geocoder = this.geocoder ?? getRegistry().geocoding;
+    if (!geocoder.isDemo) {
+      try {
+        let live = await geocoder.search(query, { timeoutMs: opts?.timeoutMs ?? 8_000, language: opts?.language, count: limit });
+        if (live.length === 0) {
+          for (const variant of placeQueryVariants(query).slice(0, 2)) {
+            live = await geocoder.search(variant, { timeoutMs: opts?.timeoutMs ?? 8_000, language: opts?.language, count: limit });
+            if (live.length > 0) break;
+          }
+        }
+        for (const item of live) pushUnique(item);
+      } catch {
+        /* ignore, return whatever we have */
+      }
+    } else {
+      try {
+        const demo = await getRegistry().demo!.geocoding.search(query);
+        for (const item of demo) pushUnique(item);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    return results.slice(0, limit);
+  }
+
+  /**
+   * Global reverse geocoding: cache -> Nominatim -> known-city index fallback.
+   */
+  async reverseGeocode(lat: number, lon: number, opts?: { timeoutMs?: number; language?: string }): Promise<ResolvedLocation | null> {
+    const cacheKey = `revgeo:${lat.toFixed(3)}:${lon.toFixed(3)}`;
+    const cached = await this.cache.get<ResolvedLocation>(cacheKey);
+    if (cached) return cached;
+
+    const geocoder = this.geocoder ?? getRegistry().geocoding;
+    if (!geocoder.isDemo) {
+      try {
+        const rev = await geocoder.reverse(lat, lon, opts);
+        if (rev) {
+          await this.cache.set(cacheKey, rev, this.cacheTtl.geo);
+          return rev;
+        }
+      } catch {
+        /* fall through to known-city index */
+      }
+    }
+
+    const known = reverseGeocodeKnown(lat, lon);
+    if (known) {
+      await this.cache.set(cacheKey, known, this.cacheTtl.geo);
+      return known;
+    }
+
+    return null;
+  }
+
   private cacheTtl = { geo: 86_400 }; // 24h in seconds
+}
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function reverseGeocodeKnown(lat: number, lon: number, maxDistanceKm = 100): (ResolvedLocation & { distanceKm: number }) | null {
+  let best: { entry: AliasEntry; dist: number } | null = null;
+  for (const entry of CITY_ALIASES) {
+    const dist = haversineKm(lat, lon, entry.latitude, entry.longitude);
+    if (dist <= maxDistanceKm && (!best || dist < best.dist)) {
+      best = { entry, dist };
+    }
+  }
+  if (!best) return null;
+  return {
+    ...toResolved(best.entry, "reverse-geocode-index"),
+    distanceKm: Math.round(best.dist * 10) / 10,
+  };
 }
 
 /** Given the raw query text, try to find a location mention. Returns null if none. */

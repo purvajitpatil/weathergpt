@@ -55,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
                   Weather<span className="text-[#2E7BFA]">GPT</span>
                 </span>
                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#2E7BFA]/15 text-[#2E7BFA] border border-[#2E7BFA]/30">
-                  AI v2.4
+                  AI v3.0
                 </span>
                 {dataMode === 'demo' && (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40" title="Currently serving clearly-labeled demo fixture data">
@@ -68,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-[#8B95A8] hidden sm:block">National Weather Intelligence & Forecasting</p>
+              <p className="text-[11px] text-[#8B95A8] hidden sm:block">Global Weather Intelligence & Forecasting</p>
             </div>
           </div>
         </div>
@@ -130,7 +130,9 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Globe className="w-3.5 h-3.5 text-[#2E7BFA]" />
               <span>{selectedLang.name}</span>
-              <span className="text-[#8B95A8] text-[10px]">({selectedLang.nativeName})</span>
+              {selectedLang.nativeName !== selectedLang.name && (
+                <span className="text-[#8B95A8] text-[10px]">({selectedLang.nativeName})</span>
+              )}
               <ChevronDown className={`w-3.5 h-3.5 text-[#8B95A8] transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
@@ -163,7 +165,9 @@ export const Header: React.FC<HeaderProps> = ({
                         >
                           <div className="flex items-center gap-2">
                             <span>{lang.name}</span>
-                            <span className="text-[#8B95A8] text-[11px]">({lang.nativeName})</span>
+                            {lang.nativeName !== lang.name && (
+                              <span className="text-[#8B95A8] text-[11px]">({lang.nativeName})</span>
+                            )}
                           </div>
                           {isSelected && <Check className="w-3.5 h-3.5 text-[#4CAF50]" />}
                         </button>

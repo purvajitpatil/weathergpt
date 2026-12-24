@@ -36,6 +36,13 @@ function chunkText(
   let currentHeading: string | undefined;
 
   while (remaining.length > 0) {
+    if (remaining.length <= targetChars) {
+      const headingMatch = remaining.match(/^([A-Z][^\n]{3,60})$/m);
+      if (headingMatch) currentHeading = headingMatch[1].trim();
+      chunks.push({ content: remaining, headingPath: currentHeading });
+      break;
+    }
+
     const take = Math.min(targetChars, remaining.length);
     let cut = remaining.lastIndexOf("\n\n", take);
     if (cut === -1 || cut < take * 0.5) cut = remaining.lastIndexOf(". ", take);
@@ -48,11 +55,8 @@ function chunkText(
       chunks.push({ content: piece, headingPath: currentHeading });
     }
 
-    remaining = remaining.slice(cut);
-    if (remaining.length > 0 && overlapChars > 0) {
-      const overlap = piece.slice(-overlapChars);
-      remaining = overlap + "\n" + remaining;
-    }
+    const step = Math.max(cut - overlapChars, Math.floor(targetChars * 0.5));
+    remaining = remaining.slice(step).trim();
   }
   return chunks;
 }
@@ -77,8 +81,46 @@ interface KeywordRow {
   rank: number;
 }
 
+interface MemoryDoc extends RagDocument {
+  id: string;
+}
+
+interface MemoryChunk {
+  id: string;
+  documentId: string;
+  content: string;
+  headingPath?: string;
+  embedding: number[];
+}
+
+function cosineSimilarity(a: number[], b: number[]): number {
+  const len = Math.min(a.length, b.length);
+  if (len === 0) return 0;
+  let dot = 0, na = 0, nb = 0;
+  for (let i = 0; i < len; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  const denom = Math.sqrt(na) * Math.sqrt(nb);
+  return denom > 0 ? dot / denom : 0;
+}
+
+function keywordOverlapScore(query: string, content: string): number {
+  const qTokens = query.toLowerCase().split(/\W+/).filter((t) => t.length >= 3);
+  if (qTokens.length === 0) return 0;
+  const cLower = content.toLowerCase();
+  let hits = 0;
+  for (const tok of qTokens) {
+    if (cLower.includes(tok)) hits++;
+  }
+  return hits / qTokens.length;
+}
+
 export class RagService {
   private reranker: RerankerProvider | null = null;
+  private memDocs = new Map<string, MemoryDoc>();
+  private memChunks: MemoryChunk[] = [];
 
   constructor(private options: { reranker?: RerankerProvider } = {}) {
     this.reranker = options.reranker ?? null;
@@ -141,8 +183,24 @@ export class RagService {
 
   /** Ingest a document: upsert metadata, replace all chunks. */
   async ingestDocument(doc: RagDocument, fullText: string): Promise<void> {
+    const chunks = chunkText(fullText);
+
     if (!db.isConnected()) {
-      logger.warn("RAG ingest skipped — database not connected");
+      const docId = doc.id ?? doc.url;
+      this.memDocs.set(docId, { ...doc, id: docId, isActive: doc.isActive ?? true });
+      this.memChunks = this.memChunks.filter((c) => c.documentId !== docId);
+      for (let i = 0; i < chunks.length; i++) {
+        const { content, headingPath } = chunks[i];
+        const embedding = await embeddingService.embed(content);
+        this.memChunks.push({
+          id: `${docId}#${i}`,
+          documentId: docId,
+          content,
+          headingPath,
+          embedding,
+        });
+      }
+      logger.info("RAG document ingested (in-memory)", { url: doc.url, chunks: chunks.length });
       return;
     }
     try {
@@ -200,7 +258,7 @@ export class RagService {
               i,
               headingPath ?? null,
               content,
-              `(${embedding.join(",")})`,
+              `[${embedding.join(",")}]`,
               content.split(/\s+/).length,
               JSON.stringify({}),
             ]
@@ -224,11 +282,50 @@ export class RagService {
     const useReranker = opts.useReranker !== false && this.reranker?.isAvailable();
 
     if (!db.isConnected()) {
+      const queryEmbedding = await embeddingService.embed(opts.query);
+      const matchingDocs = new Map<string, MemoryDoc>();
+      for (const [id, d] of this.memDocs.entries()) {
+        if (d.isActive === false) continue;
+        if (opts.language && d.language !== opts.language) continue;
+        if (opts.crop && d.crop !== opts.crop) continue;
+        if (opts.state && d.state !== opts.state) continue;
+        if (opts.hazard && d.hazard !== opts.hazard) continue;
+        if (opts.documentType && d.documentType !== opts.documentType) continue;
+        matchingDocs.set(id, d);
+      }
+
+      const scored = this.memChunks
+        .filter((c) => matchingDocs.has(c.documentId))
+        .map((c) => {
+          const doc = matchingDocs.get(c.documentId)!;
+          const vec = Math.max(0, cosineSimilarity(queryEmbedding, c.embedding));
+          const kw = keywordOverlapScore(opts.query, c.content);
+          const score = 0.35 * vec + 0.65 * kw;
+          return {
+            chunkId: c.id,
+            documentId: c.documentId,
+            documentUrl: doc.url,
+            documentTitle: doc.title,
+            content: c.content,
+            score: Math.round(score * 1000) / 1000,
+            vectorScore: Math.round(vec * 1000) / 1000,
+            keywordScore: Math.round(kw * 1000) / 1000,
+            headingPath: c.headingPath,
+            sourceLabel: doc.title
+              ? `${doc.title} (${new URL(doc.url).hostname})`
+              : new URL(doc.url).hostname,
+            metadata: { publisher: doc.publisher, hazard: doc.hazard, crop: doc.crop },
+          } satisfies RagResult;
+        })
+        .filter((r) => r.score >= minScore)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, topK);
+
       return {
-        results: [],
+        results: scored,
         usedReranker: false,
         retrievedAt: new Date().toISOString(),
-        note: "database not connected",
+        note: scored.length === 0 ? "No relevant verified evidence found." : undefined,
       };
     }
 
@@ -249,7 +346,7 @@ export class RagService {
            ${offsetFilterSql}
          ORDER BY c.embedding <=> $1::vector
          LIMIT $2`,
-        [`(${queryEmbedding.join(",")})`, topK * 4, ...filterValues]
+        [`[${queryEmbedding.join(",")}]`, topK * 4, ...filterValues]
       );
       vectorResults = (vRes.rows as unknown) as VectorRow[];
     } catch (err) {

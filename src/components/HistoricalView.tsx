@@ -6,7 +6,7 @@
  * - Temperature trends, accumulated rainfall, peak wind speeds.
  */
 import React, { useState, useEffect } from 'react';
-import { History, TrendingUp, Droplets, Wind, Calendar, RefreshCw } from 'lucide-react';
+import { History, RefreshCw, Download, AlertTriangle } from 'lucide-react';
 import type { LocationWeather } from '../types';
 
 interface HistoricalViewProps {
@@ -16,23 +16,25 @@ interface HistoricalViewProps {
 export const HistoricalView: React.FC<HistoricalViewProps> = ({ weather }) => {
   const [range, setRange] = useState<'yesterday' | '7d' | '30d' | '90d' | '1y'>('7d');
   const [data, setData] = useState<{
-    summary: { avgTempMaxC: number; avgTempMinC: number; totalPrecipitationMm: number; maxWindSpeedKmh: number };
+    summary: { avgTempMaxC?: number; avgTempMinC?: number; totalPrecipitationMm?: number; maxWindSpeedKmh?: number };
     points: Array<{ date: string; tempMaxC?: number; tempMinC?: number; precipitationMm?: number; windSpeedMaxKmh?: number }>;
     startDate: string;
     endDate: string;
     source: string;
   } | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setIsLoading(true);
+      setErrorMsg(null);
       try {
         const city = weather.city || 'Pune';
         const res = await fetch(`/api/v1/weather/history?location=${encodeURIComponent(city)}&range=${range}`);
-        if (res.ok) {
-          const json = await res.json();
+        const json = await res.json();
+        if (res.ok && json.data) {
           if (!cancelled) {
             setData({
               summary: json.data.summary,
@@ -42,15 +44,36 @@ export const HistoricalView: React.FC<HistoricalViewProps> = ({ weather }) => {
               source: json.data.provenance?.sourceLabel || 'Open-Meteo ERA5 Reanalysis',
             });
           }
+        } else if (!cancelled) {
+          setData(null);
+          setErrorMsg(json?.error?.message || 'Historical weather data is currently unavailable.');
         }
       } catch (e) {
-        console.error('Failed to load history:', e);
+        if (!cancelled) {
+          setData(null);
+          setErrorMsg('Failed to reach historical weather service.');
+        }
       } finally {
         if (!cancelled) setIsLoading(false);
       }
     })();
     return () => { cancelled = true; };
   }, [range, weather.city]);
+
+  const handleDownloadCsv = () => {
+    if (!data) return;
+    const header = 'date,tempMaxC,tempMinC,precipitationMm,windSpeedMaxKmh';
+    const rows = data.points.map((p) =>
+      [p.date, p.tempMaxC ?? '', p.tempMinC ?? '', p.precipitationMm ?? '', p.windSpeedMaxKmh ?? ''].join(',')
+    );
+    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `weathergpt-history-${(weather.city || 'location').toLowerCase()}-${range}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-6">
@@ -98,6 +121,13 @@ export const HistoricalView: React.FC<HistoricalViewProps> = ({ weather }) => {
           </div>
         )}
 
+        {!isLoading && errorMsg && (
+          <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
         {/* Content Display */}
         {!isLoading && data && (
           <div className="space-y-6">
@@ -105,37 +135,46 @@ export const HistoricalView: React.FC<HistoricalViewProps> = ({ weather }) => {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-[#0B1120]/80 border border-[#1F2A44] rounded-xl p-4">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B95A8] block mb-1">Avg Max Temp</span>
-                <span className="text-xl font-extrabold text-white font-['Manrope']">{data.summary.avgTempMaxC}°C</span>
+                <span className="text-xl font-extrabold text-white font-['Manrope']">{data.summary.avgTempMaxC !== undefined ? `${data.summary.avgTempMaxC}°C` : 'unavailable'}</span>
               </div>
               <div className="bg-[#0B1120]/80 border border-[#1F2A44] rounded-xl p-4">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B95A8] block mb-1">Avg Min Temp</span>
-                <span className="text-xl font-extrabold text-white font-['Manrope']">{data.summary.avgTempMinC}°C</span>
+                <span className="text-xl font-extrabold text-white font-['Manrope']">{data.summary.avgTempMinC !== undefined ? `${data.summary.avgTempMinC}°C` : 'unavailable'}</span>
               </div>
               <div className="bg-[#0B1120]/80 border border-[#1F2A44] rounded-xl p-4">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B95A8] block mb-1">Total Rainfall</span>
-                <span className="text-xl font-extrabold text-[#2E7BFA] font-['Manrope']">{data.summary.totalPrecipitationMm} mm</span>
+                <span className="text-xl font-extrabold text-[#2E7BFA] font-['Manrope']">{data.summary.totalPrecipitationMm !== undefined ? `${data.summary.totalPrecipitationMm} mm` : 'unavailable'}</span>
               </div>
               <div className="bg-[#0B1120]/80 border border-[#1F2A44] rounded-xl p-4">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B95A8] block mb-1">Peak Wind</span>
-                <span className="text-xl font-extrabold text-white font-['Manrope']">{data.summary.maxWindSpeedKmh} km/h</span>
+                <span className="text-xl font-extrabold text-white font-['Manrope']">{data.summary.maxWindSpeedKmh !== undefined ? `${data.summary.maxWindSpeedKmh} km/h` : 'unavailable'}</span>
               </div>
             </div>
 
             {/* Daily History Table */}
             <div className="border border-[#1F2A44] rounded-xl overflow-hidden bg-[#0B1120]/50">
-              <div className="p-3 border-b border-[#1F2A44] bg-[#0B1120] text-xs font-bold text-white flex justify-between">
+              <div className="p-3 border-b border-[#1F2A44] bg-[#0B1120] text-xs font-bold text-white flex items-center justify-between gap-2">
                 <span>Observed Days ({data.startDate} to {data.endDate})</span>
-                <span className="text-[#8B95A8] text-[11px] font-normal">{data.source}</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-[#8B95A8] text-[11px] font-normal hidden sm:inline">{data.source}</span>
+                  <button
+                    onClick={handleDownloadCsv}
+                    className="px-2.5 py-1 rounded-lg bg-[#141B2E] hover:bg-[#1F2A44] border border-[#1F2A44] text-[11px] font-semibold text-white flex items-center gap-1.5"
+                  >
+                    <Download className="w-3 h-3 text-[#2E7BFA]" />
+                    CSV
+                  </button>
+                </div>
               </div>
               <div className="max-h-64 overflow-y-auto divide-y divide-[#1F2A44]/40 scrollbar-thin">
                 {data.points.map((p, idx) => (
                   <div key={idx} className="px-4 py-2.5 flex items-center justify-between text-xs hover:bg-[#141B2E]/60 transition-colors">
                     <span className="text-[#8B95A8] font-mono">{p.date}</span>
                     <div className="flex items-center gap-6">
-                      <span className="text-white">Max: <strong className="text-[#E67E22]">{p.tempMaxC ?? '—'}°C</strong></span>
-                      <span className="text-white">Min: <strong className="text-[#2E7BFA]">{p.tempMinC ?? '—'}°C</strong></span>
-                      <span className="text-white">Rain: <strong>{p.precipitationMm ?? 0} mm</strong></span>
-                      <span className="text-white">Wind: <strong>{p.windSpeedMaxKmh ?? 0} km/h</strong></span>
+                      <span className="text-white">Max: <strong className="text-[#E67E22]">{p.tempMaxC !== undefined ? `${p.tempMaxC}°C` : 'unavailable'}</strong></span>
+                      <span className="text-white">Min: <strong className="text-[#2E7BFA]">{p.tempMinC !== undefined ? `${p.tempMinC}°C` : 'unavailable'}</strong></span>
+                      <span className="text-white">Rain: <strong>{p.precipitationMm !== undefined ? `${p.precipitationMm} mm` : 'unavailable'}</strong></span>
+                      <span className="text-white">Wind: <strong>{p.windSpeedMaxKmh !== undefined ? `${p.windSpeedMaxKmh} km/h` : 'unavailable'}</strong></span>
                     </div>
                   </div>
                 ))}

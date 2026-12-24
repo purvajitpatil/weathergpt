@@ -23,22 +23,18 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-          cache-dependency-path: weathergpt/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        working-directory: weathergpt
         run: npm ci
 
       - name: Typecheck
-        working-directory: weathergpt
         run: npm run lint
 
       - name: Run unit tests
-        working-directory: weathergpt
         run: npm test
 
       - name: Build frontend + backend
-        working-directory: weathergpt
         run: npm run build
         env:
           NODE_ENV: production
@@ -53,16 +49,16 @@ jobs:
       - name: Check for secrets in committed files
         run: |
           # Ensure no .env files are committed
-          if [ -f weathergpt/.env ]; then echo "ERROR: .env file found in repo"; exit 1; fi
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then echo "ERROR: .env file tracked in git"; exit 1; fi
           # Ensure no API keys in source (excluding test fixtures and .env.example)
-          if grep -r "sk-" --include="*.ts" --include="*.js" --include="*.json" weathergpt/ 2>/dev/null | grep -v node_modules | grep -v ".env.example" | grep -v "MY_GEMINI_API_KEY"; then
+          if grep -r "sk-" --include="*.ts" --include="*.js" --include="*.json" . 2>/dev/null | grep -v node_modules | grep -v ".env.example" | grep -v "MY_GEMINI_API_KEY"; then
             echo "WARNING: Possible API key found in source"
           fi
           echo "Security checks passed"
 
       - name: Check no secrets in Docker configs
         run: |
-          if grep -i "password\|secret\|api_key\|token" weathergpt/docker-compose.yml 2>/dev/null | grep -v '\${' | grep -v '^\s*#'; then
+          if grep -i "password\|secret\|api_key\|token" docker-compose.yml 2>/dev/null | grep -v '\${' | grep -v '^\s*#'; then
             echo "WARNING: Possible hardcoded secret in docker-compose.yml"
           fi
 
@@ -81,8 +77,8 @@ jobs:
       - name: Build application image
         uses: docker/build-push-action@v5
         with:
-          context: weathergpt
-          file: weathergpt/Dockerfile
+          context: .
+          file: Dockerfile
           push: false
           tags: weathergpt:latest
           cache-from: type=gha
@@ -91,17 +87,15 @@ jobs:
       - name: Build ML inference image
         uses: docker/build-push-action@v5
         with:
-          context: weathergpt/ml
-          file: weathergpt/ml/Dockerfile.ml
+          context: ml
+          file: ml/Dockerfile.ml
           push: false
           tags: weathergpt-ml:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Verify Docker Compose config
-        run: |
-          cd weathergpt
-          docker compose config --quiet
+        run: docker compose config --quiet
 
   # ── Summary ─────────────────────────────────────────────────────────────────
   ci-summary:

@@ -113,11 +113,13 @@ export const AssistantAnswerCard: React.FC<AssistantAnswerCardProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-[#2E7BFA]" />
               <span className="text-[#8B95A8]">Precipitation Probability:</span>
               <strong className="text-white font-semibold">
-                {stats.rainChance}% chance of {stats.rainChance >= 60 ? 'moderate to heavy rain' : 'light showers'}
+                {stats.rainChance !== undefined
+                  ? `${stats.rainChance}% chance of ${stats.rainChance >= 60 ? 'moderate to heavy rain' : 'light showers'}`
+                  : 'Unavailable'}
               </strong>
-              {stats.rainChance >= 60 && (
+              {stats.rainChance !== undefined && stats.rainChance >= 60 && (
                 <span className="text-[11px] text-[#afc6ff] bg-[#2E7BFA]/20 px-1.5 py-0.5 rounded font-mono">
-                  4 PM - 10 PM
+                  Next 6 hours
                 </span>
               )}
             </li>
@@ -126,7 +128,7 @@ export const AssistantAnswerCard: React.FC<AssistantAnswerCardProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-[#2E7BFA]" />
               <span className="text-[#8B95A8]">Temperature Range:</span>
               <strong className="text-white font-semibold">
-                Max: {stats.tempMax}°C | Min: {stats.tempMin}°C
+                Max: {stats.tempMax !== undefined ? `${stats.tempMax}°C` : '—'} | Min: {stats.tempMin !== undefined ? `${stats.tempMin}°C` : '—'}
               </strong>
             </li>
 
@@ -134,7 +136,7 @@ export const AssistantAnswerCard: React.FC<AssistantAnswerCardProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-[#2E7BFA]" />
               <span className="text-[#8B95A8]">Atmosphere & Wind:</span>
               <span className="text-[#F5F7FA]">
-                Wind speed: <strong>{stats.wind} km/h</strong> | Humidity: <strong>{stats.humidity}%</strong>
+                Wind speed: <strong>{stats.wind !== undefined ? `${stats.wind} km/h` : '—'}</strong> | Humidity: <strong>{stats.humidity !== undefined ? `${stats.humidity}%` : '—'}</strong>
               </span>
             </li>
 
@@ -142,7 +144,7 @@ export const AssistantAnswerCard: React.FC<AssistantAnswerCardProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-[#2E7BFA]" />
               <span className="text-[#8B95A8]">Cloud Cover:</span>
               <span className="text-[#F5F7FA]">
-                <strong>{stats.cloudCover}%</strong>
+                <strong>{stats.cloudCover !== undefined ? `${stats.cloudCover}%` : '—'}</strong>
               </span>
             </li>
           </ul>

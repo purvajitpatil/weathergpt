@@ -1,10 +1,12 @@
+export type DataStatus = 'LIVE' | 'STALE' | 'PARTIAL' | 'UNAVAILABLE' | 'DEMO';
+
 export interface WeatherStats {
-  rainChance: number;
-  tempMax: number;
-  tempMin: number;
-  wind: number;
-  humidity: number;
-  cloudCover: number;
+  rainChance?: number;
+  tempMax?: number;
+  tempMin?: number;
+  wind?: number;
+  humidity?: number;
+  cloudCover?: number;
   pressure?: number;
   uvIndex?: number;
   visibility?: string;
@@ -41,6 +43,8 @@ export interface AssistantStructuredData {
   /** count of evidence items backing this answer */
   evidenceCount?: number;
   llmUsed?: boolean;
+  /** Explicit data state of the underlying weather payload. */
+  dataStatus?: DataStatus;
 }
 
 export interface ChatMessage {
@@ -67,23 +71,23 @@ export interface AlertItem {
 }
 
 export interface AQIData {
-  value: number;
-  label: "Good" | "Moderate" | "USG" | "Unhealthy" | "Very Unhealthy" | "Hazardous";
+  value?: number;
+  label: "Good" | "Moderate" | "USG" | "Unhealthy" | "Very Unhealthy" | "Hazardous" | "Unavailable";
   location: string;
   updatedAt: string;
-  pm25: number;
-  pm10: number;
-  no2: number;
-  o3: number;
-  co: number;
-  so2: number;
+  pm25?: number;
+  pm10?: number;
+  no2?: number;
+  o3?: number;
+  co?: number;
+  so2?: number;
   advice: string;
 }
 
 export interface LocationWeather {
   city: string;
   state: string;
-  country: string;
+  country?: string;
   temp?: number;
   feelsLike?: number;
   condition: string;
@@ -91,14 +95,26 @@ export interface LocationWeather {
   low?: number;
   humidity?: number;
   windSpeed?: number;
-  aqi: number;
+  windGust?: number;
+  pressure?: number;
+  visibility?: number;
+  uvIndex?: number;
+  precipitationMm?: number;
+  aqi?: number;
   aqiLabel: "Good" | "Moderate" | "USG" | "Unhealthy" | "Very Unhealthy" | "Hazardous" | "Unavailable";
+  latitude?: number;
+  longitude?: number;
+  timezone?: string;
+  dataStatus?: DataStatus;
+  dataRetrievedAt?: string;
+  dataValidUntil?: string;
   banner?: string;
   bgImage?: string;
   forecastHourly?: Array<{ time: string; temp: number; icon: string; pop: number }>;
   /** LIVE vs DEMO — drives honest labeling */
   dataMode?: 'live' | 'demo';
   dataSourceLabel?: string;
+  isDemo?: boolean;
 }
 
 export interface LanguageOption {

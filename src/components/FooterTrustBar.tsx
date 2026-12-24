@@ -15,7 +15,7 @@ export const FooterTrustBar: React.FC = () => {
             </div>
             <div>
               <div className="font-bold text-[#F5F7FA] text-xs">Real-Time Data</div>
-              <div className="text-[10px] text-[#8B95A8]">Open-Meteo · DEMO fixtures</div>
+              <div className="text-[10px] text-[#8B95A8]">Open-Meteo · clearly-labeled demo fixtures offline</div>
             </div>
           </div>
 
@@ -25,8 +25,8 @@ export const FooterTrustBar: React.FC = () => {
               <MapPin className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-bold text-[#F5F7FA] text-xs">Hyper-Local</div>
-              <div className="text-[10px] text-[#8B95A8]">Pincode & Ward level</div>
+              <div className="font-bold text-[#F5F7FA] text-xs">Global Coverage</div>
+              <div className="text-[10px] text-[#8B95A8]">City, town &amp; village geocoding</div>
             </div>
           </div>
 
@@ -35,8 +35,8 @@ export const FooterTrustBar: React.FC = () => {
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-bold text-[#F5F7FA] text-xs">Secure & Reliable</div>
-              <div className="text-[10px] text-[#8B95A8]">Deterministic fallbacks</div>
+              <div className="font-bold text-[#F5F7FA] text-xs">Honest Data States</div>
+              <div className="text-[10px] text-[#8B95A8]">Missing values stay “—”</div>
             </div>
           </div>
 
@@ -45,8 +45,8 @@ export const FooterTrustBar: React.FC = () => {
               <Heart className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-bold text-[#F5F7FA] text-xs">Built for Bharat</div>
-              <div className="text-[10px] text-[#8B95A8]">12+ Indian languages</div>
+              <div className="font-bold text-[#F5F7FA] text-xs">8 Languages</div>
+              <div className="text-[10px] text-[#8B95A8]">English + 7 Indian languages</div>
             </div>
           </div>
 
@@ -60,13 +60,13 @@ export const FooterTrustBar: React.FC = () => {
               <span className="font-extrabold text-base text-[#F5F7FA] font-['Manrope']">WeatherGPT</span>
             </div>
             <p className="text-xs text-[#8B95A8] max-w-md mb-2">
-              © 2026 WeatherGPT Intelligence. Precise, local, and reliable meteorological forecasting for citizens, agriculture, logistics, and smart cities.
+              © 2026 WeatherGPT Intelligence. Weather and air-quality data for any location worldwide from Open-Meteo when live; radar from RainViewer; satellite imagery from NASA GIBS; otherwise clearly-labeled demo fixtures.
             </p>
             <p className="text-[11px] text-[#afc6ff]/70 italic">
               WeatherGPT — Because weather is better understood when it talks to you.
             </p>
             <p className="text-[11px] text-[#8B95A8]/70 mt-1">
-              Data sourced from Open-Meteo forecast models when live; otherwise clearly-labeled demo fixtures. Not an official IMD product.
+              Data sourced from Open-Meteo (forecast, air quality, geocoding) and OpenStreetMap Nominatim when live; otherwise clearly-labeled demo fixtures. Assistant answers use Gemini when a key is configured; rain-risk uses the XGBoost model when the ML inference service is reachable, otherwise deterministic rules. Not an official IMD or government product.
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export const FooterTrustBar: React.FC = () => {
             <span className="font-bold text-[#F5F7FA] text-xs mb-1">Developers & Support</span>
             <a href="#api" onClick={(e) => e.preventDefault()} className="hover:text-[#2E7BFA] transition-colors">API Documentation</a>
             <a href="#support" onClick={(e) => e.preventDefault()} className="hover:text-[#2E7BFA] transition-colors">Contact Support</a>
-            <a href="#status" onClick={(e) => e.preventDefault()} className="hover:text-[#2E7BFA] transition-colors">System Status: All Operational</a>
+            <a href="/api/v1/system/status" target="_blank" rel="noreferrer" className="hover:text-[#2E7BFA] transition-colors">System Status: live component health</a>
           </div>
         </div>
 

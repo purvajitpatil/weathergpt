@@ -28,7 +28,7 @@ export interface WeatherProvider {
   capabilities: ProviderCapabilities;
 
   getCurrent(location: ResolvedLocation, opts?: { timeoutMs?: number }): Promise<WeatherObservation>;
-  getForecast(location: ResolvedLocation, opts?: { days?: number; timeoutMs?: number }): Promise<WeatherForecast>;
+  getForecast(location: ResolvedLocation, opts?: { days?: number; timeoutMs?: number; model?: string }): Promise<WeatherForecast>;
   getAirQuality(location: ResolvedLocation, opts?: { timeoutMs?: number }): Promise<AirQualityObservation>;
   /** optional — throws if not supported */
   getWarnings(location: ResolvedLocation, opts?: { timeoutMs?: number }): Promise<unknown>;
@@ -39,8 +39,8 @@ export interface WeatherProvider {
 export interface GeolocationProvider {
   id: string;
   isDemo: boolean;
-  search(query: string, opts?: { timeoutMs?: number }): Promise<ResolvedLocation[]>;
-  reverse(lat: number, lon: number, opts?: { timeoutMs?: number }): Promise<ResolvedLocation | null>;
+  search(query: string, opts?: { timeoutMs?: number; language?: string; count?: number }): Promise<ResolvedLocation[]>;
+  reverse(lat: number, lon: number, opts?: { timeoutMs?: number; language?: string }): Promise<ResolvedLocation | null>;
 }
 
 export interface AlertIngestionSource {

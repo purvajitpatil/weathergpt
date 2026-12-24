@@ -50,8 +50,10 @@ export function detectLanguage(raw: string): QueryLanguage {
   if (!s) return "unknown";
   const devanagari = /[\u0900-\u097F]/.test(s);
   if (!devanagari) {
-    // latin script — english, possibly with code-mixed tokens
-    const codeMixCount = RAIN_TERMS.concat(["paus", "baarish", "pradarshan"]).filter((t) => /^[a-z]+$/.test(t) && s.toLowerCase().includes(t)).length;
+    // latin script — english, possibly with transliterated Hindi/Marathi tokens
+    const codeMixTokens = ["paus", "baarish", "padel", "pradarshan", "udya", "kal", "barish", "mausam"];
+    const lower = s.toLowerCase();
+    const codeMixCount = codeMixTokens.filter((t) => new RegExp(`\\b${t}\\b`, "i").test(lower)).length;
     return codeMixCount > 0 ? "code-mixed" : "en";
   }
   // Devanagari scripts: Marathi vs Hindi heuristics

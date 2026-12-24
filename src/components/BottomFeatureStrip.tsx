@@ -69,7 +69,7 @@ export const BottomFeatureStrip: React.FC<BottomFeatureStripProps> = ({
               </h3>
             </div>
             <p className="text-[11px] text-[#8B95A8] mb-3 leading-relaxed">
-              Localized weather intelligence across Indic languages & vernacular dialects.
+              Select from 8 languages (English + 7 Indian languages). Gemini replies follow your selection when configured; built-in deterministic templates are English.
             </p>
 
             {/* Language Pills with Green Check */}
@@ -338,7 +338,7 @@ export const BottomFeatureStrip: React.FC<BottomFeatureStripProps> = ({
                   <span className="text-[11px] font-bold text-white">Data Sources</span>
                 </div>
                 <div className="text-[9px] text-[#8B95A8] leading-tight pl-5">
-                  Open-Meteo forecast models (live) · clearly-labeled demo fixtures (offline)
+                  Open-Meteo forecasts &amp; air quality (live) · RainViewer radar · NASA GIBS satellite · clearly-labeled demo fixtures offline
                 </div>
               </div>
 
@@ -359,10 +359,10 @@ export const BottomFeatureStrip: React.FC<BottomFeatureStripProps> = ({
                 <div className="flex items-center gap-1.5 mb-0.5">
                   <Cpu className="w-3.5 h-3.5 text-amber-400" />
                   <span className="text-[11px] font-bold text-white">AI Engine</span>
-                  <span className="text-[8px] font-mono text-[#4CAF50] bg-[#4CAF50]/10 px-1 rounded">RAG+LLM</span>
+                  <span className="text-[8px] font-mono text-[#4CAF50] bg-[#4CAF50]/10 px-1 rounded">Evidence-grounded</span>
                 </div>
                 <div className="text-[9px] text-[#8B95A8] leading-tight pl-5">
-                  Gemini Tool-Calling, XGBoost Risk Classifier, Safety Validator, Multi-Language Translation
+                  Gemini LLM narration when configured · XGBoost rain-risk model when ML inference is reachable · rule-engine fallback · safety validator
                 </div>
               </div>
 
@@ -385,7 +385,7 @@ export const BottomFeatureStrip: React.FC<BottomFeatureStripProps> = ({
                   <span className="text-[11px] font-bold text-white">User Interface</span>
                 </div>
                 <div className="text-[9px] text-[#8B95A8] leading-tight pl-5">
-                  Web Dashboard, Mobile PWA, Real-Time Alerts, 8 Indic Languages
+                  Web dashboard, MapLibre world map (radar + satellite), 8 languages
                 </div>
               </div>
 
@@ -393,7 +393,7 @@ export const BottomFeatureStrip: React.FC<BottomFeatureStripProps> = ({
           </div>
 
           <div className="text-[10px] text-[#4CAF50] mt-3 pt-2 border-t border-[#1F2A44] font-mono flex items-center justify-between">
-            <span>Latency: &lt; 250ms</span>
+            <span>LIVE / DEMO / UNAVAILABLE shown per source</span>
             <span>Transparent sourcing</span>
           </div>
         </div>

@@ -1,11 +1,13 @@
 """
 WeatherGPT ML Inference Server
-FastAPI wrapper for the trained rain risk prediction model.
+FastAPI wrapper for the trained rain risk prediction model
+(`ml/models/rain_risk_model.pkl`, metadata in `ml/models/model_meta.json`).
 
-NOTE: This model is trained on SYNTHETIC data for demonstration purposes.
-The calibrated_probability is a model output, NOT an empirically calibrated
-meteorological probability. It should be labeled as "model estimate" in
-user-facing contexts.
+Training-data provenance lives in `model_meta.json` (`is_real_data`,
+`training_data_source`) and is returned by /health and /risk/predict so the
+caller never has to guess. `calibrated_probability` is a model estimate,
+not an empirically calibrated meteorological probability; it is exposed to
+the risk engine as an ML input and labelled with `model_version`.
 """
 
 import json
@@ -74,14 +76,14 @@ async def startup():
 
 class PredictRequest(BaseModel):
     location: str = Field(..., description="City and state, e.g. 'Pune, Maharashtra'")
-    temp_celsius: float = Field(..., ge=-10, le=55)
+    temp_celsius: float = Field(..., ge=-60, le=60)
     humidity_percent: float = Field(..., ge=0, le=100)
-    wind_speed_kmh: float = Field(..., ge=0, le=200)
-    pressure_hpa: float = Field(1013.0, ge=950, le=1050)
+    wind_speed_kmh: float = Field(..., ge=0, le=300)
+    pressure_hpa: float = Field(1013.0, ge=850, le=1100)
     cloud_cover_percent: float = Field(50, ge=0, le=100)
-    visibility_km: float = Field(10.0, ge=0, le=50)
+    visibility_km: float = Field(10.0, ge=0, le=100)
     dew_point_celsius: Optional[float] = None
-    uv_index: float = Field(5.0, ge=0, le=12)
+    uv_index: float = Field(5.0, ge=0, le=25)
     lat: float = Field(18.5)
     lon: float = Field(73.8)
 
@@ -105,11 +107,13 @@ class PredictResponse(BaseModel):
 
 @app.get("/health")
 async def health():
+    is_real = bool(model_meta.get("is_real_data", False))
     return {
         "status": "ok",
         "model_loaded": model is not None,
         "model_version": model_meta.get("model_version", "unknown"),
-        "training_data": "synthetic",
+        "training_data": model_meta.get("training_data_source", "real" if is_real else "synthetic"),
+        "is_real_data": is_real,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -166,13 +170,29 @@ async def predict_risk(req: PredictRequest):
         })
     factors.sort(key=lambda x: x["weight"], reverse=True)
 
+    is_real = bool(model_meta.get("is_real_data", False))
+    source_note = (
+        model_meta.get("training_data_source", "real (Open-Meteo Archive API)")
+        if is_real
+        else "Synthetic training data — not real meteorological observations"
+    )
+
     return PredictResponse(
         location=req.location,
         rain_risk_score=risk_score_100,
         calibrated_probability=round(risk_prob, 4),
         risk_level=risk_level,
         model_version=model_meta.get("model_version", "xgb-rain-v1.2"),
-        data_source_note="Synthetic training data — not real meteorological observations",
+        data_source_note=source_note,
         contributing_factors=factors[:5],
         predicted_at=now.isoformat()
+    )
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host=os.environ.get("ML_HOST", "0.0.0.0"),
+        port=int(os.environ.get("ML_PORT", "8001")),
     )

@@ -69,7 +69,13 @@ Hourly forecast points.
 }
 ```
 
-**Response includes:** understanding, location, weather data, evidence, chat answer, sources, llmUsed.
+**Response includes:** `understanding`, `location`, weather data, `evidence`, `chat` answer, `sources`, `llmUsed`, `mode`, `dataStatus`, `componentStatus`, `validationIssues`, `timeRange`.
+
+- A place named in `query` takes precedence over the `location` hint (e.g. `"Will it rain tomorrow in Mumbai?"` with `location: "Pune"` answers for Mumbai).
+- Greetings (`"hii"`, `"hello"`) are answered deterministically without weather data or LLM calls.
+- Unresolved places return HTTP 200 with `dataStatus: "UNAVAILABLE"`, `location`/`current`/`forecast`/`aqi`/`risk` omitted, `alerts: []`, `sources: []`, `evidence: []`, `llmUsed: false`, and an explanatory `chat.answer` — never an HTTP 500 or fabricated data.
+- `llmUsed` is `true` only when LLM-generated text actually passed the safety validator. If the LLM is unconfigured, fails upstream, or is rejected, the grounded deterministic fallback is returned with `llmUsed: false` (failure reason recorded in `validationIssues`).
+- `risk.modelVersion` is the ML model version (`xgb-rain-real-20260901`) only when the ML inference service at `ML_INFERENCE_URL` responded; otherwise it is omitted and scoring is deterministic rules only.
 
 ### GET /alerts?location=Pune
 
@@ -91,9 +97,44 @@ Risk assessment with contributing factors.
 }
 ```
 
-### GET /locations/search?q=pune
+### GET /weather/by-coordinates?lat=18.52&lon=73.85
 
-Resolve location query.
+Global dashboard bundle for arbitrary coordinates: reverse-geocodes, fetches current/forecast/AQI/alerts/risk. Response `data` includes `dataStatus` and `componentStatus: { current, forecast, aqi }` with values `LIVE | STALE | PARTIAL | UNAVAILABLE | DEMO`.
+
+### GET /weather/compare?location=London&models=ecmwf_ifs025,gfs_seamless,icon_seamless
+
+Multi-model forecast comparison (live mode only, max 4 models). Returns per-model 3-day daily summaries, inter-model `agreement` (temperature/precipitation spread), and `dataStatus` (`LIVE`, `PARTIAL`, `UNAVAILABLE`). Returns `503 compare_unavailable_in_demo` in demo mode — never fabricated.
+
+### GET /locations/search?q=pune&lang=mr
+
+Returns up to 8 deduplicated location candidates (`name`, `state`, `district`, `country`, `countryCode`, `timezone`, coordinates). `lang` selects geocoder language. If Open-Meteo returns no matches, falls back to OSM Nominatim forward search (serialized ≤1 req/s, identifying User-Agent); administrative suffixes are progressively simplified (e.g. `"Pen Taluka, Maharashtra"` → `"Pen, Maharashtra"` → `"Pen"`).
+
+### GET /locations/reverse-geocode?lat=51.5074&lon=-0.1278&lang=en
+
+Worldwide reverse geocoding via Nominatim + IANA timezone (cached 24h).
+
+### GET /map/layers
+
+Real map layer metadata:
+- `basemaps[]` — OpenFreeMap Liberty + MapLibre demo fallback style URLs with attribution
+- `radar` — RainViewer frames (`tileUrlTemplate`, `time`, `kind: past|nowcast`), `available`, `dataStatus`, `latestFrameTime`; when unreachable `available=false`, `dataStatus=UNAVAILABLE`, frames empty
+- `satellite[]` — NASA GIBS WMTS templates (`.jpeg`, `default` time) for MODIS Terra True Colour, VIIRS SNPP True Colour, MODIS 7-2-1
+
+### GET /travel/route?from=Pune&to=Mumbai
+
+Live mode only. OSRM driving route (`distanceMeters`, `durationSeconds`, GeoJSON geometry), origin/destination weather + alerts, and deterministic advisories derived from available observations. DEMO mode or OSRM failure returns `503` with `dataStatus: UNAVAILABLE` (no fabricated route).
+
+### GET /risk/analyze?location=Pune
+
+Multi-hazard risk analysis (heavy rain, outdoor, wind, agriculture, travel) with `dataStatus`/`componentStatus`.
+
+### POST /assistant/feedback · POST /auth/session · GET /assistant/conversations · GET /admin/overview
+
+Feedback capture, session token issuance, conversation history, and admin-protected overview (requires admin token or `ADMIN_API_KEY`).
+
+### Response data states
+
+All weather-bearing endpoints expose explicit states: `LIVE` (fresh live data), `STALE` (validity window passed), `PARTIAL` (some requested fields missing — missing values are `null`/`undefined`, never zero-filled), `UNAVAILABLE` (no data; no estimate fabricated), `DEMO` (deterministic fixture data, clearly labeled).
 
 ### GET /sources
 
@@ -115,4 +156,4 @@ Returns 501 — server-side ASR not implemented. Use browser Web Speech API.
 
 ## Authentication
 
-None in current prototype. Rate limiting only.
+Public weather/chat endpoints are anonymous but rate-limited. Admin endpoints (`/api/v1/admin/*`) require an admin Bearer token (issued with `ADMIN_API_KEY` or role-based session token); session tokens are HMAC-SHA256 signed (`SESSION_SECRET`).

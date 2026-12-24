@@ -44,8 +44,10 @@ import {
   mapChatToStructured, 
   mapWeatherToLocationWeather, 
   mapAlertsToItems, 
-  mapAqi 
+  mapAqi,
+  type ServerLocation
 } from './lib/api';
+import { LocationBar, type SavedLocationPref } from './components/LocationBar';
 import { useRealtime } from './lib/realtime';
 import { 
   Mic, 
@@ -100,6 +102,16 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
   const [dataMode, setDataMode] = useState<'live' | 'demo' | undefined>(undefined);
   const [isWeatherLoading, setIsWeatherLoading] = useState<boolean>(true);
+  const [needsPermissionPrompt, setNeedsPermissionPrompt] = useState<boolean>(() => {
+    try { return !localStorage.getItem('weathergpt_last_location'); } catch { return true; }
+  });
+  const [favorites, setFavorites] = useState<SavedLocationPref[]>(() => {
+    try {
+      const raw = localStorage.getItem('weathergpt_favorites');
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  });
+  const [activeCoords, setActiveCoords] = useState<{ lat: number; lon: number } | null>(null);
 
   // Realtime (WebSocket) state
   const realtime = useRealtime(DEFAULT_CITY);
@@ -140,13 +152,13 @@ export default function App() {
       setWeather(mapWeatherToLocationWeather(data));
       if (!dataMode) setDataMode(data.mode);
       setAlerts(mapAlertsToItems(data.alerts));
-      setAqi(mapAqi(data.aqi));
+      setAqi(mapAqi(data.aqi, data.location?.name));
     } catch (err) {
       console.error('Failed to load weather:', err);
     }
   }, [dataMode]);
 
-  // Load system meta + default-location weather on mount (honest: from the API)
+  // Load system meta + saved location (if any) on mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -155,7 +167,28 @@ export default function App() {
         if (!cancelled) setDataMode(meta.mode);
       } catch { /* offline — leave undefined */ }
 
-      await loadWeatherForCity(DEFAULT_CITY);
+      let savedCoords: { lat: number; lon: number; city?: string } | null = null;
+      try {
+        const raw = localStorage.getItem('weathergpt_last_location');
+        if (raw) savedCoords = JSON.parse(raw);
+      } catch { /* ignore */ }
+
+      if (savedCoords && typeof savedCoords.lat === 'number' && typeof savedCoords.lon === 'number') {
+        try {
+          const data = await api.weatherByCoordinates(savedCoords.lat, savedCoords.lon);
+          if (!cancelled) {
+            setWeather(mapWeatherToLocationWeather(data));
+            setDataMode(data.mode);
+            setAlerts(mapAlertsToItems(data.alerts));
+            setAqi(mapAqi(data.aqi, data.location?.name));
+            setActiveCoords({ lat: data.location.latitude, lon: data.location.longitude });
+          }
+        } catch {
+          await loadWeatherForCity(savedCoords.city || DEFAULT_CITY);
+        }
+      } else {
+        await loadWeatherForCity(DEFAULT_CITY);
+      }
       if (!cancelled) setIsWeatherLoading(false);
     })();
     return () => { cancelled = true; };
@@ -167,6 +200,54 @@ export default function App() {
     if (!realtime.connected || !realtime.dataByLocation[DEFAULT_CITY]) return;
     loadWeatherForCity(DEFAULT_CITY);
   }, [realtime.connected, realtime.dataByLocation[DEFAULT_CITY], loadWeatherForCity]);
+
+  // Handle location switch by coordinates (used by Geolocation, global search, & saved favorites)
+  const handleSelectByCoordinates = async (lat: number, lon: number, labelHint?: string) => {
+    setIsWeatherLoading(true);
+    try {
+      const data = await api.weatherByCoordinates(lat, lon);
+      setWeather(mapWeatherToLocationWeather(data));
+      setDataMode(data.mode);
+      setAlerts(mapAlertsToItems(data.alerts));
+      setAqi(mapAqi(data.aqi, data.location?.name));
+      setActiveCoords({ lat: data.location.latitude, lon: data.location.longitude });
+      try {
+        localStorage.setItem('weathergpt_last_location', JSON.stringify({
+          lat: data.location.latitude,
+          lon: data.location.longitude,
+          city: labelHint || data.location.name,
+        }));
+      } catch { /* ignore */ }
+      const nextCity = data.location.name || labelHint || DEFAULT_CITY;
+      if (subscribedLocationRef.current && subscribedLocationRef.current !== nextCity) {
+        realtime.unsubscribe(subscribedLocationRef.current);
+      }
+      realtime.subscribe(nextCity);
+      subscribedLocationRef.current = nextCity;
+    } catch (e) {
+      console.error('Error loading location by coordinates:', e);
+    } finally {
+      setIsWeatherLoading(false);
+    }
+  };
+
+  const handleSelectLocation = async (loc: ServerLocation) => {
+    await handleSelectByCoordinates(loc.latitude, loc.longitude, loc.name);
+  };
+
+  const isCurrentFavorite = !!(activeCoords && favorites.some(
+    (f) => Math.abs(f.latitude - activeCoords.lat) < 0.01 && Math.abs(f.longitude - activeCoords.lon) < 0.01
+  ));
+
+  const handleToggleFavorite = () => {
+    if (!activeCoords) return;
+    const label = weather.city ? [weather.city, weather.country].filter(Boolean).join(', ') : `${activeCoords.lat.toFixed(2)}, ${activeCoords.lon.toFixed(2)}`;
+    const next = isCurrentFavorite
+      ? favorites.filter((f) => !(Math.abs(f.latitude - activeCoords.lat) < 0.01 && Math.abs(f.longitude - activeCoords.lon) < 0.01))
+      : [...favorites, { label, latitude: activeCoords.lat, longitude: activeCoords.lon }].slice(0, 8);
+    setFavorites(next);
+    try { localStorage.setItem('weathergpt_favorites', JSON.stringify(next)); } catch { /* ignore */ }
+  };
 
   // Handle location switch
   const handleLocationChange = async (cityName: string) => {
@@ -228,11 +309,13 @@ export default function App() {
       }
     } catch (error) {
       console.error('Chat error:', error);
-      // Honest fallback — grounded in what we already know, never invented.
+      // Only genuine transport/API failures land here. Never reuse stale
+      // dashboard numbers as if they were a fresh answer.
+      const reason = error instanceof Error ? error.message : 'network error';
       const fallbackMsg: ChatMessage = {
         id: `assistant-${Date.now()}`,
         sender: 'assistant',
-        text: `I could not reach the weather service just now. ${Number.isFinite(weather.temp) ? `Latest known conditions for ${weather.city}: ${weather.temp}°C, ${weather.condition}.` : `Please retry in a moment.`}`,
+        text: `The assistant request failed (${reason}). No answer was generated — please retry in a moment.`,
         timestamp: timeStr
       };
       setMessages((prev) => [...prev, fallbackMsg]);
@@ -331,8 +414,21 @@ export default function App() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
         
+        {/* Global Location Intelligence Bar */}
+        <LocationBar
+          currentLabel={weather.city ? [weather.city, weather.state, weather.country].filter(Boolean).join(', ') : undefined}
+          needsPermissionPrompt={needsPermissionPrompt}
+          isLoading={isWeatherLoading}
+          favorites={favorites}
+          onSelectLocation={handleSelectLocation}
+          onSelectByCoordinates={(lat, lon) => handleSelectByCoordinates(lat, lon)}
+          onToggleFavorite={handleToggleFavorite}
+          isCurrentFavorite={isCurrentFavorite}
+          onDismissPrompt={() => setNeedsPermissionPrompt(false)}
+        />
+
         {/* Quick Prompts Row */}
         <QuickPrompts 
           onSelectPrompt={(p) => handleSendMessage(p)} 
@@ -596,6 +692,9 @@ export default function App() {
         isOpen={mapModalOpen}
         onClose={() => setMapModalOpen(false)}
         locationName={`${weather.city}, ${weather.state}`}
+        weather={weather}
+        alerts={alerts}
+        onSelectCoordinates={handleSelectByCoordinates}
       />
 
       <AlertDetailModal

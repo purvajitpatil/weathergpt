@@ -1,0 +1,11 @@
+{
+  "name": "WeatherGPT — Global Weather Intelligence",
+  "short_name": "WeatherGPT",
+  "description": "Global weather, air quality, alerts, and evidence-grounded AI answers — any city, town, or village worldwide. Not an official meteorological agency product.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1120",
+  "theme_color": "#0B1120",
+  "orientation": "portrait-primary",
+  "icons": []
+}

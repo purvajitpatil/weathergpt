@@ -23,14 +23,32 @@ export const AdminConsoleView: React.FC = () => {
     official_warnings: boolean;
     timestamp: string;
   } | null>(null);
+  const [sysStatus, setSysStatus] = useState<{
+    providers: {
+      weather: { id: string; isDemo: boolean };
+      geocoding: { id: string; isDemo: boolean };
+      warnings: Array<{ id: string; label: string; isDemo: boolean }>;
+    };
+    ai: { llmProvider: string; llmAvailable: boolean; ragEnabled: boolean };
+    ml: { reachable: boolean; modelVersion?: string; trainingData?: string };
+    infrastructure: { cacheBackend: string; cacheOk: boolean; databaseOk: boolean };
+    timestamp: string;
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const fetchMetrics = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/v1/metrics');
-      if (res.ok) {
-        setMetrics(await res.json());
+      const [metricsRes, statusRes] = await Promise.all([
+        fetch('/api/v1/metrics'),
+        fetch('/api/v1/system/status'),
+      ]);
+      if (metricsRes.ok) {
+        setMetrics(await metricsRes.json());
+      }
+      if (statusRes.ok) {
+        const sJson = await statusRes.json();
+        setSysStatus(sJson.data ?? null);
       }
     } catch (e) {
       console.error('Metrics fetch failed:', e);
@@ -109,32 +127,67 @@ export const AdminConsoleView: React.FC = () => {
           </div>
         </div>
 
-        {/* Provider Registry Table */}
+        {/* Live Provider & Subsystem Status (from /api/v1/system/status) */}
         <div className="border border-[#1F2A44] rounded-xl overflow-hidden bg-[#0B1120]/60">
           <div className="p-3.5 bg-[#0B1120] border-b border-[#1F2A44] flex items-center justify-between">
-            <span className="text-xs font-bold text-white font-['Manrope']">Registered Upstream Providers</span>
-            <span className="text-[11px] text-[#8B95A8]">Auto-fallback enabled</span>
+            <span className="text-xs font-bold text-white font-['Manrope']">Active Subsystems & Providers</span>
+            <span className="text-[11px] text-[#8B95A8]">
+              {sysStatus ? `Updated ${new Date(sysStatus.timestamp).toLocaleTimeString()}` : 'Loading...'}
+            </span>
           </div>
           <div className="divide-y divide-[#1F2A44]/60 text-xs">
             {[
-              { name: 'Open-Meteo Weather API', category: 'Core Weather / Forecast', license: 'CC-BY 4.0', status: 'Online', latency: '48ms' },
-              { name: 'Open-Meteo Marine API', category: 'Oceanic & Wave Model', license: 'CC-BY 4.0', status: 'Online', latency: '62ms' },
-              { name: 'Open-Meteo Air Quality (CAMS)', category: 'Atmospheric Chemistry', license: 'CC-BY 4.0', status: 'Online', latency: '54ms' },
-              { name: 'Open-Meteo ERA5 Climate Archive', category: 'Historical Reanalysis', license: 'CC-BY 4.0', status: 'Online', latency: '75ms' },
-              { name: 'OpenStreetMap / Nominatim', category: 'Geocoding & Reverse', license: 'ODbL', status: 'Online', latency: '92ms' },
-              { name: 'NASA POWER Agroclimatology', category: 'Solar Radiation & Soil', license: 'Public Domain', status: 'Online', latency: '110ms' },
-            ].map((p, idx) => (
+              {
+                name: `Weather Provider (${sysStatus?.providers.weather.id ?? metrics?.weather_provider ?? 'unknown'})`,
+                category: sysStatus?.providers.weather.isDemo ? 'Explicit DEMO fixture' : 'Live Open-Meteo API',
+                ok: true,
+                badge: sysStatus?.providers.weather.isDemo ? 'DEMO' : 'LIVE',
+              },
+              {
+                name: `Geocoding (${sysStatus?.providers.geocoding.id ?? 'open-meteo-geocoding'})`,
+                category: 'Location resolution & alias index',
+                ok: true,
+                badge: sysStatus?.providers.geocoding.isDemo ? 'DEMO' : 'ONLINE',
+              },
+              {
+                name: `Official Warnings (${sysStatus?.providers.warnings.length ?? 0} configured)`,
+                category: sysStatus?.providers.warnings.map((w) => w.label).join(', ') || 'No official warning feed configured',
+                ok: (sysStatus?.providers.warnings.length ?? 0) > 0,
+                badge: (sysStatus?.providers.warnings.length ?? 0) > 0 ? 'ACTIVE' : 'UNCONFIGURED',
+              },
+              {
+                name: `AI Gateway (${sysStatus?.ai.llmProvider ?? 'none'})`,
+                category: `RAG: ${sysStatus?.ai.ragEnabled ? 'Enabled' : 'Disabled'}`,
+                ok: !!sysStatus?.ai.llmAvailable,
+                badge: sysStatus?.ai.llmAvailable ? 'ONLINE' : 'DETERMINISTIC',
+              },
+              {
+                name: `ML Risk Service (${sysStatus?.ml.modelVersion ?? 'not connected'})`,
+                category: sysStatus?.ml.trainingData ? `Training: ${sysStatus.ml.trainingData}` : 'Rule-based fallback active',
+                ok: !!sysStatus?.ml.reachable,
+                badge: sysStatus?.ml.reachable ? 'ONLINE' : 'FALLBACK',
+              },
+              {
+                name: `Cache (${sysStatus?.infrastructure.cacheBackend ?? metrics?.cache_backend ?? 'memory'})`,
+                category: `PostgreSQL: ${sysStatus?.infrastructure.databaseOk ? 'Connected' : 'Stateless'}`,
+                ok: !!(sysStatus?.infrastructure.cacheOk ?? metrics?.cache_ok),
+                badge: (sysStatus?.infrastructure.cacheOk ?? metrics?.cache_ok) ? 'HEALTHY' : 'DEGRADED',
+              },
+            ].map((item, idx) => (
               <div key={idx} className="p-3 flex items-center justify-between hover:bg-[#141B2E]/50 transition-colors">
                 <div>
-                  <div className="font-bold text-white">{p.name}</div>
-                  <div className="text-[11px] text-[#8B95A8]">{p.category} • License: {p.license}</div>
+                  <div className="font-bold text-white">{item.name}</div>
+                  <div className="text-[11px] text-[#8B95A8]">{item.category}</div>
                 </div>
-                <div className="flex items-center gap-4">
-                  <span className="text-[#8B95A8] font-mono text-[11px]">{p.latency}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold text-[10px] uppercase">
-                    {p.status}
-                  </span>
-                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full border font-bold text-[10px] uppercase ${
+                    item.ok
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  }`}
+                >
+                  {item.badge}
+                </span>
               </div>
             ))}
           </div>

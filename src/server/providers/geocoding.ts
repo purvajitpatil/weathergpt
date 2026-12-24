@@ -1,8 +1,15 @@
 /**
  * WeatherGPT — Open-Meteo geocoding provider.
- * Real geocoding via https://geocoding-api.open-meteo.com (Open-Meteo geocoding
- * database, derived from GeoNames; city-level coordinates).
+ *
+ * Forward search: https://geocoding-api.open-meteo.com (GeoNames-derived,
+ * city-level coordinates, timezone, admin1/admin2, country code).
+ * Reverse geocoding: OpenStreetMap Nominatim (usage policy: max 1 req/s,
+ * identifying User-Agent, results cached server-side for 24h).
+ *
+ * Docs: https://open-meteo.com/en/docs/geocoding-api
+ *       https://operations.osmfoundation.org/policies/nominatim/
  */
+import tzLookup from "@photostructure/tz-lookup";
 import type { ResolvedLocation } from "../core/models";
 import { GeolocationProvider, FetchLike, providerError } from "./types";
 
@@ -15,7 +22,11 @@ interface GeocodingResult {
   country_code?: string;
   admin1?: string;
   admin2?: string;
+  admin3?: string;
   timezone?: string;
+  postcodes?: string[];
+  feature_code?: string;
+  population?: number;
 }
 
 interface GeocodingResponse {
@@ -24,7 +35,45 @@ interface GeocodingResponse {
 
 export interface OpenMeteoGeocodingOptions {
   baseUrl?: string;
+  nominatimBaseUrl?: string;
+  nominatimSearchBaseUrl?: string;
   fetchImpl?: FetchLike;
+}
+
+interface NominatimSearchResult {
+  lat?: string;
+  lon?: string;
+  name?: string;
+  display_name?: string;
+  address?: {
+    city?: string;
+    town?: string;
+    village?: string;
+    municipality?: string;
+    county?: string;
+    state_district?: string;
+    state?: string;
+    country?: string;
+    country_code?: string;
+    postcode?: string;
+  };
+}
+
+/** Timezone lookup for coordinates; returns undefined when lookup fails. */
+export function timezoneForCoordinates(lat: number, lon: number): string | undefined {
+  try {
+    return tzLookup(lat, lon);
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeLanguage(lang?: string): string {
+  if (!lang) return "en";
+  const base = lang.toLowerCase().split("-")[0];
+  return ["en", "hi", "mr", "ta", "te", "bn", "gu", "kn", "fr", "de", "es", "ja", "zh", "ar", "pt", "ru"].includes(base)
+    ? base
+    : "en";
 }
 
 export class OpenMeteoGeocodingProvider implements GeolocationProvider {
@@ -32,21 +81,79 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
   readonly isDemo = false;
   private fetchImpl: FetchLike;
   private baseUrl: string;
+  private nominatimBaseUrl: string;
+  private nominatimSearchBaseUrl: string;
+  /** NOMINATIM_USAGE_POLICY: at most 1 request/second to the public instance. */
+  private nominatimMinIntervalMs = 1_050;
+  private lastNominatimAt = 0;
 
   constructor(opts: OpenMeteoGeocodingOptions = {}) {
     this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
     this.baseUrl = opts.baseUrl ?? "https://geocoding-api.open-meteo.com/v1/search";
+    this.nominatimBaseUrl = opts.nominatimBaseUrl ?? "https://nominatim.openstreetmap.org/reverse";
+    this.nominatimSearchBaseUrl =
+      opts.nominatimSearchBaseUrl ??
+      this.nominatimBaseUrl.replace(/\/reverse\/?$/, "/search");
   }
 
-  private async getJson<T>(url: string, timeoutMs: number): Promise<T> {
+  /** Serialize Nominatim calls so the public instance's 1 req/s policy is respected. */
+  private async waitForNominatimSlot(): Promise<void> {
+    const wait = this.lastNominatimAt + this.nominatimMinIntervalMs - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    this.lastNominatimAt = Date.now();
+  }
+
+  /** Forward search via OpenStreetMap Nominatim (villages, talukas, postal areas). */
+  private async nominatimSearch(
+    query: string,
+    opts: { timeoutMs: number; language: string; count: number }
+  ): Promise<ResolvedLocation[]> {
+    await this.waitForNominatimSlot();
+    const url =
+      `${this.nominatimSearchBaseUrl}?q=${encodeURIComponent(query)}&format=jsonv2&limit=${opts.count}` +
+      `&addressdetails=1&accept-language=${encodeURIComponent(opts.language)}`;
+    const data = await this.getJson<NominatimSearchResult[]>(url, opts.timeoutMs, {
+      "Accept-Language": opts.language,
+    });
+    if (!Array.isArray(data)) return [];
+    const out: ResolvedLocation[] = [];
+    for (const r of data) {
+      const lat = Number(r.lat);
+      const lon = Number(r.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const addr = r.address ?? {};
+      const name =
+        addr.city || addr.town || addr.village || addr.municipality || r.name || addr.county || r.display_name?.split(",")[0] || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      out.push({
+        name,
+        district: addr.state_district || addr.county,
+        state: addr.state,
+        country: addr.country,
+        countryCode: addr.country_code?.toUpperCase(),
+        postalCode: addr.postcode,
+        latitude: lat,
+        longitude: lon,
+        timezone: timezoneForCoordinates(lat, lon),
+        fullLabel: [name, addr.state, addr.country].filter(Boolean).join(", "),
+        source: "nominatim",
+        isDemo: false,
+      });
+    }
+    return out;
+  }
+
+  private async getJson<T>(url: string, timeoutMs: number, headers?: Record<string, string>): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await this.fetchImpl(url, { signal: controller.signal });
+      const res = await this.fetchImpl(url, {
+        signal: controller.signal,
+        headers: { Accept: "application/json", "User-Agent": "WeatherGPT/3.0 (global-weather-intelligence)", ...headers },
+      });
       if (!res.ok) {
         throw providerError(this.id, `Geocoding returned HTTP ${res.status}`, {
           status: res.status,
-          retryable: res.status >= 500,
+          retryable: res.status >= 500 || res.status === 429,
         });
       }
       return (await res.json()) as T;
@@ -64,35 +171,100 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
   toResolved(r: GeocodingResult): ResolvedLocation {
     return {
       name: r.name,
-      district: r.admin2,
+      district: r.admin2 ?? r.admin3,
       state: r.admin1,
       country: r.country,
-      countryCode: r.country_code,
+      countryCode: r.country_code?.toUpperCase(),
+      postalCode: r.postcodes?.[0],
       latitude: r.latitude,
       longitude: r.longitude,
-      timezone: r.timezone,
+      timezone: r.timezone ?? timezoneForCoordinates(r.latitude, r.longitude),
       fullLabel: [r.name, r.admin1, r.country].filter(Boolean).join(", "),
       source: this.id,
       isDemo: false,
     };
   }
 
-  /** By necessity a greedy lookup is not needed; search returns best candidates. */
-  async search(query: string, opts?: { timeoutMs?: number }): Promise<ResolvedLocation[]> {
+  /** Returns up to `count` (max 20) disambiguated candidates worldwide. */
+  async search(query: string, opts?: { timeoutMs?: number; language?: string; count?: number }): Promise<ResolvedLocation[]> {
     const timeout = opts?.timeoutMs ?? 8_000;
-    const url = `${this.baseUrl}?name=${encodeURIComponent(query)}&count=5&language=hi&language=en&format=json`;
-    const data = await this.getJson<GeocodingResponse>(url, timeout);
-    return (data.results ?? []).slice(0, 5).map((r) => this.toResolved(r));
+    const count = Math.min(20, Math.max(1, opts?.count ?? 8));
+    const language = normalizeLanguage(opts?.language);
+    const url = `${this.baseUrl}?name=${encodeURIComponent(query)}&count=${count}&language=${language}&format=json`;
+    let mapped: ResolvedLocation[] = [];
+    try {
+      const data = await this.getJson<GeocodingResponse>(url, timeout);
+      mapped = (data.results ?? []).slice(0, count).map((r) => this.toResolved(r));
+    } catch {
+      // Open-Meteo geocoding failure is not fatal: try the OSM fallback below.
+    }
+    if (mapped.length > 0) return mapped;
+    // Open-Meteo's GeoNames index is city/town level. Fall back to Nominatim for
+    // villages, talukas and "Place, Region" strings so saved locations stay resolvable.
+    try {
+      return await this.nominatimSearch(query, { timeoutMs: timeout, language, count });
+    } catch {
+      return mapped;
+    }
   }
 
-  async reverse(lat: number, lon: number, opts?: { timeoutMs?: number }): Promise<ResolvedLocation | null> {
-    const timeout = opts?.timeoutMs ?? 8_000;
-    // Reverse geocoding: reuse search with "lat lon" is unreliable; use the
-    // cached neighbours endpoint is not part of this API. We instead return the
-    // best match from a coarse grid by searching "lat,lon" lowercase — however
-    // Open-Meteo geocoding does not support reverse lookup reliably.
-    // Honest implementation: return null and let caller fall back to demo/known list.
-    void timeout;
-    return null;
+  /** Reverse geocode via OpenStreetMap Nominatim (worldwide, address-level). */
+  async reverse(lat: number, lon: number, opts?: { timeoutMs?: number; language?: string }): Promise<ResolvedLocation | null> {
+    const timeout = opts?.timeoutMs ?? 6_000;
+    const language = normalizeLanguage(opts?.language);
+    const url =
+      `${this.nominatimBaseUrl}?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1` +
+      `&accept-language=${encodeURIComponent(language)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const res = await this.fetchImpl(url, {
+        signal: controller.signal,
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "WeatherGPT/3.0 (global-weather-intelligence)",
+          "Accept-Language": language,
+        },
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        name?: string;
+        display_name?: string;
+        address?: {
+          city?: string;
+          town?: string;
+          village?: string;
+          municipality?: string;
+          county?: string;
+          state_district?: string;
+          state?: string;
+          country?: string;
+          country_code?: string;
+          postcode?: string;
+        };
+      };
+      const addr = data.address ?? {};
+      const name = addr.city || addr.town || addr.village || addr.municipality || data.name || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      const state = addr.state;
+      const country = addr.country;
+      return {
+        name,
+        district: addr.state_district || addr.county,
+        state,
+        country,
+        countryCode: addr.country_code?.toUpperCase(),
+        postalCode: addr.postcode,
+        latitude: lat,
+        longitude: lon,
+        timezone: timezoneForCoordinates(lat, lon),
+        fullLabel: [name, state, country].filter(Boolean).join(", "),
+        source: "nominatim",
+        isDemo: false,
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
