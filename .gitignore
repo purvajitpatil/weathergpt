@@ -7,3 +7,11 @@ coverage/
 .env
 .env.production
 !.env.example
+
+__pycache__/
+*.pyc
+.venv/
+ml/data/power/
+*.tsbuildinfo
+test-results/
+playwright-report/

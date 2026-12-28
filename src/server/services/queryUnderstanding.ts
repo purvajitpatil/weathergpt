@@ -1,304 +1,217 @@
 /**
  * WeatherGPT — Query understanding (deterministic).
  *
- * Converts natural-language / code-mixed queries into a structured intent
- * WITHOUT calling an LLM. The LLM is only used later, for explanation.
+ * Turns a question in any of the eight supported languages into intent, time
+ * bucket, crop and place mention WITHOUT an LLM. Latin keywords match whole
+ * words ("now" is not in "snow"); Indian-script keywords match as substrings
+ * because those languages attach endings to words.
  */
-import type { Intent, TimeBucket, QueryUnderstanding, ResolvedLocation, TimeRange } from "../core/models";
-import { findInAliasIndex, CITY_ALIASES, normalizeText } from "./locationService";
+import type { Intent, TimeBucket, QueryUnderstanding, ResolvedLocation } from "../core/models";
+import { coordinateLocation, findAliasMention, findInAliasIndex, normalizeText, parseCoordinates } from "./locationService";
 
-const AGRI_TERMS = [
-  "crop", "crops", "farmer", "sowing", "harvest", "irrigate", "irrigation",
-  "pesticide", "spraying", "fertilizer", "soybean", "cotton", "wheat", "rice",
-  "sugarcane", "onion", "फसल", "पिक", "शेती", "पेरणी", "सिंचन", "कीटकनाशक",
-  "खते", "बीज", "किसान", "सोयाबीन", "कापूस", "गहू", "तांदूळ", "ऊस", "कांदा",
+type Terms = { latin: RegExp; indic: string[] };
+const terms = (latin: string, ...indic: string[]): Terms => ({ latin: new RegExp(`\\b(?:${latin})\\b`, "i"), indic });
+const has = (text: string, t: Terms) => t.latin.test(text) || t.indic.some((w) => text.includes(w));
+
+const T = {
+  agri: terms("crops?|farm(?:er|ers|ing)?|sow(?:ing)?|harvest(?:ing)?|irrigat(?:e|ion|ing)|pesticides?|spray(?:ing)?|fertili[sz]ers?|soybean|cotton|wheat|rice|paddy|maize|sugarcane|onions?|pulses|lentils?|chickpeas?|kheti|fasal",
+    "फसल", "पिक", "पीक", "शेती", "पेरणी", "सिंचन", "सिंचाई", "कीटकनाशक", "कीटनाशक", "खेती", "किसान", "फवारणी", "छिड़काव", "सोयाबीन", "कापूस", "कपास", "गहू", "गेहूं", "तांदूळ", "धान", "ऊस", "गन्ना", "कांदा", "मका", "मक्का",
+    "பயிர்", "விவசாய", "பாசன", "நெல்", "பருத்தி", "పంట", "రైతు", "సాగు", "వరి", "పత్తి", "ফসল", "চাষ", "কৃষ", "ধান", "সেচ", "પાક", "ખેતી", "ખેડૂત", "કપાસ", "ઘઉં", "ಬೆಳೆ", "ಕೃಷಿ", "ರೈತ", "ಭತ್ತ", "ಹತ್ತಿ"),
+  disaster: terms("cyclones?|hurricanes?|typhoons?|floods?|flooding|landslides?|earthquakes?|tsunamis?|disasters?|wildfires?",
+    "चक्रीवादळ", "चक्रवात", "तूफान", "पूर येण", "महापूर", "पुराचा", "बाढ़", "बाढ", "भूकंप", "भूस्खलन", "त्सुनामी", "सुनामी", "வெள்ள", "புயல்", "நிலநடுக்க", "వరద", "తుఫాను", "భూకంప", "বন্যা", "ঘূর্ণিঝড়", "ভূমিকম্প", "પૂર આવ", "વાવાઝોડ", "ભૂકંપ", "ಪ್ರವಾಹ", "ಚಂಡಮಾರುತ", "ಭೂಕಂಪ"),
+  warning: terms("warnings?|alerts?|danger(?:ous)?|advisor(?:y|ies)|evacuat(?:e|ion)",
+    "इशारा", "इशारे", "चेतावनी", "चेतावणी", "सतर्क", "अलर्ट", "எச்சரிக்கை", "హెచ్చరిక", "সতর্ক", "ચેતવણી", "ಎಚ್ಚರಿಕೆ"),
+  aqi: terms("aqi|air quality|pollut(?:ion|ed)|smog|pm ?2\\.?5|pm ?10",
+    "हवेची गुणवत्ता", "वायु गुणवत्ता", "हवा की गुणवत्ता", "प्रदूषण", "காற்றின் தர", "காற்று தர", "மாசு", "గాలి నాణ్యత", "కాలుష్య", "বায়ুর মান", "বাতাসের মান", "দূষণ", "હવાની ગુણવત્તા", "પ્રદૂષણ", "ಗಾಳಿಯ ಗುಣಮಟ್ಟ", "ಮಾಲಿನ್ಯ"),
+  compare: terms("vs|versus|compare[ds]?|comparison|difference between|(?:hotter|colder|warmer|cooler|wetter|drier) than", "तुलना", "ஒப்பிட", "పోల్చ", "তুলনা", "સરખામણી", "ಹೋಲಿಕೆ", "ಹೋಲಿಸ"),
+  history: terms("yesterday|last (?:week|month|year)|past (?:week|month|\\d+ days)|histor(?:y|ical)", "काल ", "मागील", "पिछले", "बीते", "நேற்று", "கடந்த", "నిన్న", "గత ", "গতকাল", "গত ", "ગઈકાલ", "ગયા ", "ನಿನ್ನೆ", "ಕಳೆದ"),
+  travel: terms("travel(?:l?ing)?|trip|driv(?:e|ing)|road trip|route|commut(?:e|ing)", "प्रवास", "यात्रा", "सफर", "பயண", "ప్రయాణ", "ভ্রমণ", "যাত্রা", "મુસાફરી", "પ્રવાસ", "ಪ್ರಯಾಣ"),
+  marine: terms("waves?|swell|sea state|marine|surf(?:ing)?|sailing|fishermen", "समुद्र", "लाटा", "लहर", "கடல்", "அலை", "సముద్ర", "అల", "সমুদ্র", "ঢেউ", "દરિયા", "ಸಮುದ್ರ", "ಅಲೆ"),
+  outdoor: terms("run(?:ning)?|jog(?:ging)?|cycl(?:e|ing)|hik(?:e|ing)|picnic|cricket|football|outdoors?|outside|beach|wedding|event", "मैदानी", "बाहर", "धावणे", "வெளியே", "బయట", "বাইরে", "બહાર", "ಹೊರಗೆ"),
+  confidence: terms("how (?:sure|certain|confident|reliable|accurate)|confidence|uncertaint(?:y|ies)|models? (?:agree|disagree)", "कितपत खात्री", "कितना भरोसा"),
+  explain: terms("what (?:is|are|does|do)|why|explain|meaning of|how does", "म्हणजे काय", "क्या है", "क्यों", "का होत", "என்றால் என்ன", "ఏమిటి", "అంటే", "কী ", "কেন", "શું છે", "ಎಂದರೇನು"),
+  rain: terms("rain(?:s|y|ing|fall)?|showers?|drizzle|umbrella|precipitation|paus|baarish|barish|padel|snow(?:s|ing|fall)?",
+    "पाऊस", "पावस", "बारिश", "वर्षा", "भिज", "மழை", "వర్షం", "వాన", "বৃষ্টি", "વરસાદ", "ಮಳೆ"),
+  temp: terms("temperatures?|hot|cold|heat|warm|cool|chilly|freezing", "गरम", "गर्म", "थंड", "ठंड", "तापमान", "उष्ण", "வெப்ப", "குளிர்", "ఉష్ణోగ్రత", "వేడి", "చలి", "তাপমাত্রা", "গরম", "ঠান্ডা", "તાપમાન", "ગરમી", "ઠંડ", "ತಾಪಮಾನ", "ಬಿಸಿ", "ಚಳಿ"),
+  wind: terms("winds?|windy|gusts?|breez(?:e|y)|gale", "वारा", "वाऱ्या", "हवा", "காற்று", "గాలి", "বাতাস", "પવન", "ಗಾಳಿ"),
+  humidity: terms("humid(?:ity)?|muggy", "आर्द्रता", "नमी", "दमट", "ஈரப்பத", "తేమ", "আর্দ্রতা", "ભેજ", "ತೇವಾಂಶ"),
+  forecast: terms("forecast|outlook|next \\d+ days|this week", "अंदाज", "पूर्वानुमान", "முன்னறிவிப்பு", "సూచన", "পূর্বাভাস", "આગાહી", "ಮುನ್ಸೂಚನೆ"),
+  greeting: terms("hi+|hello|hey+|namaste|good (?:morning|evening|afternoon)", "नमस्ते", "नमस्कार", "வணக்கம்", "నమస్కారం", "নমস্কার", "হ্যালো", "નમસ્તે", "ನಮಸ್ಕಾರ"),
+  uv: terms("uv|ultraviolet|sunscreen|sunburn"),
+};
+
+const TIME = {
+  tomorrow: terms("tomorrow|tmrw|udya", "उद्या", "कल", "நாளை", "రేపు", "আগামীকাল", "কাল", "આવતીકાલ", "કાલે", "ನಾಳೆ"),
+  tonight: terms("tonight", "आज रात्री", "आज रात", "இன்றிரவு", "இன்று இரவு", "ఈ రాత్రి", "আজ রাত", "આજે રાત", "ಇಂದು ರಾತ್ರಿ"),
+  evening: terms("evening", "संध्याकाळ", "सायंकाळ", "शाम", "மாலை", "సాయంత్రం", "সন্ধ্যা", "સાંજ", "ಸಂಜೆ"),
+  weekend: terms("weekend|saturday|sunday", "शनिवार", "रविवार", "सप्ताहांत", "வார இறுதி", "వారాంత", "সপ্তাহান্ত", "સપ્તાહાંત", "ವಾರಾಂತ್ಯ"),
+  week: terms("next week|coming week|this week|next \\d+ days|7 days", "पुढील आठवड", "या आठवड", "अगले हफ्ते", "इस हफ्ते", "अगले सप्ताह", "அடுத்த வார", "ఈ వారం", "వచ్చే వారం", "আগামী সপ্তাহ", "આવતા અઠવાડિય", "ಮುಂದಿನ ವಾರ"),
+  hours: terms("next \\d+ hours?|(?:coming|next) (?:few )?hours?|soon"),
+  today: terms("today|aaj", "आज", "இன்று", "ఈ రోజు", "ఈరోజు", "আজ", "આજ", "ಇಂದು"),
+};
+
+const SCRIPTS: [RegExp, string][] = [
+  [/[\u0B80-\u0BFF]/, "ta"], [/[\u0C00-\u0C7F]/, "te"], [/[\u0980-\u09FF]/, "bn"], [/[\u0A80-\u0AFF]/, "gu"], [/[\u0C80-\u0CFF]/, "kn"],
 ];
+const MARATHI = /[ळ]|पाऊस|पावस|आहे|नाही|काय|मध्ये|उद्या|होईल|पडेल|कसे|कशी|करावी|मला|आणि|चा |ची |चे |ात\b/;
 
-const DISASTER_TERMS = [
-  "cyclone", "flood", "flooding", "landslide", "अतिवृष्टी", "पूर", "बाढ", "चक्रीवादळ",
-  "वादळ", "भुस्कंपन", "त्सुनामी",
-];
-
-const WARNING_TERMS = [
-  "warning", "alert", "alerts", "danger", "advisory", "evacuate", "इशारा", "चेतावणी",
-  "सूचना", "सतर्क", "अलर्ट", "आपत्ती", "red alert", "orange alert",
-];
-
-const RAIN_TERMS = ["rain", "rainfall", "paus", "baarish", "precipitation", "पाऊस", "बारिश", "वर्षा", "भिजणार", "padel"];
-const TEMP_TERMS = ["temperature", "temperatures", "hot", "cold", "heat", "गरम", "थंड", "तापमान", "उष्णता", "गार"];
-const WIND_TERMS = ["wind", "winds", "windy", "वारा", "वाऱ्याचा", "हवा"];
-const HUMIDITY_TERMS = ["humidity", "humid", "आर्द्रता", "दमट"];
-const AQI_TERMS = ["aqi", "air quality", "pollution", "poor air", "pm2.5", "pm10", "हवेची गुणवत्ता", "प्रदूषण", "वायू प्रदूषण"];
-const FORECAST_TERMS = ["forecast", "weather for", "outlook", "बदल", "अंदाज", "हवामान", "pradarshan"];
-const CURRENT_TERMS = ["current", "right now", "now", "आत्ता", "आज", "सध्या", "अभी"];
-const GREETING_TERMS = ["hi", "hello", "hey", "namaste", "नमस्ते", "नमस्कार", "काय", "cha"];
-const HISTORICAL_TERMS = ["yesterday", "last week", "last month", "काल", "मागील"];
-const COMPARISON_TERMS = [" vs ", "vs ", "compare", "comparison", "better", "difference", "तुलना"];
-
-const TOMORROW_RE = /\b(?:tomorrow|tmrw|उद्या|उदयाकडे)\b/i;
-const TONIGHT_RE = /\b(?:tonight|रात्री|आज रात्री)\b/i;
-const THIS_WEEKEND_RE = /\b(?:this weekend|weekend|शनिवार|रविवार)\b/i;
-const NEXT_WEEK_RE = /\b(?:next week|coming week|पुढील आठवडा|आठवडा)\b/i;
-const EVENING_RE = /\b(?:evening|संध्याकाळी|सायंकाळी|शाम)\b/i;
-const TOMORROW_EVENING_RE = /\b(?:tomorrow evening|काल शाम|उद्या संध्याकाळी|उद्या सायंकाळी)\b/i;
-const NEXT_HOURS_RE = /\b(?:next \d+ hours?|coming hours|next few hours)\b/i;
-
-export type QueryLanguage = "en" | "hi" | "mr" | "code-mixed" | "unknown";
+export type QueryLanguage = "en" | "hi" | "mr" | "ta" | "te" | "bn" | "gu" | "kn" | "code-mixed" | "unknown";
 
 export function detectLanguage(raw: string): QueryLanguage {
   const s = raw.trim();
   if (!s) return "unknown";
-  const devanagari = /[\u0900-\u097F]/.test(s);
-  if (!devanagari) {
-    // latin script — english, possibly with transliterated Hindi/Marathi tokens
-    const codeMixTokens = ["paus", "baarish", "padel", "pradarshan", "udya", "kal", "barish", "mausam"];
-    const lower = s.toLowerCase();
-    const codeMixCount = codeMixTokens.filter((t) => new RegExp(`\\b${t}\\b`, "i").test(lower)).length;
-    return codeMixCount > 0 ? "code-mixed" : "en";
-  }
-  // Devanagari scripts: Marathi vs Hindi heuristics
-  const mrMarkers = ["पाऊस", "उद्या", "एकटे", "असल्यास", "संध्याकाळी", "सायंकाळी", "आहे का", "पुण्यात"];
-  const hiMarkers = ["बारिश", "कल", "होगी", "होगा", "बारिश", "क्या", "में", "रखना"];
-  const mrHits = mrMarkers.filter((m) => s.includes(m)).length;
-  const hiHits = hiMarkers.filter((m) => s.includes(m)).length;
-  if (mrHits > hiHits) return "mr";
-  if (hiHits > mrHits) return "hi";
-  return "hi"; // neutral Devanagari defaults to Hindi
+  for (const [script, lang] of SCRIPTS) if (script.test(s)) return lang as QueryLanguage;
+  if (/[\u0900-\u097F]/.test(s)) return MARATHI.test(s) ? "mr" : "hi";
+  return /\b(paus|baarish|barish|padel|udya|kal|mausam|aaj)\b/i.test(s) ? "code-mixed" : "en";
 }
 
 export function detectLanguageCode(raw: string): string {
   const lang = detectLanguage(raw);
-  if (lang === "mr") return "mr";
-  if (lang === "hi") return "hi";
-  if (lang === "en") return "en";
-  return "en";
+  return lang === "code-mixed" || lang === "unknown" ? "en" : lang;
 }
 
 export function detectIntent(q: string): Intent {
-  const s = q.toLowerCase();
-
-  const hasAny = (terms: string[]) => terms.some((t) => s.includes(t.toLowerCase()));
-
-  if (hasAny(AGRI_TERMS)) return "agriculture";
-  if (hasAny(DISASTER_TERMS)) return "disaster";
-  if (hasAny(WARNING_TERMS)) return "warning";
-  if (hasAny(AQI_TERMS)) return "aqi";
-  if (hasAny(COMPARISON_TERMS)) return "comparison";
-  if (hasAny(HISTORICAL_TERMS)) return "historical";
-  if (hasAny(RAIN_TERMS)) return "precipitation";
-  if (hasAny(TEMP_TERMS)) return "temperature";
-  if (hasAny(WIND_TERMS)) return "wind";
-  if (hasAny(HUMIDITY_TERMS)) return "current_weather";
-  if (hasAny(FORECAST_TERMS)) return "forecast";
-  if (TOMORROW_RE.test(s)) return "forecast";
-  if (hasAny(CURRENT_TERMS)) return "current_weather";
-  if (hasAny(GREETING_TERMS)) return "greeting";
-
+  if (has(q, T.agri)) return "agriculture";
+  if (has(q, T.compare)) return "comparison";
+  if (has(q, T.warning)) return "warning";
+  if (has(q, T.disaster)) return "disaster";
+  if (has(q, T.aqi)) return "aqi";
+  if (has(q, T.marine)) return "marine";
+  if (has(q, T.confidence)) return "confidence";
+  if (has(q, T.history)) return "historical";
+  if (has(q, T.travel)) return "travel";
+  // "What is a heat index?" wants an explanation; "What is the temperature?" wants data.
+  if (has(q, T.explain) && !/\b(weather|temperature|forecast|humidity|chance|wind)\b/i.test(q) && !has(q, TIME.today) && !has(q, TIME.tomorrow)) return "explanation";
+  if (has(q, T.rain)) return "precipitation";
+  if (has(q, T.outdoor)) return "outdoor";
+  if (has(q, TIME.week) || has(q, TIME.weekend) || has(q, T.forecast)) return "forecast";
+  if (has(q, T.temp)) return has(q, TIME.tomorrow) ? "forecast" : "temperature";
+  if (has(q, T.wind)) return "wind";
+  if (has(q, T.humidity) || has(q, T.uv)) return "current_weather";
+  if (has(q, TIME.tomorrow) || has(q, TIME.tonight)) return "forecast";
+  // Short messages only: "Hi, what is it like in Oslo?" is a weather question.
+  if (has(q, T.greeting) && q.trim().split(/\s+/).length <= 3) return "greeting";
   return "current_weather";
 }
 
-export interface DetectedTime {
-  bucket: TimeBucket;
-  label: string;
-  startISO?: string;
-  endISO?: string;
-}
-
-export function detectTime(q: string): DetectedTime {
-  const s = q.toLowerCase();
-  const now = new Date();
-  // Use Asia/Kolkata timezone for all date calculations
-  const kolkataOffset = 5.5 * 60 * 60 * 1000; // UTC+5:30 in ms
-
-  // Helper to get start of day in IST
-  const startOfDayIST = (date: Date) => {
-    const utc = date.getTime() + kolkataOffset;
-    const d = new Date(utc);
-    d.setUTCHours(0, 0, 0, 0);
-    return new Date(d.getTime() - kolkataOffset);
-  };
-
-  // Helper to get end of day in IST
-  const endOfDayIST = (date: Date) => {
-    const utc = date.getTime() + kolkataOffset;
-    const d = new Date(utc);
-    d.setUTCHours(23, 59, 59, 999);
-    return new Date(d.getTime() - kolkataOffset);
-  };
-
-  const todayStart = startOfDayIST(now);
-  const todayEnd = endOfDayIST(now);
-  const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
-  const tomorrowEnd = new Date(todayEnd.getTime() + 24 * 60 * 60 * 1000);
-
-  if (TOMORROW_EVENING_RE.test(s)) {
-    return { bucket: "tomorrow_evening", label: "tomorrow evening", startISO: new Date(tomorrowStart.getTime() + 15 * 60 * 60 * 1000).toISOString(), endISO: new Date(tomorrowStart.getTime() + 23 * 60 * 60 * 1000).toISOString() };
-  }
-  if (THIS_WEEKEND_RE.test(s) && TOMORROW_RE.test(s)) {
-    const saturday = new Date(todayStart);
-    saturday.setDate(saturday.getDate() + ((6 - saturday.getDay()) % 7));
-    const sunday = new Date(saturday);
-    sunday.setDate(sunday.getDate() + 1);
-    return { bucket: "weekend", label: "this weekend", startISO: saturday.toISOString(), endISO: endOfDayIST(sunday).toISOString() };
-  }
-  if (NEXT_WEEK_RE.test(s)) {
-    const nextMonday = new Date(todayStart);
-    nextMonday.setDate(nextMonday.getDate() + ((8 - nextMonday.getDay()) % 7) || 7);
-    const nextSunday = new Date(nextMonday);
-    nextSunday.setDate(nextSunday.getDate() + 6);
-    return { bucket: "week", label: "next week", startISO: nextMonday.toISOString(), endISO: endOfDayIST(nextSunday).toISOString() };
-  }
-  if (TOMORROW_RE.test(s)) {
-    return { bucket: "tomorrow", label: "tomorrow", startISO: tomorrowStart.toISOString(), endISO: tomorrowEnd.toISOString() };
-  }
-  if (NEXT_HOURS_RE.test(s)) {
-    return { bucket: "next_hours", label: "next hours", startISO: now.toISOString(), endISO: new Date(now.getTime() + 12 * 60 * 60 * 1000).toISOString() };
-  }
-  if (TONIGHT_RE.test(s)) {
-    return { bucket: "tonight", label: "tonight", startISO: new Date(todayStart.getTime() + 18 * 60 * 60 * 1000).toISOString(), endISO: tomorrowStart.toISOString() };
-  }
-  if (EVENING_RE.test(s)) {
-    return { bucket: "tomorrow_evening", label: "evening", startISO: new Date(todayStart.getTime() + 15 * 60 * 60 * 1000).toISOString(), endISO: new Date(todayStart.getTime() + 23 * 60 * 60 * 1000).toISOString() };
-  }
-  if (THIS_WEEKEND_RE.test(s)) {
-    const saturday = new Date(todayStart);
-    saturday.setDate(saturday.getDate() + ((6 - saturday.getDay()) % 7));
-    const sunday = new Date(saturday);
-    sunday.setDate(sunday.getDate() + 1);
-    return { bucket: "weekend", label: "this weekend", startISO: saturday.toISOString(), endISO: endOfDayIST(sunday).toISOString() };
-  }
-  if (HISTORICAL_TERMS.some((t) => s.includes(t.toLowerCase()))) {
-    return { bucket: "now", label: "now", startISO: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(), endISO: now.toISOString() };
-  }
-  return { bucket: "now", label: "now", startISO: now.toISOString(), endISO: todayEnd.toISOString() };
+export function detectTime(q: string): { bucket: TimeBucket; label: string } {
+  const tomorrow = has(q, TIME.tomorrow);
+  const evening = has(q, TIME.evening);
+  if (tomorrow && evening) return { bucket: "tomorrow_evening", label: "tomorrow evening" };
+  if (has(q, TIME.weekend)) return { bucket: "weekend", label: "this weekend" };
+  if (has(q, TIME.week)) return { bucket: "week", label: "over the next days" };
+  if (tomorrow) return { bucket: "tomorrow", label: "tomorrow" };
+  if (has(q, TIME.hours)) return { bucket: "next_hours", label: "in the next few hours" };
+  if (has(q, TIME.tonight)) return { bucket: "tonight", label: "tonight" };
+  if (evening) return { bucket: "evening", label: "this evening" };
+  if (has(q, TIME.today)) return { bucket: "today", label: "today" };
+  return { bucket: "now", label: "now" };
 }
 
 export function detectVariables(q: string): string[] {
-  const s = q.toLowerCase();
-  const vars: string[] = [];
-  if (RAIN_TERMS.some((t) => s.includes(t.toLowerCase()))) vars.push("precipitation");
-  if (TEMP_TERMS.some((t) => s.includes(t.toLowerCase()))) vars.push("temperature");
-  if (WIND_TERMS.some((t) => s.includes(t.toLowerCase()))) vars.push("wind");
-  if (HUMIDITY_TERMS.some((t) => s.includes(t.toLowerCase()))) vars.push("humidity");
-  if (AQI_TERMS.some((t) => s.includes(t.toLowerCase()))) vars.push("aqi");
-  if (/(uv|ultraviolet)/.test(s)) vars.push("uv");
-  if (vars.length === 0) vars.push("overall");
-  return vars;
+  const vars = ([["precipitation", T.rain], ["temperature", T.temp], ["wind", T.wind], ["humidity", T.humidity], ["aqi", T.aqi], ["uv", T.uv]] as const)
+    .filter(([, t]) => has(q, t)).map(([name]) => name as string);
+  return vars.length > 0 ? vars : ["overall"];
 }
+
+const CROPS: [string, Terms][] = [
+  ["soybean", terms("soy(?:a|bean|beans)?", "सोयाबीन")],
+  ["cotton", terms("cotton", "कापूस", "कपाशी", "कपास", "பருத்தி", "పత్తి", "তুলা", "કપાસ", "ಹತ್ತಿ")],
+  ["wheat", terms("wheat", "गहू", "गेहूं", "கோதுமை", "గోధుమ", "গম", "ઘઉં", "ಗೋಧಿ")],
+  ["rice", terms("rice|paddy", "तांदूळ", "भात", "धान", "चावल", "நெல்", "వరి", "ধান", "ડાંગર", "ಭತ್ತ")],
+  ["sugarcane", terms("sugar ?cane", "ऊस", "गन्ना", "கரும்பு", "చెరకు", "আখ", "શેરડી", "ಕಬ್ಬು")],
+  ["maize", terms("maize|corn", "मका", "मक्का", "மக்காச்சோளம்", "మొక్కజొన్న", "ভুট্টা", "મકાઈ", "ಜೋಳ")],
+  ["pulses", terms("pulses|lentils?|chickpeas?|gram|tur|moong|urad", "डाळ", "दाल", "तूर", "हरभरा", "चना", "பருப்பு", "పప్పు", "ডাল", "કઠોળ", "ಬೇಳೆ")],
+  ["onion", terms("onions?", "कांदा", "प्याज", "வெங்காயம்", "ఉల్లి", "পেঁয়াজ", "ડુંગળી", "ಈರುಳ್ಳಿ")],
+];
 
 export function detectCrop(q: string): string | undefined {
-  const cropMap: [string, string][] = [
-    ["soybean", "soybean"], ["सोयाबीन", "soybean"],
-    ["cotton", "cotton"], ["कापूस", "cotton"],
-    ["wheat", "wheat"], ["गहू", "wheat"],
-    ["rice", "rice"], ["तांदूळ", "rice"], ["paddy", "rice"],
-    ["sugarcane", "sugarcane"], ["ऊस", "sugarcane"],
-    ["onion", "onion"], ["कांदा", "onion"],
-  ];
-  const s = q.toLowerCase();
-  const found = cropMap.find(([token]) => s.includes(token.toLowerCase()));
-  return found?.[1];
+  return CROPS.find(([, t]) => has(q, t))?.[0];
 }
 
-/** Normalize the query for downstream use (keeps Devanagari intact). */
+/** Keeps every script intact. */
 export function normalizeQuery(raw: string): string {
   return raw.replace(/\s+/g, " ").trim();
 }
 
-/**
- * Extract a place mention from the query text.
- * Uses: 1) coordinate pairs, 2) built-in alias map (multilingual), 3) containment matching.
- * Returns ResolvedLocation or null if no place detected.
- */
-export function extractPlace(query: string): ResolvedLocation | null {
-  const normalized = normalizeText(query);
+const NOT_PLACES = new Set(("a an the my our your this that these those here there next coming few last past now today tonight tomorrow yesterday morning afternoon evening night noon midnight " +
+  "weekend week month year day days hour hours monday tuesday wednesday thursday friday saturday sunday area city town place location region country state field farm crop crops " +
+  "me us him her them it is are was will be going to and or with by on at in for of from vs versus than please thanks general fact case " +
+  "spraying sowing harvest harvesting irrigation running cycling hiking walking travel driving outdoor outdoors sleeping kids children people farmers sensitive groups rain snow wind weather " +
+  "temperature humidity forecast air quality soybean cotton wheat rice sugarcane maize pulses onion celsius fahrenheit english hindi marathi tamil telugu bengali gujarati kannada " +
+  "january february march april may june july august september october november december current look looking like some any how what when where why who should can could would do does did if so").split(" "));
 
-  // 1. Check for coordinate pairs like "13.08,80.27" or "13.0827, 80.2707"
-  const coordMatch = normalized.match(/^([+-]?\d{1,2}\.\d{3,}),\s*([+-]?\d{1,3}\.\d{3,})$/);
-  if (coordMatch) {
-    const lat = parseFloat(coordMatch[1]);
-    const lon = parseFloat(coordMatch[2]);
-    if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
-      return {
-        name: `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
-        latitude: lat,
-        longitude: lon,
-        fullLabel: `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
-        source: "user-coordinates",
-        isDemo: false,
-      };
+const PLACE_WORD = "[\\p{L}\\p{M}][\\p{L}\\p{M}'’.-]*";
+const PLACE_RE = new RegExp(`(?:^|\\s)(?:in|at|for|near|around|over|from|to|between|compare|is)\\s+(${PLACE_WORD}(?:[ ,]+${PLACE_WORD}){0,4})`, "giu");
+
+/** Cut a captured run of words down to the part that can be a place name. */
+function trimPlace(run: string): string | undefined {
+  const words = run.replace(/[?!.]+$/, "").split(/([ ,]+)/);
+  const kept: string[] = [];
+  for (let i = 0; i < words.length; i += 2) {
+    const w = words[i].replace(/[.,]+$/, "");
+    if (!w || NOT_PLACES.has(w.toLowerCase())) {
+      if (kept.length === 0) continue;
+      break;
     }
+    if (kept.length > 0) kept.push(words[i - 1].includes(",") ? ", " : " ");
+    kept.push(w);
   }
-
-  // 2. Exact alias match from the built-in multilingual map
-  const aliasHit = findInAliasIndex(normalized);
-  if (aliasHit) return aliasHit;
-
-  // 3. Containment match - find city name mentioned within the query text
-  // e.g., "will it rain in पुणे tomorrow" -> "पुणे"
-  let best: { alias: string; entry: typeof CITY_ALIASES[0] } | null = null;
-  for (const item of ALIAS_INDEX) {
-    if (normalized.includes(item.alias) && item.alias.length >= 2) {
-      if (!best || item.alias.length > best.alias.length) best = item;
-    }
-  }
-  if (best) {
-    const entry = best.entry;
-    return {
-      name: entry.name,
-      state: entry.state,
-      country: entry.country,
-      countryCode: entry.countryCode,
-      latitude: entry.latitude,
-      longitude: entry.longitude,
-      timezone: entry.timezone,
-      fullLabel: [entry.name, entry.state, entry.country].filter(Boolean).join(", "),
-      source: "alias-map",
-      isDemo: false,
-    };
-  }
-
-  return null;
+  const out = kept.join("").trim();
+  return out.length >= 2 ? out : undefined;
 }
 
-// Re-export ALIAS_INDEX for internal use
-const ALIAS_INDEX = CITY_ALIASES.flatMap(entry =>
-  entry.aliases.map(alias => ({ alias: normalizeText(alias), entry }))
-).concat(CITY_ALIASES.map(entry => ({ alias: normalizeText(entry.name), entry })));
+/** Places the question names, in order: "compare Oslo and Cairo" → ["Oslo", "Cairo"]. */
+export function placePhrases(raw: string): string[] {
+  const query = normalizeQuery(raw);
+  const out: string[] = [];
+  const add = (p?: string) => {
+    if (p && !out.some((x) => x.toLowerCase() === p.toLowerCase())) out.push(p);
+  };
+  const pair = query.match(new RegExp(`(?:compare|between|is)?\\s*(${PLACE_WORD}(?: ${PLACE_WORD}){0,3}?)\\s+(?:vs\\.?|versus|and|with|than|to)\\s+(${PLACE_WORD}(?: ${PLACE_WORD}){0,3})`, "iu"));
+  if (pair && (has(query, T.compare) || has(query, T.travel))) {
+    const left = pair[1].replace(/^.*\b(?:compare|between|from|in|is|the|weather)\s+/i, "");
+    add(trimPlace(left.replace(/\b(?:hotter|colder|warmer|cooler|wetter|drier)\b/gi, "")));
+    add(trimPlace(pair[2]));
+    if (out.length === 2) return out;
+    out.length = 0;
+  }
+  for (const m of query.matchAll(PLACE_RE)) add(trimPlace(m[1]));
+  return out;
+}
+
+/** A place we can name without a network call: coordinates or a known city. */
+export function extractPlace(query: string): ResolvedLocation | null {
+  const coords = parseCoordinates(query);
+  if (coords) return coordinateLocation(coords.lat, coords.lon);
+  const exact = findInAliasIndex(query);
+  if (exact) return exact;
+  // "Surat Thani" names a place of its own, so a longer phrase beats the city hidden inside it.
+  const phrases = placePhrases(query);
+  if (phrases.length > 0 && /^[\x20-\x7e]*$/.test(query)) {
+    const known = findInAliasIndex(phrases[0]);
+    if (known) return known;
+    if (findAliasMention(phrases[0])) return null;
+    if (/^[A-Z]/.test(phrases[0])) return null;
+  }
+  return findAliasMention(query);
+}
 
 export function understand(raw: string): QueryUnderstanding {
   const normalizedQuery = normalizeQuery(raw);
-  const intent = detectIntent(normalizedQuery);
-  const detected = detectTime(normalizedQuery);
-
-  // Extract place from query text
-  const extractedPlace = extractPlace(normalizedQuery);
-
-  // Resolution confidence: resolved if we have both intent != unknown AND place extracted
-  let resolution: "resolved" | "partial" | "unresolved" = "unresolved";
-  if (intent !== "unknown" && extractedPlace) {
-    resolution = "resolved";
-  } else if (intent !== "unknown" || extractedPlace) {
-    resolution = "partial";
-  }
-
-  const timeRange: TimeRange = {
-    bucket: detected.bucket,
-    label: detected.label,
-    startISO: detected.startISO,
-    endISO: detected.endISO,
-  };
-
+  const extractedPlace = extractPlace(normalizedQuery) ?? undefined;
   return {
     rawQuery: raw,
-    intent,
-    locationHint: normalizedQuery,
+    intent: detectIntent(normalizedQuery),
+    placePhrases: placePhrases(normalizedQuery),
     extractedPlace,
     variables: detectVariables(normalizedQuery),
-    timeRange,
+    timeRange: detectTime(normalizedQuery),
     language: detectLanguageCode(normalizedQuery),
     cropHint: detectCrop(normalizedQuery),
-    resolution,
+    resolution: extractedPlace ? "resolved" : "partial",
     normalizedQuery,
   };
 }
+
+export { normalizeText };

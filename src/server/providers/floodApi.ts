@@ -20,6 +20,7 @@
  *
  * License: CC-BY 4.0 (attribution to Open-Meteo required)
  */
+import { resilientFetch } from "../utils/http";
 import type { ResolvedLocation, Provenance } from "../core/models";
 import { providerError, type FetchLike } from "./types";
 
@@ -51,9 +52,13 @@ export interface FloodData {
     riverDischargeMin?: number;
   }>;
   floodRisk: {
-    level: "low" | "moderate" | "high" | "extreme";
-    score: number; // 0-100
-    dischargeThreshold: number; // m³/s threshold used
+    level: "low" | "moderate" | "high" | "extreme" | "unknown";
+    /** 0-100, derived from the ratio; absent when unknown */
+    score?: number;
+    /** m³/s */
+    baselineDischarge?: number;
+    peakDischarge?: number;
+    ratio?: number;
     reasoning: string[];
   };
   provenance: Provenance;
@@ -73,7 +78,7 @@ export class FloodApiProvider {
   private baseUrl: string;
 
   constructor(opts: FloodApiOptions = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.baseUrl = opts.baseUrl ?? "https://flood-api.open-meteo.com/v1/flood";
   }
 
@@ -83,7 +88,7 @@ export class FloodApiProvider {
     try {
       const res = await this.fetchImpl(url, {
         signal: controller.signal,
-        headers: { "User-Agent": "WeatherGPT/1.0 (SIH demo; https://open-meteo.com)" },
+
       });
       if (!res.ok) {
         throw providerError(this.id, `Flood API returned HTTP ${res.status}`, {
@@ -120,7 +125,7 @@ export class FloodApiProvider {
     const url =
       `${this.baseUrl}?latitude=${location.latitude}&longitude=${location.longitude}` +
       `&daily=river_discharge,river_discharge_mean,river_discharge_max,river_discharge_min` +
-      `&past_days=3&forecast_days=${days}`;
+      `&past_days=30&forecast_days=${days}`;
 
     try {
       const data = await this.getJson<FloodResponse>(url, timeout);
@@ -128,10 +133,10 @@ export class FloodApiProvider {
 
       const daily = (data.daily.time ?? []).map((t, i) => ({
         date: t,
-        riverDischarge: data.daily!.river_discharge?.[i],
-        riverDischargeMean: data.daily!.river_discharge_mean?.[i],
-        riverDischargeMax: data.daily!.river_discharge_max?.[i],
-        riverDischargeMin: data.daily!.river_discharge_min?.[i],
+        riverDischarge: data.daily!.river_discharge?.[i] ?? undefined,
+        riverDischargeMean: data.daily!.river_discharge_mean?.[i] ?? undefined,
+        riverDischargeMax: data.daily!.river_discharge_max?.[i] ?? undefined,
+        riverDischargeMin: data.daily!.river_discharge_min?.[i] ?? undefined,
       }));
 
       // Assess flood risk based on discharge patterns
@@ -156,62 +161,37 @@ export class FloodApiProvider {
         floodRisk,
         provenance,
       };
-    } catch {
-      // Flood data may not be available for all locations (e.g., inland non-river areas)
-      return null;
+    } catch (err) {
+      if ((err as { name?: string }).name === "ProviderError") throw err;
+      throw providerError(this.id, `Flood data could not be read: ${(err as Error).message}`, { retryable: true, cause: err });
     }
   }
 
   /**
-   * Assess flood risk from river discharge data.
-   * Uses relative thresholds based on mean discharge patterns.
+   * Compares the forecast peak with the mean of the past 30 modelled days.
+   * GloFAS cells are about 5 km wide, so this describes the modelled river cell,
+   * not a street, and it is not a flood warning.
    */
-  private assessFloodRisk(
-    daily: FloodData["daily"]
-  ): FloodData["floodRisk"] {
-    const discharges = daily
-      .map((d) => d.riverDischargeMean ?? d.riverDischarge ?? 0)
-      .filter((d) => d > 0);
-
-    if (discharges.length === 0) {
-      return {
-        level: "low",
-        score: 0,
-        dischargeThreshold: 0,
-        reasoning: ["No river discharge data available for this location."],
-      };
+  private assessFloodRisk(daily: FloodData["daily"]): FloodData["floodRisk"] {
+    const today = new Date().toISOString().slice(0, 10);
+    const known = (list: FloodData["daily"]) => list.map((d) => d.riverDischarge ?? d.riverDischargeMean).filter((v): v is number => typeof v === "number");
+    const past = known(daily.filter((d) => d.date < today));
+    const ahead = known(daily.filter((d) => d.date >= today));
+    if (past.length < 7 || ahead.length === 0) {
+      return { level: "unknown", reasoning: ["Not enough river data for this point."] };
     }
-
-    const maxDischarge = Math.max(...discharges);
-    const meanDischarge = discharges.reduce((a, b) => a + b, 0) / discharges.length;
-    const threshold = meanDischarge * 2; // 2x mean = elevated risk
-
-    const reasoning: string[] = [];
-    let score = 0;
-    let level: "low" | "moderate" | "high" | "extreme" = "low";
-
-    if (maxDischarge > threshold * 2) {
-      level = "extreme";
-      score = 90;
-      reasoning.push(`Peak discharge (${Math.round(maxDischarge)} m³/s) exceeds 4x mean flow.`);
-      reasoning.push("Immediate flood risk — avoid low-lying areas near rivers.");
-    } else if (maxDischarge > threshold * 1.5) {
-      level = "high";
-      score = 70;
-      reasoning.push(`Peak discharge (${Math.round(maxDischarge)} m³/s) exceeds 3x mean flow.`);
-      reasoning.push("Elevated flood risk — monitor river levels closely.");
-    } else if (maxDischarge > threshold) {
-      level = "moderate";
-      score = 45;
-      reasoning.push(`Peak discharge (${Math.round(maxDischarge)} m³/s) exceeds 2x mean flow.`);
-      reasoning.push("Moderate flood risk — stay informed about river conditions.");
-    } else {
-      level = "low";
-      score = 15;
-      reasoning.push(`River discharge within normal range (mean: ${Math.round(meanDischarge)} m³/s).`);
+    const baseline = past.reduce((a, b) => a + b, 0) / past.length;
+    const peak = Math.max(...ahead);
+    if (baseline < 1 && peak < 5) {
+      return { level: "low", baselineDischarge: baseline, peakDischarge: peak, reasoning: ["No significant river in this model cell."] };
     }
-
-    return { level, score, dischargeThreshold: threshold, reasoning };
+    const ratio = peak / Math.max(baseline, 0.5);
+    const level = ratio > 6 ? "extreme" : ratio > 4 ? "high" : ratio > 2 ? "moderate" : "low";
+    const score = Math.min(100, Math.round(ratio * 15));
+    return {
+      level, score, baselineDischarge: baseline, peakDischarge: peak, ratio: Math.round(ratio * 10) / 10,
+      reasoning: [`Forecast peak ${Math.round(peak)} m³/s is ${ratio.toFixed(1)} times the past-30-day mean of ${Math.round(baseline)} m³/s.`],
+    };
   }
 
   async health(): Promise<boolean> {

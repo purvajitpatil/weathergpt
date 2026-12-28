@@ -10,6 +10,7 @@
  * NOTE: Output is model data and must NEVER be marketed as certified
  * navigational safety data. Disclaimers are strictly enforced.
  */
+import { resilientFetch } from "../utils/http";
 import type { ResolvedLocation, Provenance } from "../core/models";
 import { FetchLike, providerError } from "./types";
 
@@ -80,7 +81,7 @@ export class OpenMeteoMarineProvider {
   private baseUrl = "https://marine-api.open-meteo.com/v1/marine";
 
   constructor(opts: { fetchImpl?: FetchLike } = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
   }
 
   async getMarine(location: ResolvedLocation, opts?: { timeoutMs?: number }): Promise<MarineObservation> {
@@ -113,15 +114,7 @@ export class OpenMeteoMarineProvider {
     try {
       const res = await this.fetchImpl(url, { signal: controller.signal });
       if (!res.ok) {
-        // Inland coordinates or unsupported grid cell
-        return {
-          location,
-          timestamp: now.toISOString(),
-          isAvailable: false,
-          seaConditionText: "Inland / No Marine Data",
-          disclaimer,
-          provenance,
-        };
+        throw providerError(this.id, `Marine API returned HTTP ${res.status}`, { status: res.status, retryable: res.status >= 500 || res.status === 429 });
       }
 
       const data = (await res.json()) as MarineApiResponse;
@@ -130,33 +123,33 @@ export class OpenMeteoMarineProvider {
           location,
           timestamp: now.toISOString(),
           isAvailable: false,
-          seaConditionText: "Inland / No Marine Data",
+          seaConditionText: "No marine data here (inland or outside the wave model)",
           disclaimer,
           provenance,
         };
       }
 
       const c = data.current;
-      const hourly = (data.hourly?.time ?? []).slice(0, 24).map((t, idx) => ({
+      const hourly = (data.hourly?.time ?? []).slice(0, 48).map((t, idx) => ({
         time: t,
-        waveHeightM: data.hourly?.wave_height?.[idx],
-        wavePeriodSeconds: data.hourly?.wave_period?.[idx],
-        waveDirectionDeg: data.hourly?.wave_direction?.[idx],
+        waveHeightM: data.hourly?.wave_height?.[idx] ?? undefined,
+        wavePeriodSeconds: data.hourly?.wave_period?.[idx] ?? undefined,
+        waveDirectionDeg: data.hourly?.wave_direction?.[idx] ?? undefined,
       }));
 
       return {
         location,
         timestamp: c.time ?? now.toISOString(),
         isAvailable: true,
-        waveHeightM: c.wave_height,
-        waveDirectionDeg: c.wave_direction,
-        wavePeriodSeconds: c.wave_period,
-        windWaveHeightM: c.wind_wave_height,
-        windWaveDirectionDeg: c.wind_wave_direction,
-        windWavePeriodSeconds: c.wind_wave_period,
-        swellHeightM: c.swell_wave_height,
-        swellDirectionDeg: c.swell_wave_direction,
-        swellPeriodSeconds: c.swell_wave_period,
+        waveHeightM: c.wave_height ?? undefined,
+        waveDirectionDeg: c.wave_direction ?? undefined,
+        wavePeriodSeconds: c.wave_period ?? undefined,
+        windWaveHeightM: c.wind_wave_height ?? undefined,
+        windWaveDirectionDeg: c.wind_wave_direction ?? undefined,
+        windWavePeriodSeconds: c.wind_wave_period ?? undefined,
+        swellHeightM: c.swell_wave_height ?? undefined,
+        swellDirectionDeg: c.swell_wave_direction ?? undefined,
+        swellPeriodSeconds: c.swell_wave_period ?? undefined,
         seaConditionText: seaStateCategory(c.wave_height),
         hourlyForecast: hourly,
         disclaimer,
@@ -166,14 +159,8 @@ export class OpenMeteoMarineProvider {
       if ((err as Error).name === "AbortError") {
         throw providerError(this.id, `Marine request timed out after ${timeout}ms`, { retryable: true, cause: err });
       }
-      return {
-        location,
-        timestamp: now.toISOString(),
-        isAvailable: false,
-        seaConditionText: "Data Unavailable",
-        disclaimer,
-        provenance,
-      };
+      if ((err as Error).name === "ProviderError") throw err;
+      throw providerError(this.id, `Marine request failed: ${(err as Error).message}`, { retryable: true, cause: err });
     } finally {
       clearTimeout(timer);
     }

@@ -9,6 +9,7 @@
  * Docs: https://open-meteo.com/en/docs/geocoding-api
  *       https://operations.osmfoundation.org/policies/nominatim/
  */
+import { resilientFetch } from "../utils/http";
 import tzLookup from "@photostructure/tz-lookup";
 import type { ResolvedLocation } from "../core/models";
 import { GeolocationProvider, FetchLike, providerError } from "./types";
@@ -26,6 +27,7 @@ interface GeocodingResult {
   timezone?: string;
   postcodes?: string[];
   feature_code?: string;
+  elevation?: number;
   population?: number;
 }
 
@@ -44,6 +46,7 @@ interface NominatimSearchResult {
   lat?: string;
   lon?: string;
   name?: string;
+  type?: string;
   display_name?: string;
   address?: {
     city?: string;
@@ -88,7 +91,7 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
   private lastNominatimAt = 0;
 
   constructor(opts: OpenMeteoGeocodingOptions = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.baseUrl = opts.baseUrl ?? "https://geocoding-api.open-meteo.com/v1/search";
     this.nominatimBaseUrl = opts.nominatimBaseUrl ?? "https://nominatim.openstreetmap.org/reverse";
     this.nominatimSearchBaseUrl =
@@ -98,9 +101,11 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
 
   /** Serialize Nominatim calls so the public instance's 1 req/s policy is respected. */
   private async waitForNominatimSlot(): Promise<void> {
-    const wait = this.lastNominatimAt + this.nominatimMinIntervalMs - Date.now();
+    // Reserve the slot before waiting, so concurrent callers queue up behind each other.
+    const slot = Math.max(Date.now(), this.lastNominatimAt + this.nominatimMinIntervalMs);
+    this.lastNominatimAt = slot;
+    const wait = slot - Date.now();
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    this.lastNominatimAt = Date.now();
   }
 
   /** Forward search via OpenStreetMap Nominatim (villages, talukas, postal areas). */
@@ -126,6 +131,7 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
         addr.city || addr.town || addr.village || addr.municipality || r.name || addr.county || r.display_name?.split(",")[0] || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
       out.push({
         name,
+        featureCode: r.type,
         district: addr.state_district || addr.county,
         state: addr.state,
         country: addr.country,
@@ -148,7 +154,7 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
     try {
       const res = await this.fetchImpl(url, {
         signal: controller.signal,
-        headers: { Accept: "application/json", "User-Agent": "WeatherGPT/3.0 (global-weather-intelligence)", ...headers },
+        headers: { Accept: "application/json", ...headers },
       });
       if (!res.ok) {
         throw providerError(this.id, `Geocoding returned HTTP ${res.status}`, {
@@ -176,6 +182,9 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
       country: r.country,
       countryCode: r.country_code?.toUpperCase(),
       postalCode: r.postcodes?.[0],
+      population: r.population,
+      featureCode: r.feature_code,
+      elevationM: typeof r.elevation === "number" && r.elevation !== 9999 ? r.elevation : undefined,
       latitude: r.latitude,
       longitude: r.longitude,
       timezone: r.timezone ?? timezoneForCoordinates(r.latitude, r.longitude),
@@ -192,18 +201,21 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
     const language = normalizeLanguage(opts?.language);
     const url = `${this.baseUrl}?name=${encodeURIComponent(query)}&count=${count}&language=${language}&format=json`;
     let mapped: ResolvedLocation[] = [];
+    let failure: unknown;
     try {
       const data = await this.getJson<GeocodingResponse>(url, timeout);
       mapped = (data.results ?? []).slice(0, count).map((r) => this.toResolved(r));
-    } catch {
-      // Open-Meteo geocoding failure is not fatal: try the OSM fallback below.
+    } catch (err) {
+      failure = err; // not fatal: the OSM fallback below may still answer
     }
     if (mapped.length > 0) return mapped;
     // Open-Meteo's GeoNames index is city/town level. Fall back to Nominatim for
     // villages, talukas and "Place, Region" strings so saved locations stay resolvable.
     try {
       return await this.nominatimSearch(query, { timeoutMs: timeout, language, count });
-    } catch {
+    } catch (err) {
+      // Both services down is an outage, not "no such place".
+      if (failure) throw err;
       return mapped;
     }
   }
@@ -215,6 +227,7 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
     const url =
       `${this.nominatimBaseUrl}?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1` +
       `&accept-language=${encodeURIComponent(language)}`;
+    await this.waitForNominatimSlot();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
@@ -222,7 +235,6 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
         signal: controller.signal,
         headers: {
           Accept: "application/json",
-          "User-Agent": "WeatherGPT/3.0 (global-weather-intelligence)",
           "Accept-Language": language,
         },
       });

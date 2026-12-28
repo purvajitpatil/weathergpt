@@ -1,12 +1,14 @@
 /**
  * WeatherGPT — Open-Meteo Historical Archive Provider.
  *
- * Provides real observed weather history from ERA5 / ERA5-Land reanalysis.
+ * Provides past weather from ERA5 / ERA5-Land reanalysis (a model fitted to observations,
+ * not station records).
  * Ranges: yesterday, 7-day, 30-day, 90-day, 1-year.
  *
  * API: https://archive-api.open-meteo.com/v1/archive
  * Attribution: ECMWF / Open-Meteo (CC-BY 4.0).
  */
+import { resilientFetch } from "../utils/http";
 import type { ResolvedLocation, Provenance } from "../core/models";
 import { FetchLike, providerError } from "./types";
 
@@ -33,6 +35,20 @@ export interface HistoricalWeatherResult {
   provenance: Provenance;
 }
 
+export function summarizeHistory(points: HistoricalDailyPoint[]): HistoricalWeatherResult["summary"] {
+  const known = (key: "tempMaxC" | "tempMinC" | "precipitationMm" | "windSpeedMaxKmh") =>
+    points.map((p) => p[key]).filter((v): v is number => typeof v === "number");
+  const r = (v: number) => Math.round(v * 10) / 10;
+  const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const [max, min, rain, wind] = [known("tempMaxC"), known("tempMinC"), known("precipitationMm"), known("windSpeedMaxKmh")];
+  return {
+    avgTempMaxC: max.length ? r(sum(max) / max.length) : undefined,
+    avgTempMinC: min.length ? r(sum(min) / min.length) : undefined,
+    totalPrecipitationMm: rain.length ? r(sum(rain)) : undefined,
+    maxWindSpeedKmh: wind.length ? r(Math.max(...wind)) : undefined,
+  };
+}
+
 interface ArchiveApiResponse {
   daily?: {
     time?: string[];
@@ -52,7 +68,7 @@ export class OpenMeteoHistoricalProvider {
   private baseUrl = "https://archive-api.open-meteo.com/v1/archive";
 
   constructor(opts: { fetchImpl?: FetchLike } = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
   }
 
   async getHistory(
@@ -95,7 +111,7 @@ export class OpenMeteoHistoricalProvider {
       sourceUrl: "https://open-meteo.com/en/docs/historical-weather-api",
       retrievedAt: now.toISOString(),
       validFrom: startDate,
-      validUntil: endDate,
+      license: "CC BY 4.0",
       dataVersion: "era5-reanalysis-v1",
       isDemo: false,
     };
@@ -103,28 +119,18 @@ export class OpenMeteoHistoricalProvider {
     try {
       const res = await this.fetchImpl(url, { signal: controller.signal });
       if (!res.ok) {
-        throw providerError(this.id, `Archive API returned HTTP ${res.status}`);
+        throw providerError(this.id, `Archive API returned HTTP ${res.status}`, { status: res.status });
       }
 
       const data = (await res.json()) as ArchiveApiResponse;
       const times = data.daily?.time ?? [];
       const points: HistoricalDailyPoint[] = times.map((t, idx) => ({
         date: t,
-        tempMaxC: data.daily?.temperature_2m_max?.[idx],
-        tempMinC: data.daily?.temperature_2m_min?.[idx],
-        precipitationMm: data.daily?.precipitation_sum?.[idx],
-        windSpeedMaxKmh: data.daily?.wind_speed_10m_max?.[idx],
+        tempMaxC: data.daily?.temperature_2m_max?.[idx] ?? undefined,
+        tempMinC: data.daily?.temperature_2m_min?.[idx] ?? undefined,
+        precipitationMm: data.daily?.precipitation_sum?.[idx] ?? undefined,
+        windSpeedMaxKmh: data.daily?.wind_speed_10m_max?.[idx] ?? undefined,
       }));
-
-      let sumMax = 0, sumMin = 0, totalRain = 0, peakWind = 0;
-      let validMaxCount = 0, validMinCount = 0;
-
-      for (const p of points) {
-        if (p.tempMaxC !== undefined) { sumMax += p.tempMaxC; validMaxCount++; }
-        if (p.tempMinC !== undefined) { sumMin += p.tempMinC; validMinCount++; }
-        if (p.precipitationMm !== undefined) totalRain += p.precipitationMm;
-        if (p.windSpeedMaxKmh !== undefined && p.windSpeedMaxKmh > peakWind) peakWind = p.windSpeedMaxKmh;
-      }
 
       return {
         location,
@@ -132,12 +138,7 @@ export class OpenMeteoHistoricalProvider {
         startDate,
         endDate,
         points,
-        summary: {
-          avgTempMaxC: validMaxCount > 0 ? Math.round((sumMax / validMaxCount) * 10) / 10 : undefined,
-          avgTempMinC: validMinCount > 0 ? Math.round((sumMin / validMinCount) * 10) / 10 : undefined,
-          totalPrecipitationMm: points.some((p) => p.precipitationMm !== undefined) ? Math.round(totalRain * 10) / 10 : undefined,
-          maxWindSpeedKmh: points.some((p) => p.windSpeedMaxKmh !== undefined) ? Math.round(peakWind * 10) / 10 : undefined,
-        },
+        summary: summarizeHistory(points),
         provenance,
       };
     } catch (err) {

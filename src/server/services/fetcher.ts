@@ -1,75 +1,106 @@
 /**
  * WeatherGPT — Weather data fetcher.
  *
- * Cached access to the active weather provider. On provider failure the
- * registry may auto-switch to demo mode (clearly labeled), silently degrading
- * availability while keeping honest provenance.
+ * Order of preference for every request:
+ *   1. fresh cache
+ *   2. primary provider
+ *   3. fallback providers (provenance.fallbackReason says why)
+ *   4. the last good answer, whose expired `validUntil` makes it STALE
+ *   5. an error, which callers present as UNAVAILABLE
+ *
+ * Demo data is never used as a substitute.
  */
-import type { ResolvedLocation, WeatherObservation, WeatherForecast, AirQualityObservation } from "../core/models";
+import type { ResolvedLocation, WeatherObservation, WeatherForecast, AirQualityObservation, Provenance } from "../core/models";
 import type { WeatherProvider } from "../providers/types";
-import { getRegistry } from "../providers";
 import { CacheService } from "../cache";
 import { logger } from "../logger";
 
+interface Ttl {
+  current: number;
+  forecast: number;
+  aqi: number;
+}
+
+const DEFAULT_TTL: Ttl = { current: 300, forecast: 900, aqi: 1800 };
+/** How long an expired answer may still be shown (labelled STALE) during an outage. */
+const STALE_TTL: Ttl = { current: 3 * 3600, forecast: 24 * 3600, aqi: 12 * 3600 };
+
 export class WeatherDataFetcher {
+  private inFlight = new Map<string, Promise<unknown>>();
+  private ttl: Ttl;
+
   constructor(
     private cache: CacheService,
     private getProvider: () => WeatherProvider,
-    private ttl: { current?: number; forecast?: number; aqi?: number } = {}
-  ) {}
-
-  private provider(): WeatherProvider {
-    return this.getProvider();
+    ttl: Partial<Ttl> = {},
+    private getFallbacks: () => WeatherProvider[] = () => []
+  ) {
+    this.ttl = { ...DEFAULT_TTL, ...ttl };
   }
 
-  private async guarded<T>(kind: string, fn: () => Promise<T>): Promise<T> {
-    try {
-      return await fn();
-    } catch (err) {
-      const provider = this.provider();
-      logger.warn("Weather fetch failed; auto-switching to demo if live", {
-        kind,
-        provider: provider.id,
-        error: (err as Error).message,
-      });
-      if (!provider.isDemo) {
+  private async load<T extends { provenance: Provenance }>(
+    kind: keyof Ttl,
+    key: string,
+    providers: WeatherProvider[],
+    call: (p: WeatherProvider) => Promise<T>
+  ): Promise<T> {
+    const cached = await this.cache.get<T>(key);
+    if (cached) return cached;
+    const running = this.inFlight.get(key) as Promise<T> | undefined;
+    if (running) return running;
+
+    const work = (async () => {
+      const errors: string[] = [];
+      for (const provider of providers) {
         try {
-          getRegistry().switchToDemo();
-        } catch {
-          /* registry may not be initialized yet */
+          let value = await call(provider);
+          if (errors.length > 0) {
+            value = { ...value, provenance: { ...value.provenance, fallbackReason: errors[0] } };
+          }
+          await Promise.all([
+            this.cache.set(key, value, this.ttl[kind]),
+            this.cache.set(`${key}:last`, value, STALE_TTL[kind]),
+          ]);
+          return value;
+        } catch (err) {
+          errors.push(`${provider.id}: ${(err as Error).message}`);
         }
       }
-      throw err;
+      logger.warn("Weather providers failed", { kind, errors });
+      const last = await this.cache.get<T>(`${key}:last`);
+      if (last) return last;
+      throw new Error(errors.join("; ") || `No provider supports ${kind}`);
+    })();
+    this.inFlight.set(key, work);
+    try {
+      return await work;
+    } finally {
+      this.inFlight.delete(key);
     }
+  }
+
+  private chain(): WeatherProvider[] {
+    return [this.getProvider(), ...this.getFallbacks()];
+  }
+
+  /** The cached place label belongs to whoever asked first; hand back the caller's own. */
+  private relabel<T extends { location: ResolvedLocation }>(value: T, location: ResolvedLocation): T {
+    return { ...value, location: { ...location, timezone: location.timezone ?? value.location.timezone, elevationM: location.elevationM ?? value.location.elevationM } };
   }
 
   async getCurrent(location: ResolvedLocation): Promise<WeatherObservation> {
-    const key = this.cache.key.current(location.latitude, location.longitude);
-    const cached = await this.cache.get<WeatherObservation>(key);
-    if (cached) return cached;
-    const obs = await this.guarded("current", () => this.provider().getCurrent(location));
-    await this.cache.set(key, obs, this.ttl.current ?? 300);
-    return obs;
+    const key = `${this.getProvider().id}:${this.cache.key.current(location.latitude, location.longitude)}`;
+    return this.relabel(await this.load("current", key, this.chain(), (p) => p.getCurrent(location)), location);
   }
 
-  async getForecast(location: ResolvedLocation, days = 3): Promise<WeatherForecast> {
-    const key = this.cache.key.forecast(location.latitude, location.longitude, days);
-    const cached = await this.cache.get<WeatherForecast>(key);
-    if (cached) return cached;
-    const fc = await this.guarded("forecast", () => this.provider().getForecast(location, { days }));
-    await this.cache.set(key, fc, this.ttl.forecast ?? 900);
-    return fc;
+  async getForecast(location: ResolvedLocation, days = 7): Promise<WeatherForecast> {
+    const key = `${this.getProvider().id}:${this.cache.key.forecast(location.latitude, location.longitude, days)}`;
+    return this.relabel(await this.load("forecast", key, this.chain(), (p) => p.getForecast(location, { days })), location);
   }
 
   async getAqi(location: ResolvedLocation): Promise<AirQualityObservation> {
-    if (!this.provider().capabilities.airQuality) {
-      throw new Error(`Provider ${this.provider().id} does not support air quality`);
-    }
-    const key = this.cache.key.aqi(location.latitude, location.longitude);
-    const cached = await this.cache.get<AirQualityObservation>(key);
-    if (cached) return cached;
-    const aqi = await this.guarded("aqi", () => this.provider().getAirQuality(location));
-    await this.cache.set(key, aqi, this.ttl.aqi ?? 1800);
-    return aqi;
+    const key = `${this.getProvider().id}:${this.cache.key.aqi(location.latitude, location.longitude)}`;
+    const providers = this.chain().filter((p) => p.capabilities.airQuality);
+    return this.relabel(await this.load("aqi", key, providers, (p) => p.getAirQuality(location)), location);
   }
 }

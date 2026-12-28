@@ -11,6 +11,7 @@
  * Reference: https://mausam.imd.gov.in/responsive/apis.php
  */
 
+import { resilientFetch } from "../../utils/http";
 import type { ResolvedLocation } from "../../core/models";
 import { providerError, type FetchLike, type AlertIngestionRecord } from "../types";
 import { normaliseSeverity, type Severity } from "./severity";
@@ -59,6 +60,8 @@ interface ImdWarningResponse {
 }
 
 export interface ImdWarningProviderOptions {
+  /** IMD district ids to poll */
+  districtIds?: number[];
   baseUrl?: string;
   apiKey?: string;
   fetchImpl?: FetchLike;
@@ -68,15 +71,18 @@ export class ImdWarningProvider {
   readonly id = "imd-warning";
   readonly label = "IMD District Warning";
   readonly isDemo = false;
+  readonly countryCodes = ["IN"];
+  private districtIds: number[];
 
   private fetchImpl: FetchLike;
   private baseUrl: string;
   private apiKey?: string;
 
   constructor(opts: ImdWarningProviderOptions = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.baseUrl = opts.baseUrl ?? "https://api.imd.gov.in/api/v1";
     this.apiKey = opts.apiKey;
+    this.districtIds = opts.districtIds ?? [];
   }
 
   private async getJson<T>(url: string, timeoutMs: number): Promise<T> {
@@ -84,7 +90,6 @@ export class ImdWarningProvider {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers: Record<string, string> = {
       Accept: "application/json",
-      "User-Agent": "WeatherGPT/1.0 (SIH; IMD attribution)",
     };
     if (this.apiKey) {
       headers["apikey"] = this.apiKey;
@@ -189,9 +194,8 @@ export class ImdWarningProvider {
 
       return records;
     } catch (err) {
-      if ((err as { name?: string }).name === "ProviderError") throw err;
-      // IMD may be unreachable — return empty, never fabricate
-      return [];
+      // A failed check must stay a failure: an empty list would read as "no warnings".
+      throw err;
     }
   }
 
@@ -225,20 +229,25 @@ export class ImdWarningProvider {
     }
   }
 
-  /**
-   * AlertIngestionSource interface.
-   *
-   * IMD's API is per-district (requires a districtId) and needs IP whitelisting,
-   * so there is no single global feed to poll. This returns an empty array;
-   * per-district ingestion must be wired separately when IMD_ENABLED is true
-   * and district IDs are configured. We never fabricate warnings.
-   */
+  /** Polls every configured district (IMD_DISTRICT_IDS); one failure fails the whole check. */
   async fetchAlerts(): Promise<AlertIngestionRecord[]> {
-    logger.warn(
-      "IMD fetchAlerts() called without district configuration — returning empty. " +
-        "IMD requires per-district polling (districtwarning?id={id}) and IP whitelisting.",
-      { provider: this.id }
-    );
-    return [];
+    if (this.districtIds.length === 0) {
+      throw providerError(this.id, "IMD_DISTRICT_IDS is empty: IMD offers no nationwide feed", { retryable: false });
+    }
+    const perDistrict = await Promise.all(this.districtIds.map((id) => this.getDistrictWarnings(id)));
+    return perDistrict.flat().filter((r) => r.isActive).map((r) => ({
+      sourceAlertId: r.id,
+      hazardType: r.hazardType,
+      severity: r.severity,
+      title: r.title,
+      description: r.description,
+      instructions: r.instructions,
+      affectedAreas: [r.districtName],
+      affectedDistricts: [r.districtName],
+      issuedAt: r.issuedAt,
+      expiresAt: r.expiresAt,
+      language: r.language,
+      authority: "India Meteorological Department",
+    }));
   }
 }

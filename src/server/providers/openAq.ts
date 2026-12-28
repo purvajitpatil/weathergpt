@@ -1,207 +1,117 @@
 /**
- * WeatherGPT — OpenAQ provider.
+ * WeatherGPT — OpenAQ v3 provider: real station measurements.
  *
- * Provides ground-level air quality measurements from sensor stations worldwide.
- * API: https://api.openaq.org/v3/
- *
- * IMPORTANT: OpenAQ provides physical measurements from sensors.
- * Do NOT blindly treat its measurements as an official AQI number.
- * We normalize to our canonical AirQualityObservation model.
- *
- * License: Data is aggregated from multiple sources; users must comply with
- * third-party terms. Attribution required.
+ * Docs: https://docs.openaq.org/resources/latest (free API key required, header X-API-Key).
+ * OpenAQ reports concentrations, never an index, so nothing here is called "AQI".
+ * Without OPENAQ_API_KEY the provider reports itself as not configured.
  */
-import type {
-  ResolvedLocation,
-  AirQualityObservation,
-  Provenance,
-} from "../core/models";
+import type { Provenance, ResolvedLocation } from "../core/models";
+import { getJson, resilientFetch } from "../utils/http";
+import { haversineKm } from "../services/locationService";
 import { providerError, type FetchLike } from "./types";
 
-interface OpenAqMeasurement {
-  date: { utc: string; local: string };
-  parameter: string;
+export interface StationReading {
+  pollutant: string;
   value: number;
   unit: string;
-  coordinates: { latitude: number; longitude: number };
-  location: string;
-  city?: string;
-  country?: string;
-  sourceName: string;
-  averagingPeriod: { value: number; unit: string };
+  measuredAt: string;
+  ageMinutes: number;
 }
 
-interface OpenAqResponse {
-  meta: { name: string; license: string; website: string };
-  results: OpenAqMeasurement[];
+export interface AirQualityStation {
+  id: number;
+  name: string;
+  operator?: string;
+  latitude: number;
+  longitude: number;
+  distanceKm: number;
+  readings: StationReading[];
 }
 
-export interface OpenAqOptions {
-  baseUrl?: string;
-  apiKey?: string;
-  fetchImpl?: FetchLike;
+export interface StationResult {
+  stations: AirQualityStation[];
+  provenance: Provenance;
 }
+
+interface OpenAqLocation {
+  id: number;
+  name?: string;
+  coordinates?: { latitude?: number; longitude?: number };
+  provider?: { name?: string };
+  owner?: { name?: string };
+  datetimeLast?: { utc?: string } | null;
+  sensors?: { id: number; parameter?: { name?: string; units?: string } }[];
+}
+interface OpenAqLatest {
+  datetime?: { utc?: string };
+  value?: number;
+  sensorsId?: number;
+}
+
+/** Readings older than this say nothing about the air now. */
+const MAX_AGE_HOURS = 24;
 
 export class OpenAqProvider {
   readonly id = "openaq";
-  readonly label = "OpenAQ (ground-level sensor measurements)";
+  readonly label = "OpenAQ (monitoring stations)";
   readonly isDemo = false;
-
   private fetchImpl: FetchLike;
   private baseUrl: string;
   private apiKey?: string;
 
-  constructor(opts: OpenAqOptions = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+  constructor(opts: { baseUrl?: string; apiKey?: string; fetchImpl?: FetchLike } = {}) {
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.baseUrl = opts.baseUrl ?? "https://api.openaq.org/v3";
     this.apiKey = opts.apiKey;
   }
 
-  private async getJson<T>(url: string, timeoutMs: number): Promise<T> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const headers: Record<string, string> = {
-      Accept: "application/json",
+  isConfigured(): boolean {
+    return !!this.apiKey;
+  }
+
+  private get<T>(path: string, timeoutMs: number): Promise<{ results?: T[] }> {
+    if (!this.apiKey) return Promise.reject(providerError(this.id, "OPENAQ_API_KEY is not configured", { retryable: false }));
+    return getJson(this.id, `${this.baseUrl}${path}`, { timeoutMs, headers: { "X-API-Key": this.apiKey }, fetchImpl: this.fetchImpl });
+  }
+
+  /** Latest readings from up to `limit` active stations within 25 km (the API's maximum radius). */
+  async getStations(location: ResolvedLocation, opts: { limit?: number; timeoutMs?: number } = {}): Promise<StationResult> {
+    const timeoutMs = opts.timeoutMs ?? 8_000;
+    const now = Date.now();
+    const found = await this.get<OpenAqLocation>(
+      `/locations?coordinates=${location.latitude.toFixed(4)},${location.longitude.toFixed(4)}&radius=25000&limit=50`, timeoutMs);
+    const nearby = (found.results ?? [])
+      .filter((s) => now - Date.parse(s.datetimeLast?.utc ?? "") < MAX_AGE_HOURS * 3_600_000)
+      .flatMap((s) => {
+        const { latitude, longitude } = s.coordinates ?? {};
+        if (typeof latitude !== "number" || typeof longitude !== "number") return [];
+        return [{ s, latitude, longitude, distanceKm: Math.round(haversineKm(location.latitude, location.longitude, latitude, longitude) * 10) / 10 }];
+      })
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, opts.limit ?? 4);
+
+    const settled = await Promise.allSettled(nearby.map(async ({ s, ...at }): Promise<AirQualityStation> => {
+      const sensors = new Map((s.sensors ?? []).map((x) => [x.id, x.parameter]));
+      const latest = await this.get<OpenAqLatest>(`/locations/${s.id}/latest`, timeoutMs);
+      const readings = (latest.results ?? []).flatMap((r): StationReading[] => {
+        const parameter = sensors.get(r.sensorsId ?? -1);
+        const measured = Date.parse(r.datetime?.utc ?? "");
+        if (!parameter?.name || !parameter.units || typeof r.value !== "number" || r.value < 0) return [];
+        if (!(now - measured < MAX_AGE_HOURS * 3_600_000)) return [];
+        return [{ pollutant: parameter.name, value: r.value, unit: parameter.units, measuredAt: new Date(measured).toISOString(), ageMinutes: Math.max(0, Math.round((now - measured) / 60_000)) }];
+      });
+      return { id: s.id, name: s.name ?? `Station ${s.id}`, operator: s.owner?.name ?? s.provider?.name, ...at, readings };
+    }));
+    const failed = settled.find((r) => r.status === "rejected");
+    const stations = settled.flatMap((r) => (r.status === "fulfilled" && r.value.readings.length > 0 ? [r.value] : []));
+    if (failed && stations.length === 0) throw (failed as PromiseRejectedResult).reason;
+    const retrievedAt = new Date(now).toISOString();
+    return {
+      stations,
+      provenance: {
+        provider: this.id, sourceLabel: this.label, sourceUrl: "https://openaq.org/", retrievedAt, validFrom: retrievedAt,
+        validUntil: new Date(now + 60 * 60_000).toISOString(), dataVersion: "openaq-v3", isDemo: false,
+      },
     };
-    if (this.apiKey) {
-      headers["X-API-Key"] = this.apiKey;
-    }
-    try {
-      const res = await this.fetchImpl(url, {
-        signal: controller.signal,
-        headers,
-      });
-      if (!res.ok) {
-        throw providerError(this.id, `OpenAQ returned HTTP ${res.status}`, {
-          status: res.status,
-          retryable: res.status >= 500,
-        });
-      }
-      return (await res.json()) as T;
-    } catch (err) {
-      if ((err as Error).name === "AbortError") {
-        throw providerError(this.id, `OpenAQ request timed out after ${timeoutMs}ms`, {
-          retryable: true,
-          cause: err,
-        });
-      }
-      if ((err as { name?: string }).name === "ProviderError") throw err;
-      throw providerError(this.id, `OpenAQ request failed: ${(err as Error).message}`, {
-        retryable: true,
-        cause: err,
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /**
-   * Get latest air quality measurements near a location.
-   * Returns a normalized AirQualityObservation compatible with our canonical model.
-   */
-  async getNearbyMeasurements(
-    location: ResolvedLocation,
-    opts?: { radiusKm?: number; timeoutMs?: number }
-  ): Promise<AirQualityObservation | null> {
-    const radius = opts?.radiusKm ?? 25;
-    const timeout = opts?.timeoutMs ?? 10_000;
-
-    // OpenAQ v3: search for measurements near coordinates
-    const url =
-      `${this.baseUrl}/measurements?coordinates=${location.latitude},${location.longitude}` +
-      `&radius=${radius}&limit=100&order=desc&sort=desc`;
-
-    try {
-      const data = await this.getJson<OpenAqResponse>(url, timeout);
-      if (!data.results || data.results.length === 0) return null;
-
-      // Aggregate measurements by parameter
-      const params = new Map<string, number[]>();
-      for (const m of data.results) {
-        if (m.value < 0) continue; // skip invalid
-        const existing = params.get(m.parameter) ?? [];
-        existing.push(m.value);
-        params.set(m.parameter, existing);
-      }
-
-      // Average values per parameter
-      const avg = (values: number[]): number =>
-        values.length > 0
-          ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 100) / 100
-          : 0;
-
-      const pm25 = avg(params.get("pm25") ?? []);
-      const pm10 = avg(params.get("pm10") ?? []);
-      const no2 = avg(params.get("no2") ?? []);
-      const o3 = avg(params.get("o3") ?? []);
-      const co = avg(params.get("co") ?? []);
-      const so2 = avg(params.get("so2") ?? []);
-
-      // Calculate US AQI from PM2.5 (simplified EPA breakpoint calculation)
-      const usAqi = this.pm25ToAqi(pm25);
-
-      const now = new Date();
-      const provenance: Provenance = {
-        provider: this.id,
-        sourceLabel: this.label,
-        sourceUrl: "https://openaq.org/",
-        retrievedAt: now.toISOString(),
-        validFrom: now.toISOString(),
-        validUntil: new Date(now.getTime() + 60 * 60_000).toISOString(), // 1h validity
-        dataVersion: "openaq-v3",
-        isDemo: false,
-      };
-
-      return {
-        location,
-        timestamp: data.results[0]?.date?.utc ?? now.toISOString(),
-        usAqi,
-        pm25,
-        pm10,
-        no2,
-        o3,
-        co,
-        so2,
-        provenance,
-      };
-    } catch (err) {
-      if ((err as { name?: string }).name === "ProviderError") throw err;
-      // OpenAQ may not have data for all locations — return null gracefully
-      return null;
-    }
-  }
-
-  /**
-   * US AQI calculation from PM2.5 using EPA breakpoints.
-   * Simplified version — for production, use full breakpoint tables.
-   */
-  private pm25ToAqi(pm25: number): number {
-    if (pm25 <= 0) return 0;
-    // EPA breakpoint pairs: [ConcLow, ConcHigh, AqiLow, AqiHigh]
-    const breakpoints: [number, number, number, number][] = [
-      [0.0, 12.0, 0, 50],
-      [12.1, 35.4, 51, 100],
-      [35.5, 55.4, 101, 150],
-      [55.5, 150.4, 151, 200],
-      [150.5, 250.4, 201, 300],
-      [250.5, 350.4, 301, 400],
-      [350.5, 500.4, 401, 500],
-    ];
-    for (const [cLow, cHigh, aqiLow, aqiHigh] of breakpoints) {
-      if (pm25 >= cLow && pm25 <= cHigh) {
-        return Math.round(((aqiHigh - aqiLow) / (cHigh - cLow)) * (pm25 - cLow) + aqiLow);
-      }
-    }
-    return pm25 > 500.4 ? 500 : 0;
-  }
-
-  async health(): Promise<boolean> {
-    try {
-      const url = `${this.baseUrl}/countries?limit=1`;
-      const data = await this.getJson<{ meta: unknown }>(url, 5_000);
-      return !!data.meta;
-    } catch {
-      return false;
-    }
   }
 }

@@ -20,6 +20,15 @@ export interface CacheBackend {
 
 class MemoryCache implements CacheBackend {
   private store = new Map<string, { value: string; expiresAt: number }>();
+  private readonly maxEntries = 5_000;
+
+  /** Drop expired entries first, then the oldest, so memory stays bounded. */
+  private makeRoom(): void {
+    if (this.store.size < this.maxEntries) return;
+    const now = Date.now();
+    for (const [k, v] of this.store) if (v.expiresAt < now) this.store.delete(k);
+    while (this.store.size >= this.maxEntries) this.store.delete(this.store.keys().next().value!);
+  }
 
   async get(key: string): Promise<string | null> {
     const entry = this.store.get(key);
@@ -31,6 +40,7 @@ class MemoryCache implements CacheBackend {
     return entry.value;
   }
   async set(key: string, value: string, ttlSeconds: number): Promise<void> {
+    this.makeRoom();
     this.store.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
   }
   async del(key: string): Promise<void> {
@@ -39,6 +49,7 @@ class MemoryCache implements CacheBackend {
   async incr(key: string, ttlSeconds: number): Promise<number> {
     const cur = this.store.get(key);
     if (!cur || Date.now() > cur.expiresAt) {
+      this.makeRoom();
       this.store.set(key, { value: "1", expiresAt: Date.now() + ttlSeconds * 1000 });
       return 1;
     }
@@ -86,22 +97,28 @@ export class CacheService {
 
   constructor(redisUrl?: string) {
     if (redisUrl) {
-      this.redisClient = new Redis(redisUrl, {
+      const client = new Redis(redisUrl, {
         lazyConnect: true,
         enableOfflineQueue: false,
         maxRetriesPerRequest: 1,
         connectTimeout: 3_000,
-        retryStrategy: () => null, // do not auto-retry; we degrade instead
+        retryStrategy: (attempt) => Math.min(30_000, 500 * 2 ** Math.min(attempt, 6)),
       });
-      this.redisClient.on("error", (err) => {
-        logger.warn("Redis unavailable, using in-memory cache fallback", { error: err.message });
-        this.backend = new MemoryCache();
+      this.redisClient = client;
+      const redis = new RedisCache(client);
+      const memory = new MemoryCache();
+      // Memory until Redis is ready, and again whenever it drops; back to Redis on reconnect.
+      this.backend = memory;
+      client.on("ready", () => {
+        this.backend = redis;
+        logger.info("Redis cache connected");
       });
-      this.backend = new RedisCache(this.redisClient);
-      // fire-and-forget connect
-      this.redisClient.connect().catch((err: Error) => {
-        logger.warn("Redis connection failed, using in-memory cache fallback", { error: err.message });
-        this.backend = new MemoryCache();
+      client.on("error", (err: Error) => {
+        if (this.backend !== memory) logger.warn("Redis unavailable, using in-memory cache until it returns", { error: err.message });
+        this.backend = memory;
+      });
+      client.connect().catch((err: Error) => {
+        logger.warn("Redis connection failed, using in-memory cache for now", { error: err.message });
       });
     } else {
       this.backend = new MemoryCache();
@@ -135,6 +152,10 @@ export class CacheService {
     }
   }
 
+  close(): void {
+    this.redisClient?.disconnect();
+  }
+
   /** atomic increment for rate limiting */
   async incr(key: string, ttlSeconds: number): Promise<number> {
     try {
@@ -154,9 +175,9 @@ export class CacheService {
   }
 
   key = {
-    current: (lat: number, lon: number) => `weather:${lat.toFixed(4)}:${lon.toFixed(4)}:current`,
-    forecast: (lat: number, lon: number, days: number) => `forecast:${lat.toFixed(4)}:${lon.toFixed(4)}:${days}d`,
-    aqi: (lat: number, lon: number) => `aqi:${lat.toFixed(4)}:${lon.toFixed(4)}`,
+    current: (lat: number, lon: number) => `weather:${lat.toFixed(3)}:${lon.toFixed(3)}:current`,
+    forecast: (lat: number, lon: number, days: number) => `forecast:${lat.toFixed(3)}:${lon.toFixed(3)}:${days}d`,
+    aqi: (lat: number, lon: number) => `aqi:${lat.toFixed(3)}:${lon.toFixed(3)}`,
     geo: (query: string) => `geocode:${query.toLowerCase().trim()}`,
     alerts: (district: string) => `alerts:${district.toLowerCase().trim()}`,
     rate: (scope: string, id: string) => `rl:${scope}:${id}`,

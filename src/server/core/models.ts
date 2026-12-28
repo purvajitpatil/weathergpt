@@ -30,6 +30,12 @@ export interface ResolvedLocation {
   country?: string;
   countryCode?: string;
   postalCode?: string;
+  /** used only to judge whether a place name is ambiguous */
+  population?: number;
+  /** GeoNames feature code or OSM class, e.g. "PPLC", "country" */
+  featureCode?: string;
+  /** set when only the nearest known city could be named for these coordinates */
+  nearestKnownPlaceKm?: number;
   latitude: number;
   longitude: number;
   timezone?: string;
@@ -59,6 +65,9 @@ export interface Provenance {
   /** when the data expires (must be respected by callers) */
   validUntil?: string;
   dataVersion?: string;
+  license?: string;
+  /** set when a fallback provider answered because the primary could not */
+  fallbackReason?: string;
   /** true ⇒ this is deterministic fixture data, not real observations */
   isDemo: boolean;
 }
@@ -67,7 +76,9 @@ export interface Provenance {
 
 export interface WeatherObservation {
   location: ResolvedLocation;
+  /** local wall time at the location, "YYYY-MM-DDTHH:mm" */
   timestamp: string;
+  utcOffsetSeconds?: number;
   /** True when every field below came from a model grid (not a station measurement). Open-Meteo is model data. */
   observationType?: "model_grid" | "station" | "fixture";
   temperatureC?: number;
@@ -94,7 +105,10 @@ export interface WeatherObservation {
 }
 
 export interface HourlyForecastPoint {
+  /** local wall time at the location, "YYYY-MM-DDTHH:mm" */
   time: string;
+  /** hours covered by the precipitation value (1 unless the provider says otherwise) */
+  stepHours?: number;
   temperatureC?: number;
   feelsLikeC?: number;
   dewPointC?: number;
@@ -116,6 +130,8 @@ export interface HourlyForecastPoint {
 
 export interface DailyForecastPoint {
   date: string;
+  /** the provider only covered part of this day (typically what is left of today) */
+  partialDay?: boolean;
   weatherCode?: number;
   weatherText?: string;
   tempMaxC?: number;
@@ -134,6 +150,7 @@ export interface DailyForecastPoint {
 export interface WeatherForecast {
   location: ResolvedLocation;
   generatedAt: string;
+  utcOffsetSeconds?: number;
   hourly: HourlyForecastPoint[];
   daily: DailyForecastPoint[];
   provenance: Provenance;
@@ -150,6 +167,12 @@ export interface AirQualityObservation {
   co?: number;
   so2?: number;
   aqiStandard?: string;
+  /** modelled index under several published standards */
+  indices?: import("../services/aqiStandards").AqiIndex[];
+  mean24h?: { pm25?: number; pm10?: number };
+  /** modelled past 24 h and forecast, local wall time */
+  hourly?: { time: string; usAqi?: number; pm25?: number; pm10?: number }[];
+  observationType?: "model_grid" | "fixture";
   provenance: Provenance;
 }
 
@@ -180,6 +203,10 @@ export interface Alert {
   description: string;
   instructions?: string[];
   geometry?: unknown;
+  authority?: string;
+  originalUrl?: string;
+  certainty?: string;
+  urgency?: string;
   affectedAreas: string[];
   affectedDistricts?: string[];
   issuedAt: string;
@@ -218,6 +245,8 @@ export interface WarningsInfo {
   /** latest successful official ingestion time (only when status is checked/stale) */
   checkedAt?: string;
   freshnessMinutes: number;
+  /** whether any configured official source covers this location's country */
+  coversLocation?: boolean;
   message: string;
   sources: WarningsSourceHealth[];
 }
@@ -281,6 +310,10 @@ export type Intent =
   | "explanation"
   | "location_weather"
   | "event_weather"
+  | "marine"
+  | "travel"
+  | "outdoor"
+  | "confidence"
   | "greeting"
   | "unknown";
 
@@ -288,8 +321,6 @@ export type TimeBucket = "now" | "today" | "tonight" | "tomorrow" | "tomorrow_ev
 
 export interface TimeRange {
   bucket: TimeBucket;
-  startISO?: string;
-  endISO?: string;
   /** human label e.g. "tomorrow evening" */
   label?: string;
 }
@@ -297,7 +328,8 @@ export interface TimeRange {
 export interface QueryUnderstanding {
   rawQuery: string;
   intent: Intent;
-  locationHint?: string;
+  /** place names found in the question, still to be geocoded */
+  placePhrases: string[];
   /** Extracted place from the query text (coordinates or alias map match) */
   extractedPlace?: ResolvedLocation;
   /** which weather variables the user asked about */
@@ -345,6 +377,13 @@ export interface AgricultureAdvisory {
   riskLevel: RiskLevel;
   /** the time window the recommendation refers to */
   window?: string;
+  /** other rules that also matched */
+  furtherAdvice?: string[];
+  fieldTasks?: { task: "spraying" | "irrigation" | "harvest"; suitable: boolean | null; reason: string }[];
+  missingInputs?: string[];
+  inputs?: Record<string, number | undefined>;
+  soil?: string;
+  irrigationNote?: string;
   /** explicit boundary between weather-derived guidance and agronomic advice */
   advisoryType: "weather_derived" | "professional_agronomic";
   evidenceRefs: string[];

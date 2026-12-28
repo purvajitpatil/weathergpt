@@ -12,6 +12,7 @@
  *
  * Docs: https://open-meteo.com/en/docs
  */
+import { resilientFetch } from "../utils/http";
 import type {
   ResolvedLocation,
   WeatherObservation,
@@ -22,6 +23,8 @@ import type {
   Provenance,
 } from "../core/models";
 import { WeatherProvider, FetchLike, providerError } from "./types";
+import { toLocalIso } from "../utils/localTime";
+import { euCategory, particulateAqi, type AqiIndex } from "../services/aqiStandards";
 
 const WMO_CODES = new Map<number, string>([
   [0, "Clear sky"],
@@ -87,7 +90,7 @@ const DAILY_FIELDS = [
   "precipitation_hours", "wind_speed_10m_max", "wind_gusts_10m_max", "uv_index_max",
 ].join(",");
 
-const AQI_CURRENT_FIELDS = "us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,sulphur_dioxide";
+const AQI_CURRENT_FIELDS = "us_aqi,european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,sulphur_dioxide";
 
 interface HourlyResponse {
   time?: string[];
@@ -163,6 +166,7 @@ interface ForecastResponse {
 interface AQICurrentResponse {
   time?: string;
   us_aqi?: number | null;
+  european_aqi?: number | null;
   pm2_5?: number | null;
   pm10?: number | null;
   nitrogen_dioxide?: number | null;
@@ -175,6 +179,7 @@ interface AQIResponse {
   latitude?: number;
   longitude?: number;
   current?: AQICurrentResponse;
+  hourly?: { time?: string[]; us_aqi?: (number | null)[]; pm2_5?: (number | null)[]; pm10?: (number | null)[] };
   error?: boolean;
   reason?: string;
 }
@@ -186,6 +191,8 @@ export interface OpenMeteoOptions {
   /** ECMWF/GFS/ICON selection — defaults to Open-Meteo "best_match". */
   defaultModel?: string;
   fetchImpl?: FetchLike;
+  /** Commercial plan key; switches to the customer host. Server-side only. */
+  apiKey?: string;
 }
 
 /** Convert API "YYYY-MM-DDTHH:mm" (local wall time in requested timezone) to comparable hour key. */
@@ -211,11 +218,14 @@ export class OpenMeteoProvider implements WeatherProvider {
   private forecastBaseUrl: string;
   private airQualityBaseUrl: string;
   private defaultDays: number;
+  private apiKey?: string;
 
   constructor(opts: OpenMeteoOptions = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
-    this.forecastBaseUrl = opts.forecastBaseUrl ?? "https://api.open-meteo.com/v1/forecast";
-    this.airQualityBaseUrl = opts.airQualityBaseUrl ?? "https://air-quality-api.open-meteo.com/v1/air-quality";
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
+    this.apiKey = opts.apiKey;
+    const prefix = opts.apiKey ? "customer-" : "";
+    this.forecastBaseUrl = opts.forecastBaseUrl ?? `https://${prefix}api.open-meteo.com/v1/forecast`;
+    this.airQualityBaseUrl = opts.airQualityBaseUrl ?? `https://${prefix}air-quality-api.open-meteo.com/v1/air-quality`;
     this.defaultDays = opts.defaultDays ?? 7;
   }
 
@@ -223,9 +233,8 @@ export class OpenMeteoProvider implements WeatherProvider {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await this.fetchImpl(url, {
+      const res = await this.fetchImpl(this.apiKey ? `${url}&apikey=${encodeURIComponent(this.apiKey)}` : url, {
         signal: controller.signal,
-        headers: { "User-Agent": "WeatherGPT/3.0 (global weather intelligence; https://open-meteo.com)" },
       });
       if (!res.ok) {
         throw providerError(this.id, `Open-Meteo returned HTTP ${res.status}`, {
@@ -265,6 +274,7 @@ export class OpenMeteoProvider implements WeatherProvider {
       validFrom: now.toISOString(),
       validUntil: new Date(now.getTime() + validForMinutes * 60_000).toISOString(),
       dataVersion,
+      license: "CC BY 4.0",
       isDemo: false,
     };
   }
@@ -299,7 +309,8 @@ export class OpenMeteoProvider implements WeatherProvider {
     const now = new Date();
     return {
       location: loc,
-      timestamp: c.time ?? now.toISOString(),
+      timestamp: c.time ?? toLocalIso(now, loc.timezone),
+      utcOffsetSeconds: data.utc_offset_seconds,
       observationType: "model_grid",
       temperatureC: finite(c.temperature_2m),
       feelsLikeC: finite(c.apparent_temperature),
@@ -386,6 +397,7 @@ export class OpenMeteoProvider implements WeatherProvider {
     return {
       location: loc,
       generatedAt: new Date().toISOString(),
+      utcOffsetSeconds: data.utc_offset_seconds,
       hourly,
       daily,
       provenance: {
@@ -399,7 +411,8 @@ export class OpenMeteoProvider implements WeatherProvider {
     const timeout = opts?.timeoutMs ?? 10_000;
     const url =
       `${this.airQualityBaseUrl}?latitude=${location.latitude}&longitude=${location.longitude}` +
-      `&current=${AQI_CURRENT_FIELDS}`;
+      `&current=${AQI_CURRENT_FIELDS}&hourly=us_aqi,pm2_5,pm10&past_days=1&forecast_days=3` +
+      `&timezone=${encodeURIComponent(location.timezone ?? "auto")}`;
     const data = await this.getJson<AQIResponse>(url, timeout);
     if (!data.current) {
       throw providerError(this.id, "Open-Meteo AQI response missing 'current' block", { retryable: false });
@@ -410,9 +423,28 @@ export class OpenMeteoProvider implements WeatherProvider {
       sourceLabel: "Open-Meteo Air Quality (CAMS global atmospheric model)",
       sourceUrl: "https://open-meteo.com/en/docs/air-quality-api",
     };
+    const hourly = (data.hourly?.time ?? []).map((time, i) => ({
+      time, usAqi: finite(data.hourly?.us_aqi?.[i]), pm25: finite(data.hourly?.pm2_5?.[i]), pm10: finite(data.hourly?.pm10?.[i]),
+    }));
+    // The 24 hours up to now; at least 18 are needed for a daily mean to mean anything.
+    const past = hourly.filter((h) => h.time <= (c.time ?? "")).slice(-24);
+    const mean = (key: "pm25" | "pm10") => {
+      const v = past.map((h) => h[key]).filter((x): x is number => x !== undefined);
+      return v.length >= 18 ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : undefined;
+    };
+    const mean24h = { pm25: mean("pm25"), pm10: mean("pm10") };
+    const eu = finite(c.european_aqi);
+    const indices: AqiIndex[] = [particulateAqi("us_epa", mean24h), particulateAqi("in_cpcb", mean24h)].filter((x): x is AqiIndex => !!x);
+    if (eu !== undefined) {
+      indices.push({ standard: "eu_eea", standardLabel: "European AQI (EEA)", value: eu, category: euCategory(eu), basis: "as calculated by Open-Meteo from CAMS" });
+    }
     return {
       location,
-      timestamp: c.time ?? new Date().toISOString(),
+      timestamp: c.time ?? toLocalIso(Date.now(), location.timezone),
+      observationType: "model_grid",
+      mean24h,
+      indices,
+      hourly,
       usAqi: finite(c.us_aqi),
       pm25: finite(c.pm2_5),
       pm10: finite(c.pm10),

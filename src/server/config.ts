@@ -49,9 +49,24 @@ export interface AppConfig {
   ndmaSachetUrl?: string;
   imdEnabled: boolean;
   imdApiKey?: string;
+  imdDistrictIds: number[];
+  // ─── Provider keys (all optional, server-side only) ────────────────
+  openMeteoApiKey?: string;
+  openAqApiKey?: string;
+  /** GDACS disaster events are open data, so this is on unless disabled */
+  gdacsEnabled: boolean;
+  /** extra CAP feeds: "Label|https://…,Label|https://…" */
+  capFeeds: { label: string; url: string }[];
+  osrmUrl?: string;
+  mlApiKey?: string;
+  // ─── Web push ──────────────────────────────────────────────────────
+  vapidPublicKey?: string;
+  vapidPrivateKey?: string;
+  vapidSubject?: string;
+  retentionDays: number;
 }
 
-const DEFAULT_ML_VERSION = "xgb-rain-v1.2";
+const DEFAULT_ML_VERSION = "hazard-global";
 
 function parseList(value: string | undefined, fallback: string[]): string[] {
   if (!value) return fallback;
@@ -108,10 +123,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ragMinScore: Number(env.RAG_MIN_SCORE || 0.25),
     // ─── Official warning sources (Phase 1) ────────────────────────────
     ndmaSachetEnabled:
-      (env.NDMA_SACHET_ENABLED || "").toLowerCase() === "true",
+      (env.NDMA_SACHET_ENABLED || "true").toLowerCase() !== "false",
     ndmaSachetUrl: env.NDMA_SACHET_URL || undefined,
     imdEnabled: (env.IMD_ENABLED || "").toLowerCase() === "true",
     imdApiKey: env.IMD_API_KEY || undefined,
+    imdDistrictIds: parseList(env.IMD_DISTRICT_IDS, []).map(Number).filter(Number.isInteger),
+    openMeteoApiKey: env.OPEN_METEO_API_KEY || undefined,
+    openAqApiKey: env.OPENAQ_API_KEY || undefined,
+    gdacsEnabled: (env.GDACS_ENABLED || "true").toLowerCase() !== "false",
+    capFeeds: parseList(env.CAP_FEEDS, []).flatMap((entry) => {
+      const [label, url] = entry.split("|").map((x) => x.trim());
+      return label && /^https:\/\//.test(url ?? "") ? [{ label, url }] : [];
+    }),
+    osrmUrl: env.OSRM_URL || undefined,
+    mlApiKey: env.ML_API_KEY || undefined,
+    vapidPublicKey: env.VAPID_PUBLIC_KEY || undefined,
+    vapidPrivateKey: env.VAPID_PRIVATE_KEY || undefined,
+    vapidSubject: env.VAPID_SUBJECT || undefined,
+    retentionDays: Number(env.RETENTION_DAYS || 90),
   };
 
   return config;
@@ -137,6 +166,21 @@ export function validateConfig(cfg: AppConfig): string[] {
 
   if (cfg.demoMode === "off" && !cfg.redisUrl) {
     throw new Error("DEMO_MODE=off requires REDIS_URL to be configured. Failing fast.");
+  }
+
+  if (cfg.nodeEnv === "production") {
+    if ((process.env.SESSION_SECRET ?? "").length < 32) {
+      throw new Error("Production requires SESSION_SECRET with at least 32 characters.");
+    }
+    if (cfg.corsOrigins.length === 0) {
+      warnings.push("CORS_ORIGINS is empty: only same-origin browser requests are accepted.");
+    }
+    if (!cfg.openMeteoApiKey) {
+      warnings.push("OPEN_METEO_API_KEY is not set: the free Open-Meteo tier is for non-commercial use and limited to about 10,000 calls a day.");
+    }
+  }
+  if (!!cfg.vapidPublicKey !== !!cfg.vapidPrivateKey) {
+    warnings.push("Web push needs both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY; push notifications are off.");
   }
 
   if (cfg.port < 1 || cfg.port > 65535) {

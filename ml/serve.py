@@ -1,198 +1,130 @@
-"""
-WeatherGPT ML Inference Server
-FastAPI wrapper for the trained rain risk prediction model
-(`ml/models/rain_risk_model.pkl`, metadata in `ml/models/model_meta.json`).
+"""WeatherGPT hazard model service.
 
-Training-data provenance lives in `model_meta.json` (`is_real_data`,
-`training_data_source`) and is returned by /health and /risk/predict so the
-caller never has to guess. `calibrated_probability` is a model estimate,
-not an empirically calibrated meteorological probability; it is exposed to
-the risk engine as an ML input and labelled with `model_version`.
-"""
+POST /predict        three global hazard probabilities with drivers and missing inputs
+POST /risk/predict   compatibility shape for older clients (rain_6h only)
+GET  /health, GET /model-card
 
+Values the caller does not have are sent as null and stay missing: XGBoost routes them
+through its learned default branch and the response lists them. Nothing is filled in.
+"""
+from __future__ import annotations
+
+import hmac
 import json
+import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
-import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
+import xgboost as xgb
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-MODEL_DIR = Path(__file__).parent / "models"
+from features import FEATURES, HAZARDS, time_features
 
-app = FastAPI(title="WeatherGPT ML Inference", version="1.2.0")
+MODEL_DIR = Path(os.environ.get("MODEL_DIR", Path(__file__).parent / "hazards"))
+CARD = json.loads((MODEL_DIR / "model_card.json").read_text())
+BOOSTERS = {h: xgb.Booster(model_file=str(MODEL_DIR / f"{h}.json")) for h in HAZARDS}
+# Below this skill the model is no better than the local average, so its number is withheld.
+MIN_SKILL = 0.05
+DISCLAIMER = "Statistical estimate from current conditions. It is not an official warning or an official probability."
+INPUTS = ["temp_c", "humidity_pct", "dewpoint_c", "wind_kmh", "pressure_msl_hpa", "cloud_pct"]
 
-# CORS: production origins from env, dev defaults for local development
-_env_origins = os.environ.get("CORS_ORIGINS", "")
-ALLOWED_ORIGINS = [
-    origin.strip()
-    for origin in _env_origins.split(",") if origin.strip()
-] if _env_origins else [
-    "http://localhost:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:3000",
-    "http://127.0.0.1:5173",
-]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_methods=["POST", "GET"],
-    allow_headers=["Content-Type"],
-)
-
-# Simple API key auth for production
-ML_API_KEY = os.environ.get("ML_API_KEY", "")
-
-# Load model at startup
-model = None
-model_meta = {}
+app = FastAPI(title="WeatherGPT hazard models", version="3.0.0", docs_url=None, redoc_url=None)
 
 
-def load_model():
-    global model, model_meta
-    model_path = MODEL_DIR / "rain_risk_model.pkl"
-    meta_path = MODEL_DIR / "model_meta.json"
-
-    if not model_path.exists():
-        raise RuntimeError(f"Model not found at {model_path}. Run train.py first.")
-
-    model = joblib.load(model_path)
-    if meta_path.exists():
-        with open(meta_path) as f:
-            model_meta = json.load(f)
-    print(f"Model loaded: {model_meta.get('model_version', 'unknown')}")
+def require_key(x_api_key: str = Header(default="")) -> None:
+    expected = os.environ.get("ML_API_KEY", "")
+    if expected and not hmac.compare_digest(x_api_key.encode(), expected.encode()):
+        raise HTTPException(401, "Missing or wrong X-API-Key")
 
 
-@app.on_event("startup")
-async def startup():
-    load_model()
+class Conditions(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    temp_c: float | None = Field(None, ge=-90, le=60)
+    humidity_pct: float | None = Field(None, ge=0, le=100)
+    dewpoint_c: float | None = Field(None, ge=-100, le=40)
+    wind_kmh: float | None = Field(None, ge=0, le=400)
+    pressure_msl_hpa: float | None = Field(None, ge=850, le=1100)
+    cloud_pct: float | None = Field(None, ge=0, le=100)
+    at: datetime | None = Field(None, description="Time of the conditions; now when omitted")
 
 
+def predict(c: Conditions) -> dict:
+    at = (c.at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    hs, hc, ss, sc = time_features(at.hour + at.minute / 60, at.timetuple().tm_yday, c.lat, c.lon)
+    row = {k: getattr(c, k) for k in INPUTS}
+    missing = [k for k, v in row.items() if v is None]
+    if len(missing) > 3:
+        raise HTTPException(422, f"Too few inputs for a meaningful estimate. Missing: {', '.join(missing)}")
+    row["dewpoint_depression_c"] = None if c.temp_c is None or c.dewpoint_c is None else c.temp_c - c.dewpoint_c
+    row |= {"abs_lat": abs(c.lat), "hour_sin": hs, "hour_cos": hc, "season_sin": ss, "season_cos": sc}
+    x = np.array([[np.nan if row[f] is None else row[f] for f in FEATURES]], dtype=float)
+    d = xgb.DMatrix(x, feature_names=FEATURES)
 
-class PredictRequest(BaseModel):
-    location: str = Field(..., description="City and state, e.g. 'Pune, Maharashtra'")
-    temp_celsius: float = Field(..., ge=-60, le=60)
-    humidity_percent: float = Field(..., ge=0, le=100)
-    wind_speed_kmh: float = Field(..., ge=0, le=300)
-    pressure_hpa: float = Field(1013.0, ge=850, le=1100)
-    cloud_cover_percent: float = Field(50, ge=0, le=100)
-    visibility_km: float = Field(10.0, ge=0, le=100)
-    dew_point_celsius: Optional[float] = None
-    uv_index: float = Field(5.0, ge=0, le=25)
-    lat: float = Field(18.5)
-    lon: float = Field(73.8)
-
-
-class PredictResponse(BaseModel):
-    location: str
-    rain_risk_score: int
-    calibrated_probability: float = Field(
-        ...,
-        description="Model-estimated rain probability (0..1). NOTE: trained on synthetic data, not empirically calibrated."
-    )
-    risk_level: str
-    model_version: str
-    data_source_note: str = Field(
-        default="Synthetic training data — not real meteorological observations",
-        description="Honest label about training data origin"
-    )
-    contributing_factors: list
-    predicted_at: str
+    out = []
+    for hazard, booster in BOOSTERS.items():
+        card = CARD["hazards"][hazard]
+        a, b = card["calibration_params"]
+        contribs = booster.predict(d, pred_contribs=True)[0]
+        p = 1 / (1 + math.exp(-(a * float(contribs.sum()) + b)))
+        unseen = card["unseen_cities"]
+        usable = unseen["brier_skill"] >= MIN_SKILL
+        top = sorted(range(len(FEATURES)), key=lambda i: -abs(contribs[i]))[:4]
+        out.append({
+            "hazard": hazard, "definition": card["definition"],
+            "probability": round(p, 3) if usable else None,
+            "flagged": p >= card["threshold"] if usable else None,
+            "skill": {"brier_skill_unseen_cities": unseen["brier_skill"], "roc_auc_unseen_cities": unseen["roc_auc"]},
+            "drivers": [{"feature": FEATURES[i], "value": None if math.isnan(x[0, i]) else round(float(x[0, i]), 2),
+                         "effect": "raises" if contribs[i] > 0 else "lowers", "contribution": round(float(contribs[i]), 3)} for i in top],
+            **({} if usable else {"note": "Withheld: in cities it had not seen, this model was no better than the average rate."}),
+        })
+    return {"model_version": CARD["model_version"], "predictions": out, "missing_inputs": missing,
+            "predicted_at": at.isoformat(), "disclaimer": DISCLAIMER}
 
 
 @app.get("/health")
-async def health():
-    is_real = bool(model_meta.get("is_real_data", False))
-    return {
-        "status": "ok",
-        "model_loaded": model is not None,
-        "model_version": model_meta.get("model_version", "unknown"),
-        "training_data": model_meta.get("training_data_source", "real" if is_real else "synthetic"),
-        "is_real_data": is_real,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-    }
+def health() -> dict:
+    return {"status": "ok", "model_loaded": True, "model_version": CARD["model_version"], "training_data": CARD["training_data"], "is_real_data": True}
 
 
-@app.post("/risk/predict", response_model=PredictResponse)
-async def predict_risk(req: PredictRequest):
-    if model is None:
-        raise HTTPException(status_code=503, detail="Model not loaded")
+@app.get("/model-card")
+def model_card() -> dict:
+    return CARD
 
-    now = datetime.now(timezone.utc)
-    hour_of_day = now.hour
-    day_of_week = now.weekday()
-    month = now.month
 
-    dew_point = req.dew_point_celsius if req.dew_point_celsius is not None else req.temp_celsius - 10
+@app.post("/predict", dependencies=[Depends(require_key)])
+def predict_endpoint(c: Conditions) -> dict:
+    return predict(c)
 
-    features = np.array([[
-        req.temp_celsius,
-        req.temp_celsius,  # feels_like approximation
-        req.humidity_percent,
-        req.wind_speed_kmh,
-        req.pressure_hpa,
-        req.cloud_cover_percent,
-        req.visibility_km,
-        dew_point,
-        req.uv_index,
-        hour_of_day,
-        day_of_week,
-        month,
-        req.lat,
-        req.lon
-    ]])
 
-    try:
-        risk_prob = float(model.predict_proba(features)[0][1])
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prediction failed: {str(e)}")
+class LegacyRequest(BaseModel):
+    location: str = ""
+    temp_celsius: float
+    humidity_percent: float
+    wind_speed_kmh: float | None = None
+    pressure_hpa: float | None = None
+    cloud_cover_percent: float | None = None
+    dew_point_celsius: float | None = None
+    lat: float
+    lon: float
 
-    risk_score_100 = min(100, max(0, int(risk_prob * 100)))
-    risk_level = "high" if risk_score_100 >= 70 else "moderate" if risk_score_100 >= 40 else "low"
 
-    importances = model.feature_importances_ if hasattr(model, "feature_importances_") else []
-    feature_names = [
-        "temperature", "feels_like", "humidity", "wind_speed",
-        "pressure", "cloud_cover", "visibility", "dew_point",
-        "uv_index", "hour_of_day", "day_of_week", "month", "latitude", "longitude"
-    ]
-    factors = []
-    for i, (name, imp) in enumerate(zip(feature_names, importances)):
-        factors.append({
-            "name": name,
-            "value": float(features[0][i]),
-            "weight": round(float(imp), 4)
-        })
-    factors.sort(key=lambda x: x["weight"], reverse=True)
+@app.post("/risk/predict", dependencies=[Depends(require_key)])
+def legacy(req: LegacyRequest) -> dict:
+    r = predict(Conditions(lat=req.lat, lon=req.lon, temp_c=req.temp_celsius, humidity_pct=req.humidity_percent, dewpoint_c=req.dew_point_celsius,
+                           wind_kmh=req.wind_speed_kmh, pressure_msl_hpa=req.pressure_hpa, cloud_pct=req.cloud_cover_percent))
+    rain = next(p for p in r["predictions"] if p["hazard"] == "rain_6h")
+    p = rain["probability"]
+    return {"location": req.location, "rain_risk_score": round(p * 100), "calibrated_probability": p,
+            "risk_level": "high" if p >= 0.7 else "moderate" if p >= 0.4 else "low", "model_version": r["model_version"],
+            "data_source_note": CARD["training_data"], "contributing_factors": rain["drivers"], "missing_inputs": r["missing_inputs"], "predicted_at": r["predicted_at"]}
 
-    is_real = bool(model_meta.get("is_real_data", False))
-    source_note = (
-        model_meta.get("training_data_source", "real (Open-Meteo Archive API)")
-        if is_real
-        else "Synthetic training data — not real meteorological observations"
-    )
-
-    return PredictResponse(
-        location=req.location,
-        rain_risk_score=risk_score_100,
-        calibrated_probability=round(risk_prob, 4),
-        risk_level=risk_level,
-        model_version=model_meta.get("model_version", "xgb-rain-v1.2"),
-        data_source_note=source_note,
-        contributing_factors=factors[:5],
-        predicted_at=now.isoformat()
-    )
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(
-        app,
-        host=os.environ.get("ML_HOST", "0.0.0.0"),
-        port=int(os.environ.get("ML_PORT", "8001")),
-    )
+    uvicorn.run(app, host=os.environ.get("ML_HOST", "0.0.0.0"), port=int(os.environ.get("ML_PORT", "8001")))

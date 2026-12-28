@@ -18,11 +18,13 @@
  * NOTE: This is a SECONDARY data source for historical/ML use.
  * Primary live weather comes from Open-Meteo.
  */
+import { resilientFetch } from "../utils/http";
 import type { FetchLike } from "./types";
 import { providerError } from "./types";
 
 interface PowerDailyResponse {
-  features: Array<{
+  properties?: { parameter?: Record<string, Record<string, number> | undefined> };
+  features?: Array<{
     geometry: { type: string; coordinates: number[] };
     properties: {
       parameter: {
@@ -31,7 +33,7 @@ interface PowerDailyResponse {
         T2M_MIN?: Record<string, number>;    // Min temperature
         PRECTOTCORR?: Record<string, number>; // Precipitation
         RH2M?: Record<string, number>;       // Relative humidity at 2m
-        WS2M?: Record<string, number>;       // Wind speed at 2m
+        WS10M_MAX?: Record<string, number>;  // Max wind speed at 10m, m/s
         ALLSKY_KT?: Record<string, number>;   // Clearness index
         GWETROOT?: Record<string, number>;   // Root zone soil wetness
         [key: string]: Record<string, number> | undefined;
@@ -56,13 +58,15 @@ export interface HistoricalWeatherData {
     temperatureMean?: number;
     precipitation?: number;
     humidity?: number;
-    windSpeed?: number;
+    windSpeedMaxKmh?: number;
     soilWetness?: number;
     solarRadiation?: number;
   }>;
   source: string;
   retrievedAt: string;
 }
+
+const kmh = (ms?: number) => (ms === undefined ? undefined : Math.round(ms * 36) / 10);
 
 export class NasaPowerProvider {
   readonly id = "nasa-power";
@@ -73,7 +77,7 @@ export class NasaPowerProvider {
   private baseUrl: string;
 
   constructor(opts: NasaPowerOptions = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.baseUrl = opts.baseUrl ?? "https://power.larc.nasa.gov/api/temporal/daily/point";
   }
 
@@ -85,7 +89,6 @@ export class NasaPowerProvider {
         signal: controller.signal,
         headers: {
           Accept: "application/json",
-          "User-Agent": "WeatherGPT/1.0 (SIH demo; NASA POWER attribution)",
         },
       });
       if (!res.ok) {
@@ -128,7 +131,7 @@ export class NasaPowerProvider {
     const timeout = opts?.timeoutMs ?? 15_000;
     const parameters = [
       "T2M", "T2M_MAX", "T2M_MIN", "PRECTOTCORR",
-      "RH2M", "WS2M", "GWETROOT", "ALLSKY_KT",
+      "RH2M", "WS10M_MAX", "GWETROOT", "ALLSKY_KT",
     ].join(",");
 
     const url =
@@ -138,30 +141,26 @@ export class NasaPowerProvider {
 
     const data = await this.getJson<PowerDailyResponse>(url, timeout);
 
-    if (!data.features || data.features.length === 0) {
-      return {
-        location: { latitude, longitude },
-        startDate,
-        endDate,
-        daily: [],
-        source: this.label,
-        retrievedAt: new Date().toISOString(),
-      };
-    }
-
-    const props = data.features[0].properties.parameter;
+    // The API answers with one GeoJSON Feature; older versions wrapped it in a collection.
+    const props = (data.properties ?? data.features?.[0]?.properties)?.parameter;
+    if (!props) throw providerError(this.id, "NASA POWER response has no parameters", { retryable: false });
     const dateKeys = Object.keys(props.T2M ?? {});
+    // -999 marks a missing value.
+    const value = (key: string, date: string) => {
+      const v = props[key]?.[date];
+      return typeof v === "number" && v > -900 ? v : undefined;
+    };
 
     const daily = dateKeys.map((dateKey) => ({
       date: this.parsePowerDate(dateKey),
-      temperatureMax: props.T2M_MAX?.[dateKey],
-      temperatureMin: props.T2M_MIN?.[dateKey],
-      temperatureMean: props.T2M?.[dateKey],
-      precipitation: props.PRECTOTCORR?.[dateKey],
-      humidity: props.RH2M?.[dateKey],
-      windSpeed: props.WS2M?.[dateKey],
-      soilWetness: props.GWETROOT?.[dateKey],
-      solarRadiation: props.ALLSKY_KT?.[dateKey],
+      temperatureMax: value("T2M_MAX", dateKey),
+      temperatureMin: value("T2M_MIN", dateKey),
+      temperatureMean: value("T2M", dateKey),
+      precipitation: value("PRECTOTCORR", dateKey),
+      humidity: value("RH2M", dateKey),
+      windSpeedMaxKmh: kmh(value("WS10M_MAX", dateKey)),
+      soilWetness: value("GWETROOT", dateKey),
+      solarRadiation: value("ALLSKY_KT", dateKey),
     }));
 
     return {
@@ -213,7 +212,7 @@ export class NasaPowerProvider {
         `&longitude=73.8567&latitude=18.5204` +
         `&start=20240101&end=20240107&format=JSON`;
       const data = await this.getJson<PowerDailyResponse>(url, 8_000);
-      return !!data.features;
+      return !!(data.properties ?? data.features);
     } catch {
       return false;
     }

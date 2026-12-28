@@ -8,6 +8,8 @@ import { logger } from "../logger";
 export interface AlertStore {
   upsert(alert: Alert): Promise<void>;
   findActive(): Promise<Alert[]>;
+  /** Deactivate this source's alerts that its latest successful check no longer lists. */
+  retainOnly(source: string, ids: Set<string>): Promise<void>;
   findById(id: string): Promise<Alert | null>;
 }
 
@@ -16,6 +18,12 @@ export class InMemoryAlertStore implements AlertStore {
 
   async upsert(alert: Alert): Promise<void> {
     this.alerts.set(alert.id, alert);
+  }
+
+  async retainOnly(source: string, ids: Set<string>): Promise<void> {
+    for (const [id, a] of this.alerts) {
+      if (a.source === source && !ids.has(id)) this.alerts.delete(id);
+    }
   }
 
   async findActive(): Promise<Alert[]> {
@@ -28,6 +36,12 @@ export class InMemoryAlertStore implements AlertStore {
   async findById(id: string): Promise<Alert | null> {
     return this.alerts.get(id) ?? null;
   }
+}
+
+/** CAP extras travel inside the provenance JSON, so older rows stay readable. */
+function pickCapFields(provenance: unknown): Pick<Alert, "authority" | "originalUrl" | "certainty" | "urgency"> {
+  const p = (provenance ?? {}) as Record<string, string | undefined>;
+  return { authority: p.authority, originalUrl: p.originalUrl, certainty: p.certainty, urgency: p.urgency };
 }
 
 function rowToAlert(row: Record<string, unknown>): Alert {
@@ -49,6 +63,7 @@ function rowToAlert(row: Record<string, unknown>): Alert {
     description: String(row.description ?? ""),
     instructions: (row.instructions as string[]) ?? [],
     geometry: row.geometry,
+    ...pickCapFields(row.provenance),
     affectedAreas: (row.affected_areas as string[]) ?? [],
     affectedDistricts: (row.affected_districts as string[]) ?? [],
     issuedAt: new Date(String(row.issued_at)).toISOString(),
@@ -60,8 +75,15 @@ function rowToAlert(row: Record<string, unknown>): Alert {
   };
 }
 
-export class PostgresAlertStore implements AlertStore {
+/**
+ * Memory answers queries; PostgreSQL keeps the history and warms a restarted process.
+ * A database outage therefore never makes active warnings disappear.
+ */
+export class PostgresAlertStore extends InMemoryAlertStore {
+  private warmed = false;
+
   async upsert(alert: Alert): Promise<void> {
+    await super.upsert(alert);
     if (!db.isConnected()) return;
     try {
       await db.query(
@@ -96,7 +118,7 @@ export class PostgresAlertStore implements AlertStore {
           alert.expiresAt,
           alert.language,
           alert.isActive,
-          JSON.stringify(alert.provenance),
+          JSON.stringify({ ...alert.provenance, authority: alert.authority, originalUrl: alert.originalUrl, certainty: alert.certainty, urgency: alert.urgency }),
           alert.provenance.isDemo,
         ]
       );
@@ -105,25 +127,37 @@ export class PostgresAlertStore implements AlertStore {
     }
   }
 
-  async findActive(): Promise<Alert[]> {
-    if (!db.isConnected()) return [];
-    const now = new Date().toISOString();
+  async retainOnly(source: string, ids: Set<string>): Promise<void> {
+    await super.retainOnly(source, ids);
+    this.warmed = true;
+    if (!db.isConnected()) return;
     try {
-      const res = await db.query(
-        `SELECT * FROM warnings
-         WHERE is_active = true AND expires_at > $1 AND issued_at <= $1
-         ORDER BY CASE severity WHEN 'red' THEN 0 WHEN 'orange' THEN 1 WHEN 'yellow' THEN 2 ELSE 3 END`,
-        [now]
+      await db.query(
+        `UPDATE warnings SET is_active = false, updated_at = NOW()
+         WHERE source = $1 AND is_active AND NOT (external_id = ANY($2::text[]))`,
+        [source, [...ids]]
       );
-      return (res.rows as Record<string, unknown>[]).map(rowToAlert);
     } catch (err) {
-      logger.warn("Failed to fetch active alerts from DB", { error: (err as Error).message });
-      return [];
+      logger.warn("Failed to retire old alerts", { error: (err as Error).message });
     }
   }
 
+  async findActive(): Promise<Alert[]> {
+    if (!this.warmed && db.isConnected()) {
+      try {
+        const res = await db.query(`SELECT * FROM warnings WHERE is_active AND expires_at > NOW() AND issued_at <= NOW()`);
+        for (const row of res.rows as Record<string, unknown>[]) await super.upsert(rowToAlert(row));
+        this.warmed = true;
+      } catch (err) {
+        logger.warn("Could not load alerts from the database", { error: (err as Error).message });
+      }
+    }
+    return super.findActive();
+  }
+
   async findById(id: string): Promise<Alert | null> {
-    if (!db.isConnected()) return null;
+    const known = await super.findById(id);
+    if (known || !db.isConnected()) return known;
     try {
       const res = await db.query(
         `SELECT * FROM warnings WHERE external_id = $1 OR id::text = $1 LIMIT 1`,

@@ -5,12 +5,13 @@
  * into a ResolvedLocation using, in priority order:
  *   1. coordinate pairs
  *   2. cache
- *   3. built-in multilingual alias map (offline, fast)
- *   4. real geocoding provider (Open-Meteo)
- * with fallback under demo/auto modes.
+ *   3. built-in multilingual alias map (exact names only; offline, fast)
+ *   4. the geocoding provider, worldwide
+ * Names that fit several sizeable places are reported as ambiguous, never guessed.
  */
 import { CacheService } from "../cache";
 import { getRegistry } from "../providers";
+import { timezoneForCoordinates } from "../providers/geocoding";
 import type { GeolocationProvider } from "../providers/types";
 import type { ResolvedLocation } from "../core/models";
 
@@ -31,15 +32,16 @@ interface AliasEntry {
  * multilingual/code-mixed matching; geocoding remains the authoritative path.
  */
 const CITY_ALIASES: AliasEntry[] = [
-  { name: "Pune", state: "Maharashtra", country: "India", countryCode: "IN", latitude: 18.5204, longitude: 73.8567, timezone: "Asia/Kolkata", aliases: ["pune", "poonie", "पुणे", "पुना", "पूना"] },
+  { name: "Pune", state: "Maharashtra", country: "India", countryCode: "IN", latitude: 18.5204, longitude: 73.8567, timezone: "Asia/Kolkata", aliases: ["pune", "poona", "पुणे", "पुण्या", "पुना", "पूना"] },
   { name: "Mumbai", state: "Maharashtra", country: "India", countryCode: "IN", latitude: 19.076, longitude: 72.8777, timezone: "Asia/Kolkata", aliases: ["mumbai", "bombay", "मुंबई", "बॉम्बे"] },
   { name: "Nagpur", state: "Maharashtra", country: "India", countryCode: "IN", latitude: 21.1458, longitude: 79.0882, timezone: "Asia/Kolkata", aliases: ["nagpur", "नागपूर", "नागपुर"] },
   { name: "New Delhi", state: "Delhi", country: "India", countryCode: "IN", latitude: 28.6139, longitude: 77.209, timezone: "Asia/Kolkata", aliases: ["delhi", "new delhi", "दिल्ली", "नई दिल्ली"] },
   { name: "Bengaluru", state: "Karnataka", country: "India", countryCode: "IN", latitude: 12.9716, longitude: 77.5946, timezone: "Asia/Kolkata", aliases: ["bengaluru", "bengalooru", "bangalore", "बेंगलुरु", "बेंगळूरू", "ಬೆಂಗಳೂರು"] },
   { name: "Chennai", state: "Tamil Nadu", country: "India", countryCode: "IN", latitude: 13.0827, longitude: 80.2707, timezone: "Asia/Kolkata", aliases: ["chennai", "madras", "चेन्नई", "சென்னை"] },
-  { name: "Hyderabad", state: "Telangana", country: "India", countryCode: "IN", latitude: 17.385, longitude: 78.4867, timezone: "Asia/Kolkata", aliases: ["hyderabad", "हैदराबाद", "హైదరాబాద్"] },
+  // "hyderabad" is left out on purpose: Hyderabad in Pakistan is also a large city, so the geocoder must ask.
+  { name: "Hyderabad", state: "Telangana", country: "India", countryCode: "IN", latitude: 17.385, longitude: 78.4867, timezone: "Asia/Kolkata", aliases: ["हैदराबाद", "హైదరాబాద్"] },
   { name: "Kolkata", state: "West Bengal", country: "India", countryCode: "IN", latitude: 22.5726, longitude: 88.3639, timezone: "Asia/Kolkata", aliases: ["kolkata", "calcutta", "कोलकाता", "কলকাতা"] },
-  { name: "Kochi", state: "Kerala", country: "India", countryCode: "IN", latitude: 9.9312, longitude: 76.2673, timezone: "Asia/Kolkata", aliases: ["kochi", "cochin", "केंच", "കൊച്ചി"] },
+  { name: "Kochi", state: "Kerala", country: "India", countryCode: "IN", latitude: 9.9312, longitude: 76.2673, timezone: "Asia/Kolkata", aliases: ["kochi", "cochin", "കൊച്ചി"] },
   { name: "Trivandrum", state: "Kerala", country: "India", countryCode: "IN", latitude: 8.5241, longitude: 76.9366, timezone: "Asia/Kolkata", aliases: ["trivandrum", "thiruvananthapuram", "तिरुवनंतपुरम"] },
   { name: "Manali", state: "Himachal Pradesh", country: "India", countryCode: "IN", latitude: 32.2396, longitude: 77.1887, timezone: "Asia/Kolkata", aliases: ["manali", "मनाली"] },
   { name: "Jaipur", state: "Rajasthan", country: "India", countryCode: "IN", latitude: 26.9124, longitude: 75.7873, timezone: "Asia/Kolkata", aliases: ["jaipur", "जयपुर"] },
@@ -72,24 +74,28 @@ function buildAliasIndex(): { alias: string; entry: AliasEntry }[] {
     for (const alias of entry.aliases) {
       index.push({ alias: normalizeText(alias), entry });
     }
-    index.push({ alias: normalizeText(entry.name), entry });
   }
   return index;
 }
 
 const ALIAS_INDEX = buildAliasIndex();
 
+/** Exact alias match for a place name typed on its own. */
 function findInAliasIndex(query: string): ResolvedLocation | null {
   const q = normalizeText(query);
-  // exact alias match
   const exact = ALIAS_INDEX.find((i) => i.alias === q);
-  if (exact) return toResolved(exact.entry, "alias-map");
-  // containment match (e.g. "it will rain in पुणे" → "पुणे")
+  return exact ? toResolved(exact.entry, "alias-map") : null;
+}
+
+/** Alias mentioned as a whole word inside a sentence ("will it rain in पुणे"). */
+export function findAliasMention(text: string): ResolvedLocation | null {
+  const q = ` ${normalizeText(text)} `;
   let best: { alias: string; entry: AliasEntry } | null = null;
   for (const item of ALIAS_INDEX) {
-    if (q.includes(item.alias) && item.alias.length >= 2) {
-      if (!best || item.alias.length > best.alias.length) best = item;
-    }
+    if (item.alias.length < 3 || (best && item.alias.length <= best.alias.length)) continue;
+    // Latin names must stand alone. Indian scripts attach case endings ("मुंबईत"), so only the start is anchored.
+    const latin = /^[a-z ]+$/.test(item.alias);
+    if (q.includes(latin ? ` ${item.alias} ` : ` ${item.alias}`)) best = item;
   }
   return best ? toResolved(best.entry, "alias-map") : null;
 }
@@ -140,183 +146,191 @@ export function placeQueryVariants(raw: string): string[] {
   return out.slice(0, 4);
 }
 
-const COORD_RE = /^([+-]?\d{1,2}\.\d{3,}),\s*([+-]?\d{1,3}\.\d{3,})$/;
+const COORD_RE = /^\(?\s*([+-]?\d{1,2}(?:\.\d+)?)\s*°?\s*([NS])?\s*[,;\s]\s*([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*([EW])?\s*\)?$/i;
 
-function parseCoordinates(query: string): { lat: number; lon: number } | null {
+export function parseCoordinates(query: string): { lat: number; lon: number } | null {
   const m = query.trim().match(COORD_RE);
   if (!m) return null;
-  const lat = parseFloat(m[1]);
-  const lon = parseFloat(m[2]);
-  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  const lat = parseFloat(m[1]) * (m[2]?.toUpperCase() === "S" ? -1 : 1);
+  const lon = parseFloat(m[3]) * (m[4]?.toUpperCase() === "W" ? -1 : 1);
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   return { lat, lon };
+}
+
+export function coordinateLocation(lat: number, lon: number): ResolvedLocation {
+  const label = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+  return {
+    name: label,
+    latitude: lat,
+    longitude: lon,
+    timezone: timezoneForCoordinates(lat, lon),
+    fullLabel: label,
+    source: "user-coordinates",
+    isDemo: false,
+  };
+}
+
+export type Resolution =
+  | { status: "resolved"; location: ResolvedLocation }
+  | { status: "ambiguous"; candidates: ResolvedLocation[] }
+  | { status: "not_found" }
+  | { status: "unavailable"; message: string };
+
+const COUNTRY_SHORT: Record<string, string> = { usa: "us", uk: "gb", uae: "ae", "united states of america": "us" };
+
+/** Does "Illinois", "IL"-less region, country name or ISO code describe this place? */
+function matchesQualifier(loc: ResolvedLocation, qualifier: string): boolean {
+  const q = normalizeText(qualifier);
+  if (!q) return true;
+  const code = COUNTRY_SHORT[q] ?? q;
+  if (loc.countryCode?.toLowerCase() === code) return true;
+  return [loc.state, loc.district, loc.country].some((f) => f && normalizeText(f).startsWith(q));
+}
+
+/**
+ * A bare name is ambiguous when another place with exactly that name has at least a
+ * tenth of the leader's population: "Springfield" asks, "Paris" does not.
+ */
+export function judgeCandidates(query: string, found: ResolvedLocation[]): Resolution {
+  if (found.length === 0) return { status: "not_found" };
+  const [name, ...qualifiers] = query.split(",").map((p) => p.trim()).filter(Boolean);
+  let pool = found.filter((f) => qualifiers.every((q) => matchesQualifier(f, q)));
+  if (pool.length === 0) pool = found;
+  const wanted = normalizeText(name ?? query);
+  const same = pool.filter((f) => normalizeText(f.name) === wanted);
+  if (same.length > 0) pool = same;
+  pool = [...pool].sort((a, b) => (b.population ?? 0) - (a.population ?? 0));
+  const [top, ...rest] = pool;
+  // A country or capital is what people mean by its own name.
+  if (/^(PCLI|PPLC|country)$/.test(top.featureCode ?? "") && qualifiers.length === 0) return { status: "resolved", location: top };
+  const topPop = top.population ?? 0;
+  const rivals = rest.filter((r) => {
+    if (haversineKm(top.latitude, top.longitude, r.latitude, r.longitude) < 25) return false; // same place, listed twice
+    return topPop === 0 ? true : (r.population ?? 0) >= topPop / 10;
+  });
+  if (rivals.length === 0) return { status: "resolved", location: top };
+  return { status: "ambiguous", candidates: [top, ...rivals].slice(0, 6) };
 }
 
 export class LocationService {
   constructor(private cache: CacheService, private geocoder?: GeolocationProvider) {}
 
-  /**
-   * Resolve arbitrary text to a location.
-   * Returns null when nothing can be resolved (caller must respond honestly).
-   */
-  async resolve(rawQuery: string, opts?: { timeoutMs?: number }): Promise<ResolvedLocation | null> {
-    const query = rawQuery.trim();
-    if (!query) return null;
-
-    // 1. coordinates
-    const coords = parseCoordinates(query);
-    if (coords) {
-      return {
-        name: `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`,
-        latitude: coords.lat,
-        longitude: coords.lon,
-        fullLabel: `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`,
-        source: "user-coordinates",
-        isDemo: false,
-      };
-    }
-
-    // 2. cache
-    const cacheKey = this.cache.key.geo(query);
-    const cached = await this.cache.get<ResolvedLocation>(cacheKey);
-    if (cached) return cached;
-
-    // 3. offline alias map (multilingual, instant)
-    const aliasHit = findInAliasIndex(query);
-    if (aliasHit) {
-      await this.cache.set(cacheKey, aliasHit, this.cacheTtl.geo);
-      return aliasHit;
-    }
-
-    // 4. real geocoding provider (when live mode)
-    const geocoder = this.geocoder ?? getRegistry().geocoding;
-    if (!geocoder.isDemo) {
-      try {
-        let results = await geocoder.search(query, { timeoutMs: opts?.timeoutMs ?? 8_000 });
-        if (results.length === 0) {
-          // Village/taluka labels and "Place, Region" strings: try simpler forms.
-          for (const variant of placeQueryVariants(query).slice(0, 3)) {
-            results = await geocoder.search(variant, { timeoutMs: opts?.timeoutMs ?? 8_000 });
-            if (results.length > 0) break;
-          }
-        }
-        if (results.length > 0) {
-          await this.cache.set(cacheKey, results[0], this.cacheTtl.geo);
-          return results[0];
-        }
-      } catch {
-        // fall through to demo registry fallback below
-      }
-    }
-
-    // 5. demo geocoder (fixture cities) — only reachable in demo/auto mode
-    try {
-      const demoResults = await getRegistry().demo!.geocoding.search(query);
-      if (demoResults.length > 0) {
-        const demo = demoResults[0];
-        await this.cache.set(cacheKey, demo, this.cacheTtl.geo);
-        return demo;
-      }
-    } catch {
-      /* ignore */
-    }
-
-    return null;
+  private provider(): GeolocationProvider {
+    return this.geocoder ?? getRegistry().geocoding;
   }
 
-  /**
-   * Search worldwide locations and return multiple disambiguated candidates.
-   */
-  async searchMany(rawQuery: string, opts?: { timeoutMs?: number; language?: string; count?: number }): Promise<ResolvedLocation[]> {
-    const query = rawQuery.trim();
-    if (!query) return [];
-    const limit = Math.min(20, Math.max(1, opts?.count ?? 8));
+  /** Resolve text to one place, or say that it is ambiguous, unknown, or that geocoding is down. */
+  async resolveDetailed(rawQuery: string, opts?: { timeoutMs?: number; language?: string }): Promise<Resolution> {
+    const query = rawQuery.trim().slice(0, 200);
+    if (!query) return { status: "not_found" };
 
     const coords = parseCoordinates(query);
-    if (coords) {
-      const rev = await this.reverseGeocode(coords.lat, coords.lon, opts);
-      return rev ? [rev] : [{
-        name: `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`,
-        latitude: coords.lat,
-        longitude: coords.lon,
-        fullLabel: `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`,
-        source: "user-coordinates",
-        isDemo: false,
-      }];
+    if (coords) return { status: "resolved", location: coordinateLocation(coords.lat, coords.lon) };
+
+    const cacheKey = `${this.provider().id}:${this.cache.key.geo(query)}:v3`;
+    const cached = await this.cache.get<Resolution>(cacheKey);
+    if (cached) return cached;
+
+    const alias = findInAliasIndex(query);
+    if (alias) return { status: "resolved", location: alias };
+
+    let result: Resolution;
+    try {
+      result = judgeCandidates(query, await this.searchProvider(query, { ...opts, count: 20 }));
+    } catch (err) {
+      return { status: "unavailable", message: (err as Error).message };
     }
+    await this.cache.set(cacheKey, result, result.status === "not_found" ? 600 : this.cacheTtl.geo);
+    return result;
+  }
+
+  /** Convenience for callers that only accept one certain answer. Ambiguous names give null. */
+  async resolve(rawQuery: string, opts?: { timeoutMs?: number }): Promise<ResolvedLocation | null> {
+    const r = await this.resolveDetailed(rawQuery, opts);
+    return r.status === "resolved" ? r.location : null;
+  }
+
+  private async searchProvider(query: string, opts: { timeoutMs?: number; language?: string; count: number }): Promise<ResolvedLocation[]> {
+    const geocoder = this.provider();
+    const request = { timeoutMs: opts.timeoutMs ?? 8_000, language: opts.language, count: opts.count };
+    const [name, ...qualifiers] = query.split(",").map((p) => p.trim()).filter(Boolean);
+    if (qualifiers.length > 0 && name) {
+      // "Springfield, Illinois": search the name widely, then keep the requested region.
+      const matched = (await geocoder.search(name, { ...request, count: 20 })).filter((r) => qualifiers.every((q) => matchesQualifier(r, q)));
+      if (matched.length > 0) return matched;
+    }
+    let results = await geocoder.search(query, request);
+    for (const variant of placeQueryVariants(query).slice(0, 3)) {
+      if (results.length > 0) break;
+      results = await geocoder.search(variant, request);
+    }
+    return results;
+  }
+
+  /** Worldwide candidates for the search box. Throws when geocoding is down and nothing is known offline. */
+  async searchMany(rawQuery: string, opts?: { timeoutMs?: number; language?: string; count?: number }): Promise<ResolvedLocation[]> {
+    const query = rawQuery.trim().slice(0, 200);
+    if (!query) return [];
+    const limit = Math.min(20, Math.max(1, opts?.count ?? 8));
+    const coords = parseCoordinates(query);
+    if (coords) return [await this.describe(coords.lat, coords.lon, opts)];
 
     const results: ResolvedLocation[] = [];
-    const seen = new Set<string>();
-    const pushUnique = (loc: ResolvedLocation) => {
-      const key = `${loc.name.toLowerCase()}|${(loc.state ?? "").toLowerCase()}|${(loc.countryCode ?? loc.country ?? "").toLowerCase()}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        results.push(loc);
-      }
+    const push = (loc: ResolvedLocation) => {
+      const duplicate = results.some((r) => normalizeText(r.name) === normalizeText(loc.name)
+        && haversineKm(r.latitude, r.longitude, loc.latitude, loc.longitude) < 15);
+      if (!duplicate) results.push(loc);
     };
-
-    const aliasHit = findInAliasIndex(query);
-    if (aliasHit) pushUnique(aliasHit);
-
-    const geocoder = this.geocoder ?? getRegistry().geocoding;
-    if (!geocoder.isDemo) {
-      try {
-        let live = await geocoder.search(query, { timeoutMs: opts?.timeoutMs ?? 8_000, language: opts?.language, count: limit });
-        if (live.length === 0) {
-          for (const variant of placeQueryVariants(query).slice(0, 2)) {
-            live = await geocoder.search(variant, { timeoutMs: opts?.timeoutMs ?? 8_000, language: opts?.language, count: limit });
-            if (live.length > 0) break;
-          }
-        }
-        for (const item of live) pushUnique(item);
-      } catch {
-        /* ignore, return whatever we have */
-      }
-    } else {
-      try {
-        const demo = await getRegistry().demo!.geocoding.search(query);
-        for (const item of demo) pushUnique(item);
-      } catch {
-        /* ignore */
-      }
+    const alias = findInAliasIndex(query);
+    if (alias) push(alias);
+    try {
+      (await this.searchProvider(query, { ...opts, count: limit })).forEach(push);
+    } catch (err) {
+      if (results.length === 0) throw err;
     }
-
     return results.slice(0, limit);
   }
 
-  /**
-   * Global reverse geocoding: cache -> Nominatim -> known-city index fallback.
-   */
+  /** Reverse geocode, falling back to "Near X" from the offline list. The caller's coordinates are never changed. */
   async reverseGeocode(lat: number, lon: number, opts?: { timeoutMs?: number; language?: string }): Promise<ResolvedLocation | null> {
-    const cacheKey = `revgeo:${lat.toFixed(3)}:${lon.toFixed(3)}`;
+    const geocoder = this.provider();
+    const cacheKey = `revgeo:${geocoder.id}:${opts?.language ?? "en"}:${lat.toFixed(3)}:${lon.toFixed(3)}`;
+    const at = (loc: ResolvedLocation): ResolvedLocation => ({ ...loc, latitude: lat, longitude: lon });
     const cached = await this.cache.get<ResolvedLocation>(cacheKey);
-    if (cached) return cached;
-
-    const geocoder = this.geocoder ?? getRegistry().geocoding;
+    if (cached) return at(cached);
     if (!geocoder.isDemo) {
       try {
         const rev = await geocoder.reverse(lat, lon, opts);
         if (rev) {
           await this.cache.set(cacheKey, rev, this.cacheTtl.geo);
-          return rev;
+          return at(rev);
         }
       } catch {
-        /* fall through to known-city index */
+        /* the offline list below is still useful */
       }
     }
-
     const known = reverseGeocodeKnown(lat, lon);
-    if (known) {
-      await this.cache.set(cacheKey, known, this.cacheTtl.geo);
-      return known;
-    }
+    if (!known) return null;
+    const { distanceKm, ...city } = known;
+    const near = distanceKm > 10;
+    return at({
+      ...city,
+      name: near ? `Near ${city.name}` : city.name,
+      fullLabel: near ? `Near ${city.fullLabel}` : city.fullLabel,
+      nearestKnownPlaceKm: distanceKm,
+      timezone: timezoneForCoordinates(lat, lon) ?? city.timezone,
+    });
+  }
 
-    return null;
+  /** Always returns a usable place for coordinates, named when possible. */
+  async describe(lat: number, lon: number, opts?: { timeoutMs?: number; language?: string }): Promise<ResolvedLocation> {
+    return (await this.reverseGeocode(lat, lon, opts)) ?? coordinateLocation(lat, lon);
   }
 
   private cacheTtl = { geo: 86_400 }; // 24h in seconds
 }
 
-function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
   const toRad = (d: number) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -342,7 +356,6 @@ export function reverseGeocodeKnown(lat: number, lon: number, maxDistanceKm = 10
   };
 }
 
-/** Given the raw query text, try to find a location mention. Returns null if none. */
 export { findInAliasIndex };
 
 /** @internal for tests */

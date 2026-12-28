@@ -1,0 +1,701 @@
+{
+  "model_version": "hazard-global-20261228",
+  "created_at": "2026-12-28T10:37:44+00:00",
+  "algorithm": "XGBoost 3.5.0 with Platt calibration",
+  "features": [
+    "temp_c",
+    "humidity_pct",
+    "dewpoint_c",
+    "dewpoint_depression_c",
+    "wind_kmh",
+    "pressure_msl_hpa",
+    "cloud_pct",
+    "abs_lat",
+    "hour_sin",
+    "hour_cos",
+    "season_sin",
+    "season_cos"
+  ],
+  "training_data": "NASA POWER hourly (MERRA-2 reanalysis), 40 cities worldwide",
+  "training_period": "2024-01-01 to 2025-06-30",
+  "calibration_period": "2025-07-01 to 2025-08-31",
+  "test_period": "2025-09-01 to 2025-12-31",
+  "cities": [
+    "Auckland",
+    "Bangkok",
+    "Beijing",
+    "Bogota",
+    "BuenosAires",
+    "Cairo",
+    "Chennai",
+    "Dakar",
+    "Delhi",
+    "Denver",
+    "Dhaka",
+    "Dubai",
+    "HongKong",
+    "Istanbul",
+    "Jakarta",
+    "Johannesburg",
+    "Lagos",
+    "Lima",
+    "London",
+    "Madrid",
+    "Manila",
+    "MexicoCity",
+    "Miami",
+    "Moscow",
+    "Mumbai",
+    "Nairobi",
+    "NewYork",
+    "Oslo",
+    "Paris",
+    "Perth",
+    "Reykjavik",
+    "Rome",
+    "Santiago",
+    "SaoPaulo",
+    "Seattle",
+    "Singapore",
+    "Sydney",
+    "Tehran",
+    "Tokyo",
+    "Vancouver"
+  ],
+  "validation": "temporal hold-out with 24 h gaps, 5-fold leave-cities-out, external Open-Meteo archive (rain_6h)",
+  "limitations": [
+    "Predicts from current conditions only. It does not see a numerical forecast, so the provider's precipitation probability is normally the better guide.",
+    "Reanalysis smooths local extremes: convective downpours and gusts are under-represented in the labels.",
+    "Trained on reanalysis but served with forecast-model inputs, so a small input shift is expected.",
+    "Coastal, mountain and small-island points far from the 40 training cities are the least certain.",
+    "Not an official warning and not a substitute for one."
+  ],
+  "hazards": {
+    "rain_6h": {
+      "definition": "At least 1 mm of precipitation in the next 6 hours",
+      "calibration_params": [
+        0.9853798151016235,
+        0.009329049848020077
+      ],
+      "threshold": 0.36,
+      "temporal_holdout": {
+        "samples": 116880,
+        "positive_rate": 0.1947,
+        "roc_auc": 0.9104,
+        "pr_auc": 0.7069,
+        "brier": 0.0919,
+        "brier_climatology": 0.157,
+        "brier_skill": 0.4148,
+        "threshold": 0.36,
+        "precision": 0.6198,
+        "recall": 0.706,
+        "confusion_matrix": {
+          "tn": 84267,
+          "fp": 9854,
+          "fn": 6692,
+          "tp": 16067
+        },
+        "calibration": [
+          {
+            "bin": "0.0-0.1",
+            "predicted": 0.025,
+            "observed": 0.019,
+            "n": 65281
+          },
+          {
+            "bin": "0.1-0.2",
+            "predicted": 0.145,
+            "observed": 0.142,
+            "n": 12892
+          },
+          {
+            "bin": "0.2-0.3",
+            "predicted": 0.248,
+            "observed": 0.254,
+            "n": 8539
+          },
+          {
+            "bin": "0.3-0.4",
+            "predicted": 0.349,
+            "observed": 0.36,
+            "n": 6953
+          },
+          {
+            "bin": "0.4-0.5",
+            "predicted": 0.449,
+            "observed": 0.452,
+            "n": 5934
+          },
+          {
+            "bin": "0.5-0.6",
+            "predicted": 0.549,
+            "observed": 0.589,
+            "n": 5665
+          },
+          {
+            "bin": "0.6-0.7",
+            "predicted": 0.65,
+            "observed": 0.719,
+            "n": 5349
+          },
+          {
+            "bin": "0.7-0.8",
+            "predicted": 0.744,
+            "observed": 0.762,
+            "n": 3689
+          },
+          {
+            "bin": "0.8-0.9",
+            "predicted": 0.845,
+            "observed": 0.9,
+            "n": 1956
+          },
+          {
+            "bin": "0.9-1.0",
+            "predicted": 0.931,
+            "observed": 0.96,
+            "n": 622
+          }
+        ]
+      },
+      "unseen_cities": {
+        "samples": 116880,
+        "positive_rate": 0.1947,
+        "roc_auc": 0.8512,
+        "pr_auc": 0.5137,
+        "brier": 0.1193,
+        "brier_climatology": 0.157,
+        "brier_skill": 0.2402,
+        "threshold": 0.36,
+        "precision": 0.5197,
+        "recall": 0.6072,
+        "confusion_matrix": {
+          "tn": 81349,
+          "fp": 12772,
+          "fn": 8939,
+          "tp": 13820
+        },
+        "calibration": [
+          {
+            "bin": "0.0-0.1",
+            "predicted": 0.027,
+            "observed": 0.037,
+            "n": 62822
+          },
+          {
+            "bin": "0.1-0.2",
+            "predicted": 0.144,
+            "observed": 0.174,
+            "n": 14256
+          },
+          {
+            "bin": "0.2-0.3",
+            "predicted": 0.247,
+            "observed": 0.292,
+            "n": 8949
+          },
+          {
+            "bin": "0.3-0.4",
+            "predicted": 0.35,
+            "observed": 0.374,
+            "n": 7068
+          },
+          {
+            "bin": "0.4-0.5",
+            "predicted": 0.45,
+            "observed": 0.45,
+            "n": 6554
+          },
+          {
+            "bin": "0.5-0.6",
+            "predicted": 0.548,
+            "observed": 0.539,
+            "n": 5797
+          },
+          {
+            "bin": "0.6-0.7",
+            "predicted": 0.648,
+            "observed": 0.591,
+            "n": 5122
+          },
+          {
+            "bin": "0.7-0.8",
+            "predicted": 0.746,
+            "observed": 0.584,
+            "n": 3385
+          },
+          {
+            "bin": "0.8-0.9",
+            "predicted": 0.846,
+            "observed": 0.533,
+            "n": 1911
+          },
+          {
+            "bin": "0.9-1.0",
+            "predicted": 0.935,
+            "observed": 0.612,
+            "n": 1016
+          }
+        ]
+      },
+      "external_open_meteo_india": {
+        "samples": 114114,
+        "positive_rate": 0.1583,
+        "roc_auc": 0.8711,
+        "pr_auc": 0.5309,
+        "brier": 0.1001,
+        "brier_climatology": 0.1337,
+        "brier_skill": 0.2508,
+        "threshold": 0.36,
+        "precision": 0.4891,
+        "recall": 0.5854,
+        "confusion_matrix": {
+          "tn": 85014,
+          "fp": 11041,
+          "fn": 7488,
+          "tp": 10571
+        },
+        "calibration": [
+          {
+            "bin": "0.0-0.1",
+            "predicted": 0.019,
+            "observed": 0.033,
+            "n": 71721
+          },
+          {
+            "bin": "0.1-0.2",
+            "predicted": 0.145,
+            "observed": 0.187,
+            "n": 10377
+          },
+          {
+            "bin": "0.2-0.3",
+            "predicted": 0.248,
+            "observed": 0.288,
+            "n": 6946
+          },
+          {
+            "bin": "0.3-0.4",
+            "predicted": 0.347,
+            "observed": 0.335,
+            "n": 5433
+          },
+          {
+            "bin": "0.4-0.5",
+            "predicted": 0.449,
+            "observed": 0.364,
+            "n": 4697
+          },
+          {
+            "bin": "0.5-0.6",
+            "predicted": 0.549,
+            "observed": 0.451,
+            "n": 4447
+          },
+          {
+            "bin": "0.6-0.7",
+            "predicted": 0.649,
+            "observed": 0.52,
+            "n": 4014
+          },
+          {
+            "bin": "0.7-0.8",
+            "predicted": 0.748,
+            "observed": 0.577,
+            "n": 3568
+          },
+          {
+            "bin": "0.8-0.9",
+            "predicted": 0.845,
+            "observed": 0.685,
+            "n": 2614
+          },
+          {
+            "bin": "0.9-1.0",
+            "predicted": 0.919,
+            "observed": 0.862,
+            "n": 297
+          }
+        ]
+      },
+      "importance": {
+        "cloud_pct": 0.3768,
+        "dewpoint_c": 0.1798,
+        "abs_lat": 0.094,
+        "pressure_msl_hpa": 0.0819,
+        "humidity_pct": 0.0758,
+        "dewpoint_depression_c": 0.0566,
+        "hour_cos": 0.0344,
+        "wind_kmh": 0.0318,
+        "season_cos": 0.0317,
+        "season_sin": 0.0171,
+        "temp_c": 0.017,
+        "hour_sin": 0.0032
+      }
+    },
+    "heavy_rain_24h": {
+      "definition": "At least 20 mm of precipitation in the next 24 hours",
+      "calibration_params": [
+        1.0243425369262695,
+        0.1380511224269867
+      ],
+      "threshold": 0.16999999999999998,
+      "temporal_holdout": {
+        "samples": 116160,
+        "positive_rate": 0.0399,
+        "roc_auc": 0.8855,
+        "pr_auc": 0.2694,
+        "brier": 0.033,
+        "brier_climatology": 0.0383,
+        "brier_skill": 0.1392,
+        "threshold": 0.17,
+        "precision": 0.2944,
+        "recall": 0.3671,
+        "confusion_matrix": {
+          "tn": 107450,
+          "fp": 4076,
+          "fn": 2933,
+          "tp": 1701
+        },
+        "calibration": [
+          {
+            "bin": "0.0-0.1",
+            "predicted": 0.016,
+            "observed": 0.019,
+            "n": 103944
+          },
+          {
+            "bin": "0.1-0.2",
+            "predicted": 0.14,
+            "observed": 0.168,
+            "n": 7846
+          },
+          {
+            "bin": "0.2-0.3",
+            "predicted": 0.241,
+            "observed": 0.246,
+            "n": 2432
+          },
+          {
+            "bin": "0.3-0.4",
+            "predicted": 0.344,
+            "observed": 0.322,
+            "n": 961
+          },
+          {
+            "bin": "0.4-0.5",
+            "predicted": 0.446,
+            "observed": 0.447,
+            "n": 459
+          },
+          {
+            "bin": "0.5-0.6",
+            "predicted": 0.546,
+            "observed": 0.494,
+            "n": 265
+          },
+          {
+            "bin": "0.6-0.7",
+            "predicted": 0.64,
+            "observed": 0.44,
+            "n": 125
+          },
+          {
+            "bin": "0.7-0.8",
+            "predicted": 0.745,
+            "observed": 0.508,
+            "n": 63
+          },
+          {
+            "bin": "0.8-0.9",
+            "predicted": 0.849,
+            "observed": 0.816,
+            "n": 49
+          },
+          {
+            "bin": "0.9-1.0",
+            "predicted": 0.921,
+            "observed": 0.562,
+            "n": 16
+          }
+        ]
+      },
+      "unseen_cities": {
+        "samples": 116160,
+        "positive_rate": 0.0399,
+        "roc_auc": 0.801,
+        "pr_auc": 0.1393,
+        "brier": 0.0375,
+        "brier_climatology": 0.0383,
+        "brier_skill": 0.0207,
+        "threshold": 0.17,
+        "precision": 0.1663,
+        "recall": 0.2063,
+        "confusion_matrix": {
+          "tn": 106732,
+          "fp": 4794,
+          "fn": 3678,
+          "tp": 956
+        },
+        "calibration": [
+          {
+            "bin": "0.0-0.1",
+            "predicted": 0.017,
+            "observed": 0.028,
+            "n": 103966
+          },
+          {
+            "bin": "0.1-0.2",
+            "predicted": 0.14,
+            "observed": 0.128,
+            "n": 7901
+          },
+          {
+            "bin": "0.2-0.3",
+            "predicted": 0.242,
+            "observed": 0.145,
+            "n": 2355
+          },
+          {
+            "bin": "0.3-0.4",
+            "predicted": 0.344,
+            "observed": 0.162,
+            "n": 918
+          },
+          {
+            "bin": "0.4-0.5",
+            "predicted": 0.446,
+            "observed": 0.232,
+            "n": 496
+          },
+          {
+            "bin": "0.5-0.6",
+            "predicted": 0.547,
+            "observed": 0.228,
+            "n": 268
+          },
+          {
+            "bin": "0.6-0.7",
+            "predicted": 0.641,
+            "observed": 0.208,
+            "n": 144
+          },
+          {
+            "bin": "0.7-0.8",
+            "predicted": 0.74,
+            "observed": 0.403,
+            "n": 77
+          },
+          {
+            "bin": "0.8-0.9",
+            "predicted": 0.849,
+            "observed": 0.64,
+            "n": 25
+          },
+          {
+            "bin": "0.9-1.0",
+            "predicted": 0.928,
+            "observed": 0.7,
+            "n": 10
+          }
+        ]
+      },
+      "importance": {
+        "cloud_pct": 0.2369,
+        "dewpoint_c": 0.2126,
+        "abs_lat": 0.1443,
+        "season_cos": 0.0829,
+        "season_sin": 0.0715,
+        "pressure_msl_hpa": 0.0623,
+        "wind_kmh": 0.0516,
+        "humidity_pct": 0.047,
+        "dewpoint_depression_c": 0.0426,
+        "temp_c": 0.0305,
+        "hour_cos": 0.0167,
+        "hour_sin": 0.0011
+      }
+    },
+    "strong_wind_24h": {
+      "definition": "Hourly mean 10 m wind of at least 39 km/h (Beaufort 6) in the next 24 hours",
+      "calibration_params": [
+        0.910932183265686,
+        0.10356821864843369
+      ],
+      "threshold": 0.28,
+      "temporal_holdout": {
+        "samples": 116160,
+        "positive_rate": 0.0341,
+        "roc_auc": 0.9233,
+        "pr_auc": 0.502,
+        "brier": 0.0232,
+        "brier_climatology": 0.0329,
+        "brier_skill": 0.2939,
+        "threshold": 0.28,
+        "precision": 0.4571,
+        "recall": 0.4701,
+        "confusion_matrix": {
+          "tn": 109994,
+          "fp": 2209,
+          "fn": 2097,
+          "tp": 1860
+        },
+        "calibration": [
+          {
+            "bin": "0.0-0.1",
+            "predicted": 0.012,
+            "observed": 0.012,
+            "n": 105233
+          },
+          {
+            "bin": "0.1-0.2",
+            "predicted": 0.141,
+            "observed": 0.112,
+            "n": 5116
+          },
+          {
+            "bin": "0.2-0.3",
+            "predicted": 0.243,
+            "observed": 0.18,
+            "n": 2049
+          },
+          {
+            "bin": "0.3-0.4",
+            "predicted": 0.344,
+            "observed": 0.242,
+            "n": 1213
+          },
+          {
+            "bin": "0.4-0.5",
+            "predicted": 0.446,
+            "observed": 0.336,
+            "n": 721
+          },
+          {
+            "bin": "0.5-0.6",
+            "predicted": 0.546,
+            "observed": 0.424,
+            "n": 523
+          },
+          {
+            "bin": "0.6-0.7",
+            "predicted": 0.649,
+            "observed": 0.6,
+            "n": 325
+          },
+          {
+            "bin": "0.7-0.8",
+            "predicted": 0.747,
+            "observed": 0.674,
+            "n": 261
+          },
+          {
+            "bin": "0.8-0.9",
+            "predicted": 0.849,
+            "observed": 0.831,
+            "n": 178
+          },
+          {
+            "bin": "0.9-1.0",
+            "predicted": 0.963,
+            "observed": 0.974,
+            "n": 541
+          }
+        ]
+      },
+      "unseen_cities": {
+        "samples": 116160,
+        "positive_rate": 0.0341,
+        "roc_auc": 0.8258,
+        "pr_auc": 0.3763,
+        "brier": 0.0259,
+        "brier_climatology": 0.0329,
+        "brier_skill": 0.2123,
+        "threshold": 0.28,
+        "precision": 0.57,
+        "recall": 0.2934,
+        "confusion_matrix": {
+          "tn": 111327,
+          "fp": 876,
+          "fn": 2796,
+          "tp": 1161
+        },
+        "calibration": [
+          {
+            "bin": "0.0-0.1",
+            "predicted": 0.012,
+            "observed": 0.019,
+            "n": 108776
+          },
+          {
+            "bin": "0.1-0.2",
+            "predicted": 0.138,
+            "observed": 0.11,
+            "n": 4266
+          },
+          {
+            "bin": "0.2-0.3",
+            "predicted": 0.243,
+            "observed": 0.208,
+            "n": 1275
+          },
+          {
+            "bin": "0.3-0.4",
+            "predicted": 0.345,
+            "observed": 0.307,
+            "n": 596
+          },
+          {
+            "bin": "0.4-0.5",
+            "predicted": 0.446,
+            "observed": 0.559,
+            "n": 345
+          },
+          {
+            "bin": "0.5-0.6",
+            "predicted": 0.548,
+            "observed": 0.585,
+            "n": 205
+          },
+          {
+            "bin": "0.6-0.7",
+            "predicted": 0.654,
+            "observed": 0.68,
+            "n": 122
+          },
+          {
+            "bin": "0.7-0.8",
+            "predicted": 0.751,
+            "observed": 0.814,
+            "n": 140
+          },
+          {
+            "bin": "0.8-0.9",
+            "predicted": 0.849,
+            "observed": 0.946,
+            "n": 185
+          },
+          {
+            "bin": "0.9-1.0",
+            "predicted": 0.934,
+            "observed": 0.98,
+            "n": 250
+          }
+        ]
+      },
+      "importance": {
+        "wind_kmh": 0.51,
+        "abs_lat": 0.1811,
+        "season_cos": 0.0708,
+        "pressure_msl_hpa": 0.0666,
+        "season_sin": 0.0566,
+        "temp_c": 0.0288,
+        "dewpoint_c": 0.0272,
+        "cloud_pct": 0.0239,
+        "dewpoint_depression_c": 0.0221,
+        "humidity_pct": 0.0085,
+        "hour_cos": 0.0027,
+        "hour_sin": 0.0017
+      }
+    }
+  }
+}

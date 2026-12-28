@@ -13,6 +13,7 @@ import type { AlertIngestionSource, AlertIngestionRecord } from "../providers/ty
 import { logger } from "../logger";
 import { providerError } from "../providers/types";
 import { createAlertStore, type AlertStore } from "./alertStore";
+import { pointInRing } from "../providers/cap";
 
 const SEVERITIES: Severity[] = ["green", "yellow", "orange", "red"];
 const HAZARDS = new Set<string>([
@@ -70,7 +71,10 @@ interface AlertSourceConfig {
 
 export class AlertService {
   private sources: AlertSourceConfig[] = [];
-  private lastIngestion: Map<string, string> = new Map(); // sourceId -> ISO time
+  /** time of the last *successful* check per source; failures never touch it */
+  private lastIngestion: Map<string, string> = new Map();
+  private lastAttempt: Map<string, string> = new Map();
+  private lastError: Map<string, string> = new Map();
   private store: AlertStore;
 
   constructor(store?: AlertStore) {
@@ -97,6 +101,7 @@ export class AlertService {
     const target = sourceId ? this.sources.filter((s) => s.source.id === sourceId) : this.sources;
     for (const cfg of target) {
       const { source, store } = cfg;
+      this.lastAttempt.set(source.id, new Date().toISOString());
       try {
         const records = await source.fetchAlerts();
         let ingested = 0;
@@ -129,6 +134,10 @@ export class AlertService {
             description: rec.description,
             instructions: rec.instructions,
             geometry: rec.geometry,
+            authority: rec.authority,
+            originalUrl: rec.originalUrl,
+            certainty: rec.certainty,
+            urgency: rec.urgency,
             affectedAreas: rec.affectedAreas,
             affectedDistricts: rec.affectedDistricts,
             issuedAt: new Date(rec.issuedAt).toISOString(),
@@ -149,10 +158,14 @@ export class AlertService {
           await store.upsert(alert);
           ingested += 1;
         }
+        // What the source no longer lists has been cancelled or replaced.
+        await store.retainOnly(source.label, seen);
         this.lastIngestion.set(source.id, now.toISOString());
+        this.lastError.delete(source.id);
         results.push({ source: source.id, ingested, rejected });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        this.lastError.set(source.id, message);
         logger.error("Alert ingestion failed", { source: source.id, error: message });
         results.push({ source: source.id, ingested: 0, rejected: 0 });
       }
@@ -166,19 +179,9 @@ export class AlertService {
     const all = await this.store.findActive();
     if (all.length === 0) return [];
 
-    const name = location.name.toLowerCase();
-    const state = (location.state ?? "").toLowerCase();
-    const district = (location.district ?? "").toLowerCase();
-    const full = location.fullLabel.toLowerCase();
-
     const matches = all.filter((a) => {
       if (!a.isActive || Date.parse(a.expiresAt) <= now || Date.parse(a.issuedAt) > now) return false;
-      const areas = (a.affectedAreas ?? []).map((x) => x.toLowerCase());
-      const districts = (a.affectedDistricts ?? []).map((x) => x.toLowerCase());
-      return (
-        areas.some((x) => name.includes(x) || x.includes(name) || full.includes(x) || x.includes(full)) ||
-        districts.some((x) => name.includes(x) || x.includes(name) || state.includes(x) || x.includes(district) || full.includes(x))
-      );
+      return alertCovers(a, location);
     });
     // deterministic ordering: strongest severity first, then soonest expiry
     const rank: Record<Severity, number> = { red: 0, orange: 1, yellow: 2, green: 3 };
@@ -204,50 +207,62 @@ export class AlertService {
    * "checked" only when every configured official source was fetched successfully
    * within the freshness window. Anything else must never be presented as an all-clear.
    */
-  getWarningsInfo(): WarningsInfo {
+  getWarningsInfo(location?: ResolvedLocation): WarningsInfo {
     const now = Date.now();
-    const officialSources = this.sources.filter((s) => !s.source.isDemo);
-    const sources: WarningsSourceHealth[] = officialSources.map((s) => ({
-      id: s.source.id,
-      label: s.source.label,
+    const official = this.sources.filter((s) => !s.source.isDemo).map((s) => s.source);
+    const sources: WarningsSourceHealth[] = official.map((s) => ({
+      id: s.id,
+      label: s.label,
       isDemo: false,
-      lastAttemptAt: this.lastIngestion.get(s.source.id),
-      lastSuccessAt: this.lastIngestion.get(s.source.id), // For now, treat attempt as success if no error recorded
-      lastError: undefined,
+      lastAttemptAt: this.lastAttempt.get(s.id),
+      lastSuccessAt: this.lastIngestion.get(s.id),
+      lastError: this.lastError.get(s.id),
     }));
-
-    if (officialSources.length === 0) {
-      return {
-        status: "not_configured",
-        officialConfigured: false,
-        freshnessMinutes: 0,
-        message: "No official warning sources configured. This build uses demo fixtures only.",
-        sources: [],
-      };
+    if (official.length === 0) {
+      return { status: "not_configured", officialConfigured: false, freshnessMinutes: 0, message: "No official warning source is configured.", sources };
     }
 
-    // Check if all official sources have been ingested recently
-    const allFresh = officialSources.every((s) => {
-      const last = this.lastIngestion.get(s.source.id);
-      if (!last) return false;
-      const ageMinutes = (now - Date.parse(last)) / 60000;
-      return ageMinutes <= 30; // 30-minute freshness window
-    });
-
-    const latestSuccess = Math.max(...officialSources.map((s) => Date.parse(this.lastIngestion.get(s.source.id) ?? "0")));
-    const freshnessMinutes = latestSuccess > 0 ? Math.round((now - latestSuccess) / 60000) : 0;
-
+    // Only sources that serve this country say anything about it.
+    const relevant = location ? official.filter((s) => !s.countryCodes || (location.countryCode && s.countryCodes.includes(location.countryCode))) : official;
+    if (relevant.length === 0) {
+      return {
+        status: "not_configured", officialConfigured: true, coversLocation: false, freshnessMinutes: 0, sources,
+        message: `No connected official warning source covers ${location?.country ?? "this location"}. Check the national weather service.`,
+      };
+    }
+    const times = relevant.map((s) => Date.parse(this.lastIngestion.get(s.id) ?? ""));
+    // The oldest check decides: one fresh source cannot vouch for another.
+    const oldest = times.some((t) => Number.isNaN(t)) ? NaN : Math.min(...times);
+    if (Number.isNaN(oldest)) {
+      return { status: "unavailable", officialConfigured: true, coversLocation: true, freshnessMinutes: 0, sources, message: "Official warnings could not be checked. This is not an all-clear." };
+    }
+    const freshnessMinutes = Math.round((now - oldest) / 60_000);
+    const fresh = freshnessMinutes <= 30;
     return {
-      status: allFresh ? "checked" : "stale",
+      status: fresh ? "checked" : "stale",
       officialConfigured: true,
-      checkedAt: latestSuccess > 0 ? new Date(latestSuccess).toISOString() : undefined,
+      coversLocation: true,
+      checkedAt: new Date(oldest).toISOString(),
       freshnessMinutes,
-      message: allFresh
-        ? "Official warning sources checked and up to date."
-        : `Official warning data may be stale (last successful check ${freshnessMinutes} minutes ago).`,
       sources,
+      message: fresh
+        ? "Official warning sources were checked successfully."
+        : `Official warnings were last checked ${freshnessMinutes} minutes ago. This is not an all-clear.`,
     };
   }
+}
+
+const norm = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+
+/** Geometry decides when the alert has any; otherwise whole-word place names do. */
+export function alertCovers(alert: Alert, location: ResolvedLocation): boolean {
+  const g = alert.geometry as { type?: string; coordinates?: [number, number][][][] } | undefined;
+  if (g?.type === "MultiPolygon" && Array.isArray(g.coordinates) && g.coordinates.length > 0) {
+    return g.coordinates.some((poly) => poly[0] && pointInRing([location.longitude, location.latitude], poly[0]));
+  }
+  const places = [location.name, location.district, location.state].map(norm).filter((x) => x.length > 2);
+  return [...(alert.affectedAreas ?? []), ...(alert.affectedDistricts ?? [])].map(norm).filter(Boolean)
+    .some((area) => places.some((p) => area === p || ` ${area} `.includes(` ${p} `)));
 }
 
 /** Normalize a raw (possibly demo) alert into an Alert used by risk engine. */

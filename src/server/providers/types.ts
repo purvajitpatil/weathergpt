@@ -49,6 +49,8 @@ export interface AlertIngestionSource {
   isDemo: boolean;
   /** Official source URL when applicable; omitted for demo fixtures. */
   sourceUrl?: string;
+  /** ISO country codes this source is authoritative for; omit when global */
+  countryCodes?: string[];
   /** synchronous fetch of current alerts (ingestion worker may call this periodically) */
   fetchAlerts(): Promise<AlertIngestionRecord[]>;
 }
@@ -66,6 +68,11 @@ export interface AlertIngestionRecord {
   expiresAt: string;
   language?: string;
   geometry?: unknown;
+  /** issuing authority as named in the alert itself */
+  authority?: string;
+  originalUrl?: string;
+  certainty?: string;
+  urgency?: string;
   meta?: Record<string, unknown>;
 }
 

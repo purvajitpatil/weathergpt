@@ -6,6 +6,7 @@
  * always distinguish LIVE from DEMO data. This provider NEVER masquerades
  * as IMD or as a live sensor/radar feed.
  */
+import { providerError } from "./types";
 import {
   DEMO_CITIES,
   DEMO_ALERTS,
@@ -47,8 +48,10 @@ function findCity(location: ResolvedLocation) {
       c.location.name.toLowerCase() === location.name.toLowerCase() ||
       c.location.fullLabel.toLowerCase() === location.fullLabel.toLowerCase()
   );
-  // default to Pune so demo mode is always deterministic
-  return city ?? DEMO_CITIES[0];
+  if (!city) {
+    throw providerError("demo", `Demo data only covers ${DEMO_CITIES.map((c) => c.location.name).join(", ")}`, { retryable: false });
+  }
+  return city;
 }
 
 /** Deterministic function of the hour so demo mode feels alive but is never random. */
@@ -235,9 +238,9 @@ export class DemoGeolocationProvider implements GeolocationProvider {
   }
 
   async reverse(lat: number, lon: number): Promise<ResolvedLocation | null> {
-    // coarse nearest-city match on fixture coordinates (demo only)
+    // nearest fixture city within about 100 km
     let best: ResolvedLocation | null = null;
-    let bestDist = Infinity;
+    let bestDist = 1;
     for (const c of DEMO_CITIES) {
       const d = (c.location.latitude - lat) ** 2 + (c.location.longitude - lon) ** 2;
       if (d < bestDist) {

@@ -8,6 +8,7 @@
  * Never fabricate a route when the service is unavailable — callers must
  * surface dataStatus "UNAVAILABLE".
  */
+import { resilientFetch } from "../utils/http";
 import type { Provenance } from "../core/models";
 import { FetchLike, providerError } from "./types";
 
@@ -41,7 +42,7 @@ export class OsrmRoutingProvider {
   private baseUrl: string;
 
   constructor(opts: { baseUrl?: string; fetchImpl?: FetchLike } = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.baseUrl = opts.baseUrl ?? "https://router.project-osrm.org/route/v1/driving";
   }
 
@@ -55,7 +56,7 @@ export class OsrmRoutingProvider {
     try {
       const res = await this.fetchImpl(url, {
         signal: controller.signal,
-        headers: { Accept: "application/json", "User-Agent": "WeatherGPT/3.0 (global-weather-intelligence)" },
+        headers: { Accept: "application/json" },
       });
       if (!res.ok) {
         throw providerError(this.id, `OSRM returned HTTP ${res.status}`, {

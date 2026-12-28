@@ -12,6 +12,7 @@
  *
  * License: CC-BY 4.0 (attribution to Open-Meteo required)
  */
+import { resilientFetch } from "../utils/http";
 import type { ResolvedLocation } from "../core/models";
 import { providerError, type FetchLike } from "./types";
 
@@ -22,7 +23,7 @@ interface ElevationResponse {
 export interface ElevationData {
   latitude: number;
   longitude: number;
-  elevation: number; // meters above sea level
+  elevation?: number; // meters above sea level
 }
 
 export interface ElevationApiOptions {
@@ -38,7 +39,7 @@ export class ElevationApiProvider {
   private baseUrl: string;
 
   constructor(opts: ElevationApiOptions = {}) {
-    this.fetchImpl = opts.fetchImpl ?? fetch.bind(globalThis);
+    this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.baseUrl = opts.baseUrl ?? "https://api.open-meteo.com/v1/elevation";
   }
 
@@ -48,7 +49,7 @@ export class ElevationApiProvider {
     try {
       const res = await this.fetchImpl(url, {
         signal: controller.signal,
-        headers: { "User-Agent": "WeatherGPT/1.0 (SIH demo; https://open-meteo.com)" },
+
       });
       if (!res.ok) {
         throw providerError(this.id, `Elevation API returned HTTP ${res.status}`, {
@@ -87,7 +88,7 @@ export class ElevationApiProvider {
     return locations.map((loc, i) => ({
       latitude: loc.latitude,
       longitude: loc.longitude,
-      elevation: data.elevation[i] ?? 0,
+      elevation: data.elevation?.[i] ?? undefined,
     }));
   }
 
@@ -97,12 +98,12 @@ export class ElevationApiProvider {
   async getForLocation(
     location: ResolvedLocation,
     opts?: { timeoutMs?: number }
-  ): Promise<number> {
+  ): Promise<number | undefined> {
     const results = await this.getElevation(
       [{ latitude: location.latitude, longitude: location.longitude }],
       opts
     );
-    return results[0]?.elevation ?? 0;
+    return results[0]?.elevation;
   }
 
   /**
