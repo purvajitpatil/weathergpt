@@ -57,7 +57,9 @@ async function answer(event) {
 async function asset(request) {
   const hit = await caches.match(request);
   if (hit) return hit;
-  const response = await fetch(request);
+  // The browser may remember a file as missing from the seconds after a release, so a failure is asked for again.
+  let response = await fetch(request);
+  if (!response.ok) response = await fetch(request.url, { cache: "reload" });
   if (response.ok) await (await caches.open(SHELL)).put(request, response.clone());
   return response;
 }

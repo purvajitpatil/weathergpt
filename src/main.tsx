@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { Failed } from "./components/Failed";
 import { loadLanguage } from "./lib/i18n";
 import { settings } from "./lib/store";
 import "./index.css";
@@ -16,7 +17,7 @@ window.addEventListener("vite:preloadError", (event) => {
 
 // The first paint is already in the chosen language.
 void loadLanguage(settings().lang).then(() => {
-  createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+  createRoot(document.getElementById("root")!).render(<StrictMode><Failed><App /></Failed></StrictMode>);
 });
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
