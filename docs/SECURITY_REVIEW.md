@@ -49,7 +49,8 @@ send audio to the browser's maker; the app says so.
   published. Admin and private endpoints answer 401 without a key or session.
 - An invented `X-Forwarded-For` sent through the website does not change who is counted. Somebody who calls the server's own
   address could invent one, so the address that connects has a second limit of 1,800 requests a minute.
-- Security problems can be reported privately, see `/.well-known/security.txt`.
+- `/.well-known/security.txt` names the repository's issues page as contact. Those are public: turn on private vulnerability
+  reporting in the GitHub settings and name that address instead.
 - The hosts, Vercel and Render, see visitors' internet addresses, as every web host does.
 - Free plans have no protection by us against a large flood of requests beyond what the hosts provide.
 
