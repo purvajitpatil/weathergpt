@@ -11,7 +11,9 @@ import { getResponse, resilientFetch } from "../utils/http";
 import { parseCap, parsePolygonFile, parseXml, type CapDocument } from "./cap";
 import { logger } from "../logger";
 
-const CONCURRENCY = 6;
+/** Reading a hundred documents at once would leave a small server no time to answer visitors. */
+const CONCURRENCY = 2;
+const BREATHER_MS = 50;
 const MAX_ITEMS = 150;
 
 export class CapFeedProvider implements AlertIngestionSource {
@@ -93,6 +95,7 @@ export class CapFeedProvider implements AlertIngestionSource {
           failures += 1;
           logger.debug("CAP document failed", { source: this.id, error: (err as Error).message });
         }
+        await new Promise((r) => setTimeout(r, BREATHER_MS));
       }
     }));
     for (const known of this.documents.keys()) if (!urls.includes(known)) this.documents.delete(known);

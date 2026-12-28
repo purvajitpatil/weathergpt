@@ -55,10 +55,10 @@ export function cors(cfg: AppConfig) {
 }
 
 /** `req.ip` honours Express's trust-proxy setting, so a client cannot pick its own identity with a header. */
-export function rateLimit(cache: CacheService, scope: string, max: number, windowMs: number) {
+export function rateLimit(cache: CacheService, scope: string, max: number, windowMs: number, who: (req: Request) => string | undefined = (req) => req.ip) {
   const seconds = Math.ceil(windowMs / 1000);
   return async (req: Request, res: Response, next: NextFunction) => {
-    const count = await cache.incr(cache.key.rate(scope, req.ip ?? "unknown"), seconds);
+    const count = await cache.incr(cache.key.rate(scope, who(req) ?? "unknown"), seconds);
     res.setHeader("X-RateLimit-Limit", String(max));
     res.setHeader("X-RateLimit-Remaining", String(Math.max(0, max - count)));
     if (count > max) {
@@ -69,6 +69,14 @@ export function rateLimit(cache: CacheService, scope: string, max: number, windo
     next();
   };
 }
+
+/**
+ * With the website on another host, visitors arrive through one proxy more than somebody who calls this server
+ * directly, and that person could put an invented address in the extra place. This is the address that connected to
+ * our own host's proxy, which cannot be invented. It gets a second, wider limit, as the website's visitors share it.
+ */
+export const connectingAddress = (trustProxy: number) => (req: Request): string | undefined =>
+  (req.header("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean).at(-Math.max(1, trustProxy - 1)) ?? req.ip;
 
 export const handler = (fn: (req: Request, res: Response) => Promise<unknown>) => (req: Request, res: Response, next: NextFunction) => {
   fn(req, res).catch(next);

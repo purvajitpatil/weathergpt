@@ -14,7 +14,8 @@ services:
     envVars:
       - { key: NODE_ENV, value: production }
       - { key: WEATHERGPT_DEMO_MODE, value: "off" }
-      - { key: TRUST_PROXY, value: "1" }
+      # Visitors come through Vercel and Render. The "forwards" number in the request log shows how many addresses to expect.
+      - { key: TRUST_PROXY, value: "4" }
       - { key: SESSION_SECRET, generateValue: true }
       - { key: ADMIN_API_KEY, generateValue: true }
       - key: DATABASE_URL

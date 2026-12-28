@@ -26,6 +26,7 @@ export const en = {
   send: "Send",
   tryAgain: "Try again",
   loading: "Loading…",
+  wakingUp: "Still loading. After a quiet period the server needs about a minute to start.",
   checkingData: "Checking the data…",
   live: "Live",
   stale: "Old data",

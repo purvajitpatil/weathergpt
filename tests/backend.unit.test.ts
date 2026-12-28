@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import type { Request } from "express";
+import { connectingAddress } from "../src/server/middleware/http";
 import { computeRisk, type RiskEngineContext } from "../src/server/services/riskEngine";
 import { checkModelAnswer } from "../src/server/assistant/copilot";
 import type { EngineData } from "../src/server/engine";
@@ -212,5 +214,15 @@ describe("evidenceService", () => {
       },
     });
     expect(evidenceService.buildObservation(expiredObs).quality).toBe("expired");
+  });
+});
+describe("the address behind a second proxy", () => {
+  const from = (forwarded: string, hops: number) => connectingAddress(hops)({ header: () => forwarded, ip: "10.0.0.1" } as unknown as Request);
+  it("is the one our own host saw, whatever the caller invents", () => {
+    // website's proxy: visitor, proxy, host, host
+    expect(from("9.9.9.9, 2.2.2.2, 3.3.3.3, 4.4.4.4", 4)).toBe("2.2.2.2");
+    // called directly, honestly and with invented addresses
+    expect(from("9.9.9.9, 3.3.3.3, 4.4.4.4", 4)).toBe("9.9.9.9");
+    expect(from("1.1.1.1, 1.1.1.2, 9.9.9.9, 3.3.3.3, 4.4.4.4", 4)).toBe("9.9.9.9");
   });
 });

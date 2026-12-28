@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, CloudOff, Cloud, CloudDrizzle, CloudFog, CloudHail, CloudLightning, CloudMoon, CloudRain, CloudRainWind, CloudSnow, CloudSun, LoaderCircle, Moon, RefreshCw, Snowflake, Sun, type LucideIcon } from "lucide-react";
 import { conditionOf, type Condition } from "../../shared/i18n/conditions";
 import { useSettings } from "../lib/store";
@@ -83,10 +83,18 @@ export const Spinner = ({ label }: { label: string }) => (
 );
 
 /** Shows the loading, failed or empty state, and the content once there is some. */
+/** A server on a free plan sleeps when nobody visits, so the first answer can take a minute. */
+function Waiting() {
+  const { t } = useApp();
+  const [long, setLong] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setLong(true), 6_000); return () => clearTimeout(timer); }, []);
+  return <Spinner label={t(long ? "wakingUp" : "loading")} />;
+}
+
 export function Loader<T>({ from, children }: { from: Loaded<T>; children: (data: T) => ReactNode }) {
   const { t } = useApp();
   if (from.data !== undefined) return <>{children(from.data)}</>;
-  if (from.loading) return <Spinner label={t("loading")} />;
+  if (from.loading) return <Waiting />;
   if (!from.error) return null;
   return (
     <div role="alert" className="flex flex-col items-start gap-3 py-2">
