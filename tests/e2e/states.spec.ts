@@ -64,10 +64,13 @@ test.describe("every provider is down", () => {
 
 test("without a connection, saved copies are shown and never called live", async ({ page, context }) => {
   await localMap(page);
+  // A slow first answer arrives after the service worker has taken over. It must be saved as well.
+  let first = true;
+  await page.route("**/api/v1/weather?*", async (route) => { if (first) { first = false; await new Promise((r) => setTimeout(r, 1500)); } await route.continue(); });
   await withPlace(page);
   await page.goto("/");
   await expect(page.getByTestId("temperature")).toHaveText("24°");
-  await page.waitForFunction(async () => !!(await (await caches.open("weathergpt-3-data")).keys()).length && !!navigator.serviceWorker.controller);
+  await page.waitForFunction(async () => (await (await caches.open("weathergpt-3-data")).keys()).some((r) => new URL(r.url).pathname === "/api/v1/weather") && (await (await caches.open("weathergpt-3-shell")).keys()).some((r) => r.url.includes("/assets/index-") && r.url.endsWith(".js")));
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByTestId("offline")).toBeVisible();

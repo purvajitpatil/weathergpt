@@ -15,8 +15,12 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
     const first = !navigator.serviceWorker.controller;
     navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     if (first) navigator.serviceWorker.addEventListener("controllerchange", () => {
-      const urls = performance.getEntriesByType("resource").map((e) => e.name);
-      navigator.serviceWorker.controller?.postMessage({ type: "keep", urls: settings().rememberPlaces ? urls : urls.filter((u) => u.includes("/assets/")) });
+      // Also files that were still on their way when the worker took over: those bypass it too.
+      new PerformanceObserver((seen) => {
+        const urls = (seen.getEntries() as PerformanceResourceTiming[]).filter((e) => e.workerStart === 0).map((e) => e.name);
+        const keep = settings().rememberPlaces ? urls : urls.filter((u) => u.includes("/assets/"));
+        if (keep.length > 0) navigator.serviceWorker.controller?.postMessage({ type: "keep", urls: keep });
+      }).observe({ type: "resource", buffered: true });
     }, { once: true });
   });
 }
