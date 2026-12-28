@@ -80,6 +80,6 @@ push keys (you create them yourself).
 ## Next actions
 
 1. Get a free OpenAQ key and enter it on Render as `OPENAQ_API_KEY`. That settles criterion 7.
-2. Before 27 January 2027: replace the free database, or accept that chats and notification rules are no longer kept.
+2. ~~Replace the free database before 27 January 2027.~~ Done with 4.0: the data is in Neon.
 3. If wanted: a language model key, and push keys (you create them yourself).
 4. Choose a licence. Without one, others may not reuse the code.

@@ -30,8 +30,11 @@ const HOUR = 3_600_000;
 type Script = (call: (path: string, body?: unknown) => Promise<any>, send: (e: unknown) => void, body: any) => Promise<void>;
 let script: Script;
 let resumed: any[] = [];
+let asleep = false;
 const readBody = (req: IncomingMessage) => new Promise<any>((ok) => { let s = ""; req.on("data", (c) => (s += c)); req.on("end", () => ok(s ? JSON.parse(s) : null)); });
 const ai: Server = createServer(async (req, res) => {
+  // What the free host answers for a service that sleeps.
+  if (asleep) return void res.writeHead(502, { "Content-Type": "text/html" }).end("<html>Bad Gateway</html>");
   if (req.url === "/health") return void res.end(JSON.stringify({ llm: { configured: true, provider: "groq", model: "openai/gpt-oss-120b" }, checkpoints: "postgres" }));
   const body = await readBody(req);
   if (req.headers["x-service-key"] !== KEY) return void res.writeHead(401).end("{}");
@@ -241,6 +244,14 @@ describe("tasks made by hand", () => {
     expect((await request("POST", `/agents/tasks/${id}/check`, {}, token)).status).toBe(409);
     expect((await request("PUT", `/agents/tasks/${id}`, { status: "active" }, token)).json.data.status).toBe("active");
     expect((await request("DELETE", `/agents/tasks/${id}`, undefined, token)).status).toBe(200);
+  });
+
+  it("tells a sleeping AI service from one that refuses", async () => {
+    asleep = true;
+    try {
+      const r = await ask("Will it rain today?");
+      expect(r.events.at(-1)).toMatchObject({ type: "error", code: "ai_service_unavailable" });
+    } finally { asleep = false; }
   });
 
   it("refuses impossible tasks", async () => {

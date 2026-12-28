@@ -5,6 +5,7 @@ import { colourOf, GRID_LAYERS } from "../src/lib/mapLayers";
 import { choosePlace, DEFAULTS, forgetPlaces, settings, toggleSaved, update, type Place } from "../src/lib/store";
 import { translator } from "../src/lib/i18n";
 import { en } from "../src/locales/en";
+import { asleep, wake } from "../src/lib/wake";
 import { coarseRing } from "../src/server/services/alertsService";
 
 const f = formatter({ ...DEFAULTS, lang: "en", temperature: "C", wind: "kmh", distance: "km", clock: "local" });
@@ -100,5 +101,30 @@ describe("warning outlines", () => {
     expect(out.length).toBeGreaterThan(20);
     expect(out[0]).toEqual(out[out.length - 1]);
     expect(coarseRing(undefined)).toBeNull();
+  });
+});
+
+describe("services that sleep on the free host", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+  it("sees which part an answer was missing", () => {
+    expect(asleep({ modelStatus: "UNAVAILABLE" })).toBe("models");
+    expect(asleep(undefined, "ml_unavailable")).toBe("models");
+    expect(asleep({ ai: { configured: true, reachable: false } })).toBe("ai");
+    for (const fine of [{ modelStatus: "LIVE" }, { modelStatus: "NOT_CONFIGURED" }, { ai: { configured: false, reachable: false } }, { ai: { configured: true, reachable: true } }, null, []]) expect(asleep(fine)).toBeNull();
+  });
+  it("asks from outside until the service answers, once for everybody", async () => {
+    vi.useFakeTimers();
+    const answers = [new Response("<html>", { status: 502 }), Response.json({ status: "ok" })];
+    const fetch = vi.fn(async (_url: string) => answers.shift()!);
+    vi.stubGlobal("fetch", fetch);
+    const both = Promise.all([wake("ai"), wake("ai")]);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(await both).toEqual([true, true]);
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(["/wake/ai", "/wake/ai"]);
+  });
+  it("does not wait where nothing sleeps", async () => {
+    vi.stubGlobal("fetch", async () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } }));
+    expect(await wake("models")).toBe(false);
   });
 });

@@ -4,6 +4,7 @@
  */
 import { ApiError, own, ownStream } from "./api";
 import { settings, type Place } from "./store";
+import { wake } from "./wake";
 import type { ApprovalCard, ChatReply, ResolvedLocation, RunEvent, RunResult } from "./types";
 
 export interface Answer {
@@ -70,8 +71,16 @@ async function follow(path: string, body: unknown, show: (p: Progress) => void):
 export async function askAssistant(query: string, o: { place: Place | null; conversationId?: string; show: (p: Progress) => void }): Promise<Outcome> {
   const s = settings();
   const body = { query, language: s.lang, conversationId: o.conversationId, units: { temperature: s.temperature, wind: s.wind }, location: o.place ? spot(o.place) : undefined };
+  const ask = () => follow("/assistant/stream", body, o.show);
   try {
-    return await follow("/assistant/stream", body, o.show);
+    return await ask().catch(async (err) => {
+      if (!(err instanceof ApiError) || err.code !== "ai_service_unavailable") throw err;
+      // The model's service slept. The trained models are its tools, so they are started as well.
+      o.show({ text: "", tools: [], node: "connecting" });
+      void wake("models");
+      if (!(await wake("ai"))) throw err;
+      return ask();
+    });
   } catch (err) {
     if (!(err instanceof ApiError) || FINAL.has(err.code)) throw err;
     o.show({ text: "", tools: [] });

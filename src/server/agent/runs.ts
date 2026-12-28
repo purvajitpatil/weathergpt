@@ -205,6 +205,8 @@ export class AgentRuns {
     }
     if (!res.ok || !res.body) {
       const e = ((await res.json().catch(() => ({}))) as { detail?: { code?: string; message?: string } }).detail;
+      // The free host itself answers 502 or 503 for a service that sleeps. Our service always says why.
+      if (!e && [502, 503, 504].includes(res.status)) return fail("ai_service_unavailable", "The AI service is asleep and has to be started first. Please try again in a minute.");
       return fail(e?.code ?? "ai_service_error", e?.message ?? "The AI service refused the request.");
     }
     try {

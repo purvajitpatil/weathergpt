@@ -17,10 +17,9 @@ itself; they are not in the repository.
 ## Limits of the free plans
 
 - **Sleep.** Render stops a free server after 15 minutes without visitors. The next visitor waits about a minute, and the
-  page says so. While it sleeps, warnings are not checked and no notifications are sent.
-- **The database is deleted.** Render ends a free database after 30 days; this one on **27 January 2027**. Weather,
-  maps and warnings go on without it, but chats and notification rules are lost and new ones are not kept. To go on
-  keeping them, create a new free database, delete the old one and sync the blueprint, or choose a paid plan.
+  page says so. A GitHub schedule wakes it about twice an hour to check warnings, notifications and watches.
+- **Database.** Chats, rules and watches are kept in a free Neon database, which does not expire. Render's own free database
+  ends on 27 January 2027 and is no longer needed. See [DEPLOYMENT_40.md](DEPLOYMENT_40.md#a-database-that-lasts).
 - **Hours.** Render gives 750 free hours a month for all free services of the account together.
 - **Weather source.** Open-Meteo counts calls per address, and free Render servers share theirs with strangers. It often
   refuses, and then MET Norway answers. That source gives no chance of rain for most of the world.
