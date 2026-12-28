@@ -12,6 +12,9 @@ import { logger } from "./logger";
 
 const MIGRATIONS_DIR = join(process.cwd(), "db", "migrations");
 
+/** What belongs to people, parents before children. Warnings and weather are fetched again. */
+const COPIED = ["conversations", "messages", "session_items", "agent_tasks", "agent_executions", "agent_approvals", "notification_events"];
+
 class Database {
   private pool: Pool | null = null;
 
@@ -108,6 +111,44 @@ class Database {
       await this.close();
     }
     await this.runMigrations();
+  }
+
+  /**
+   * Moves what people stored from the database used before into this one, once, and only while this one is empty.
+   * The old database is only read. If it cannot be reached, the next start tries again.
+   */
+  async copyFrom(previousUrl: string): Promise<Record<string, number> | null> {
+    if (!this.pool) return null;
+    const mark = "copied-from-previous-database";
+    if ((await this.pool.query("SELECT 1 FROM schema_migrations WHERE filename = $1", [mark])).rowCount) return null;
+    const old = new Pool({ connectionString: previousUrl, max: 1, connectionTimeoutMillis: 8_000 });
+    old.on("error", () => undefined);
+    try {
+      const copied = await this.transaction(async (c) => {
+        const count: Record<string, number> = {};
+        // A second server that starts at the same time waits here and then finds the mark.
+        await c.query("LOCK TABLE schema_migrations IN SHARE ROW EXCLUSIVE MODE");
+        if ((await c.query("SELECT 1 FROM schema_migrations WHERE filename = $1", [mark])).rowCount) return null;
+        for (const table of COPIED) {
+          if ((await c.query(`SELECT 1 FROM ${table} LIMIT 1`)).rowCount) continue;
+          if (!(await old.query("SELECT to_regclass($1) AS t", [table])).rows[0].t) continue;
+          const rows = (await old.query(`SELECT to_jsonb(x) AS r FROM ${table} x`)).rows as { r: unknown }[];
+          for (let i = 0; i < rows.length; i += 500) {
+            await c.query(`INSERT INTO ${table} SELECT * FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb) ON CONFLICT DO NOTHING`, [JSON.stringify(rows.slice(i, i + 500).map((x) => x.r))]);
+          }
+          count[table] = rows.length;
+        }
+        await c.query("INSERT INTO schema_migrations (filename) VALUES ($1)", [mark]);
+        return count;
+      });
+      if (copied) logger.info("Copied the previous database", copied);
+      return copied;
+    } catch (err) {
+      logger.error("The previous database could not be copied; the next start tries again", { error: (err as Error).message });
+      return null;
+    } finally {
+      await old.end().catch(() => undefined);
+    }
   }
 
   async runMigrations(): Promise<string[]> {

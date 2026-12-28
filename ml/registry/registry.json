@@ -1,0 +1,76 @@
+{
+ "models": {
+  "temperature-anomaly": {
+   "active": "2026.12.1",
+   "history": [
+    {
+     "action": "activate",
+     "from": null,
+     "to": "2026.12.1",
+     "reason": "First version of 4.0. Passed its gate.",
+     "at": "2026-12-28T19:54:53+00:00"
+    }
+   ]
+  },
+  "heavy-rain": {
+   "active": "2026.12.1",
+   "history": [
+    {
+     "action": "activate",
+     "from": null,
+     "to": "2026.12.1",
+     "reason": "First version of 4.0. Passed its gate.",
+     "at": "2026-12-28T19:54:53+00:00"
+    }
+   ]
+  },
+  "rain": {
+   "active": "2026.12.1",
+   "history": [
+    {
+     "action": "activate",
+     "from": null,
+     "to": "2026.12.1",
+     "reason": "First version of 4.0. Passed its gate.",
+     "at": "2026-12-28T19:54:53+00:00"
+    }
+   ]
+  },
+  "strong-wind": {
+   "active": "2026.12.1",
+   "history": [
+    {
+     "action": "activate",
+     "from": null,
+     "to": "2026.12.1",
+     "reason": "First version of 4.0. Passed its gate.",
+     "at": "2026-12-28T19:54:53+00:00"
+    }
+   ]
+  },
+  "temperature-confidence": {
+   "active": "2026.12.1",
+   "history": [
+    {
+     "action": "activate",
+     "from": null,
+     "to": "2026.12.1",
+     "reason": "First version of 4.0. Passed its gate.",
+     "at": "2026-12-28T19:54:53+00:00"
+    }
+   ]
+  },
+  "temperature": {
+   "active": "2026.12.1",
+   "history": [
+    {
+     "action": "activate",
+     "from": null,
+     "to": "2026.12.1",
+     "reason": "First version of 4.0. Passed its gate.",
+     "at": "2026-12-28T19:54:53+00:00"
+    }
+   ]
+  }
+ }
+}

@@ -88,6 +88,9 @@ export const VERIFIED_CORPUS: VerifiedKnowledgeEntry[] = [
   entry("imd-gkms", "India Meteorological Department", "Agromet advisory service (GKMS)", "https://agromet.imd.gov.in/current_news/download/SOP_GKMS.pdf",
     "India's Gramin Krishi Mausam Sewa issues district agromet advisories twice a week, on Tuesday and Friday. Each bulletin gives the past five days of weather, a five-day forecast and crop advice linked to the growth stage. Farmers should use the bulletin of their own district for field decisions.",
     { publishedAt: "2020", documentType: "advisory", crop: "all" }),
+  entry("own-models", "WeatherGPT", "How WeatherGPT's own trained models work", "https://github.com/purvajitpatil/weathergpt/blob/master/docs/ML_MODEL_EVALUATION.md",
+    "WeatherGPT's machine learning estimates start from the free global GFS forecast and correct it with what weather stations measured in the past. They give the chance of rain, heavy rain and strong wind within 24 hours, a corrected temperature and the usual size of its error. They were tested on stations and months that were not used for training. They are not official warnings and can be wrong, above all for local storms.",
+    { documentType: "guidance" }),
 ];
 
 export interface KnowledgeHit {
@@ -102,12 +105,35 @@ export interface KnowledgeHit {
   score: number;
 }
 
+/** Everyday words for the same things. They are searched, never shown and never quoted. */
+const ALSO: Record<string, string> = {
+  "imd-rain": "millimetre how much light moderate very extremely heavy downpour cloudburst category",
+  "imd-colours": "code colour alert level warning green yellow orange red be updated take action prepared difference",
+  "imd-heatwave": "hot temperature plains hills coast declare declared severe degrees limit",
+  "imd-heat-safety": "protect family children elderly old people extreme heat stroke exhaustion sunstroke symptoms signs safe safety drink water do hot summer",
+  "nws-heatindex": "feels like feel hotter humid humidity sweat apparent temperature muggy",
+  "nws-lightning": "safe under tree open field indoors car thunder strike storm shelter wait minutes distance",
+  "nws-flood": "deep water float car vehicle drive road walk street underpass safe flooded inches cm",
+  "nws-pop": "chance percent percentage 30 40 50 60 rain probability likely",
+  "ecmwf-ensemble": "many several forecasts models run same time uncertainty uncertain confidence spread different reliable accurate sure",
+  "wmo-cyclone": "hurricane typhoon tropical storm depression difference wind speed name category",
+  "wmo-normals": "normal average usual typical climate baseline 30 years month temperature",
+  "who-air": "safe limit dangerous healthy health harmful pollution particles dust fine pm2.5 pm10 lungs heart",
+  "cpcb-aqi": "indian india aqi good satisfactory moderate poor very severe category pollutant scale",
+  "epa-aqi": "colour purple maroon orange yellow red green sensitive groups children asthma elderly unhealthy hazardous number bad outdoor exercise",
+  "fao-water": "need needs litre irrigation much rice wheat sugarcane cotton maize total season thirsty",
+  "fao-stages": "when most water flowering vegetative ripening initial late mid critical irrigate",
+  "icar-kharif": "drain waterlogging waterlogged field sow sowing monsoon soybean paddy rice after heavy rain",
+  "own-models": "machine learning ml ai estimate trained model accuracy accurate skill your prediction correction built",
+  "imd-gkms": "farm farmer farmers bulletin district advisory where get agriculture village how often",
+};
+
 const STOP = new Set("a an the of in on at to for and or is are was be do does did what which who why how when it its this that with by from i you we they my your can should would could mean means meaning explain tell me about there any if have has not no as than up".split(" "));
 const stem = (w: string) => w.replace(/(ings?|ed|es|s)$/, (m, _g, at: number) => (at >= 3 ? "" : m));
 const tokens = (s: string) => (s.toLowerCase().normalize("NFKD").match(/[\p{L}\p{N}.]+/gu) ?? []).map((w) => w.replace(/^\.+|\.+$/g, "")).filter((w) => w && !STOP.has(w)).map(stem);
 
 const DOCS = VERIFIED_CORPUS.map((e) => {
-  const words = [...tokens(e.doc.title), ...tokens(e.doc.title), ...tokens(e.doc.publisher), ...tokens(e.text)];
+  const words = [...tokens(e.doc.title), ...tokens(e.doc.title), ...tokens(e.doc.publisher), ...tokens(e.text), ...tokens(ALSO[e.doc.id] ?? "")];
   const tf = new Map<string, number>();
   for (const w of words) tf.set(w, (tf.get(w) ?? 0) + 1);
   return { e, tf, length: words.length };

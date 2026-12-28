@@ -45,13 +45,33 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: ai/requirements.txt }
+      - run: pip install -r ai/requirements.txt
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: browser-traces, path: test-results }
 
-  hazard-models:
+  ai-service:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: weathergpt, POSTGRES_PASSWORD: weathergpt, POSTGRES_DB: weathergpt_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U weathergpt" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://weathergpt:weathergpt@localhost:5432/weathergpt_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: ai/requirements.txt }
+      - run: pip install -r ai/requirements.txt pytest
+      - run: npm run test:ai
+
+  models:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,14 +82,17 @@ jobs:
 
   images:
     runs-on: ubuntu-latest
-    needs: [test, browser, hazard-models]
+    needs: [test, browser, ai-service, models]
     steps:
       - uses: actions/checkout@v4
       - name: Build and start everything, then check that it answers
         run: |
           cp .env.example .env
-          sed -i "s/^SESSION_SECRET=.*/SESSION_SECRET=$(openssl rand -hex 32)/; s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/" .env
-          docker compose up -d --build --wait --wait-timeout 180
+          sed -i "s/^SESSION_SECRET=.*/SESSION_SECRET=$(openssl rand -hex 32)/; s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/; s/^AI_SERVICE_KEY=.*/AI_SERVICE_KEY=$(openssl rand -hex 32)/" .env
+          docker compose up -d --build --wait --wait-timeout 240
           curl --fail --silent http://localhost:3000/api/v1/ready
+          # The AI service answers through the application and says honestly that it has no model here.
+          curl --fail --silent http://localhost:3000/api/v1/agents/status | grep '"configured":false'
+          docker compose ps worker | grep Up
       - if: failure()
         run: docker compose logs --tail 100

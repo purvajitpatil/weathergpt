@@ -1,0 +1,5519 @@
+{
+ "source": "WeatherBench 2 archive, 1.5 degree grid",
+ "variables": {
+  "2m_temperature": "K",
+  "10m_wind_speed": "m/s"
+ },
+ "studies": [
+  {
+   "year": 2020,
+   "starts": [
+    "2020-01-02T00:00:00+00:00",
+    "2020-01-09T12:00:00+00:00",
+    "2020-01-17T00:00:00+00:00",
+    "2020-01-24T12:00:00+00:00",
+    "2020-02-01T00:00:00+00:00",
+    "2020-02-08T12:00:00+00:00",
+    "2020-02-16T00:00:00+00:00",
+    "2020-02-23T12:00:00+00:00",
+    "2020-03-02T00:00:00+00:00",
+    "2020-03-09T12:00:00+00:00",
+    "2020-03-17T00:00:00+00:00",
+    "2020-03-24T12:00:00+00:00",
+    "2020-04-01T00:00:00+00:00",
+    "2020-04-08T12:00:00+00:00",
+    "2020-04-16T00:00:00+00:00",
+    "2020-04-23T12:00:00+00:00",
+    "2020-05-01T00:00:00+00:00",
+    "2020-05-08T12:00:00+00:00",
+    "2020-05-16T00:00:00+00:00",
+    "2020-05-23T12:00:00+00:00",
+    "2020-05-31T00:00:00+00:00",
+    "2020-06-07T12:00:00+00:00",
+    "2020-06-15T00:00:00+00:00",
+    "2020-06-22T12:00:00+00:00",
+    "2020-06-30T00:00:00+00:00",
+    "2020-07-07T12:00:00+00:00",
+    "2020-07-15T00:00:00+00:00",
+    "2020-07-22T12:00:00+00:00",
+    "2020-07-30T00:00:00+00:00",
+    "2020-08-06T12:00:00+00:00",
+    "2020-08-14T00:00:00+00:00",
+    "2020-08-21T12:00:00+00:00",
+    "2020-08-29T00:00:00+00:00",
+    "2020-09-05T12:00:00+00:00",
+    "2020-09-13T00:00:00+00:00",
+    "2020-09-20T12:00:00+00:00",
+    "2020-09-28T00:00:00+00:00",
+    "2020-10-05T12:00:00+00:00",
+    "2020-10-13T00:00:00+00:00",
+    "2020-10-20T12:00:00+00:00",
+    "2020-10-28T00:00:00+00:00",
+    "2020-11-04T12:00:00+00:00",
+    "2020-11-12T00:00:00+00:00",
+    "2020-11-19T12:00:00+00:00",
+    "2020-11-27T00:00:00+00:00",
+    "2020-12-04T12:00:00+00:00",
+    "2020-12-12T00:00:00+00:00",
+    "2020-12-19T12:00:00+00:00"
+   ],
+   "rows": [
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.512
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 0.511,
+     "change_vs_hres_percent": -0.1,
+     "ci95": [
+      -2.2,
+      1.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.491,
+     "change_vs_hres_percent": -4.0,
+     "ci95": [
+      -5.8,
+      -2.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 0.567,
+     "change_vs_hres_percent": 10.7,
+     "ci95": [
+      8.1,
+      13.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 1.886,
+     "change_vs_hres_percent": 268.5,
+     "ci95": [
+      259.4,
+      278.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.561,
+     "change_vs_hres_percent": 400.4,
+     "ci95": [
+      383.5,
+      417.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4980,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.093
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4980,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.844,
+     "change_vs_hres_percent": -11.9,
+     "ci95": [
+      -13.3,
+      -10.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4980,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.847,
+     "change_vs_hres_percent": -11.8,
+     "ci95": [
+      -13.1,
+      -10.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4980,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.882,
+     "change_vs_hres_percent": -10.1,
+     "ci95": [
+      -11.5,
+      -8.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4980,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.642,
+     "change_vs_hres_percent": 74.0,
+     "ci95": [
+      64.1,
+      84.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4980,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.168,
+     "change_vs_hres_percent": 99.1,
+     "ci95": [
+      87.2,
+      111.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.53
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 0.647,
+     "change_vs_hres_percent": 21.9,
+     "ci95": [
+      13.9,
+      31.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.621,
+     "change_vs_hres_percent": 17.0,
+     "ci95": [
+      9.8,
+      25.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 0.717,
+     "change_vs_hres_percent": 35.1,
+     "ci95": [
+      24.9,
+      47.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.254,
+     "change_vs_hres_percent": 136.3,
+     "ci95": [
+      114.9,
+      160.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.041,
+     "change_vs_hres_percent": 284.7,
+     "ci95": [
+      238.4,
+      337.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.747
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.556,
+     "change_vs_hres_percent": -10.9,
+     "ci95": [
+      -13.6,
+      -8.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.551,
+     "change_vs_hres_percent": -11.2,
+     "ci95": [
+      -13.9,
+      -8.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.55,
+     "change_vs_hres_percent": -11.3,
+     "ci95": [
+      -14.1,
+      -8.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.99,
+     "change_vs_hres_percent": 13.9,
+     "ci95": [
+      8.9,
+      20.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.341,
+     "change_vs_hres_percent": 34.0,
+     "ci95": [
+      24.6,
+      44.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.876
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 0.83,
+     "change_vs_hres_percent": -5.2,
+     "ci95": [
+      -6.9,
+      -3.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.814,
+     "change_vs_hres_percent": -7.0,
+     "ci95": [
+      -8.6,
+      -5.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 0.929,
+     "change_vs_hres_percent": 6.1,
+     "ci95": [
+      4.3,
+      7.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.778,
+     "change_vs_hres_percent": 217.2,
+     "ci95": [
+      207.5,
+      226.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.553,
+     "change_vs_hres_percent": 191.5,
+     "ci95": [
+      182.0,
+      201.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4982,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.306
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4982,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 2.049,
+     "change_vs_hres_percent": -11.1,
+     "ci95": [
+      -13.3,
+      -9.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4982,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 2.068,
+     "change_vs_hres_percent": -10.3,
+     "ci95": [
+      -12.5,
+      -8.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4982,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 2.129,
+     "change_vs_hres_percent": -7.7,
+     "ci95": [
+      -10.1,
+      -5.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4982,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 4.986,
+     "change_vs_hres_percent": 116.3,
+     "ci95": [
+      104.5,
+      127.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4982,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.232,
+     "change_vs_hres_percent": 83.6,
+     "ci95": [
+      74.7,
+      91.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.795
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 0.834,
+     "change_vs_hres_percent": 4.9,
+     "ci95": [
+      -0.8,
+      11.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.829,
+     "change_vs_hres_percent": 4.3,
+     "ci95": [
+      -1.9,
+      11.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 0.985,
+     "change_vs_hres_percent": 23.9,
+     "ci95": [
+      14.2,
+      35.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.91,
+     "change_vs_hres_percent": 140.3,
+     "ci95": [
+      118.9,
+      166.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.089,
+     "change_vs_hres_percent": 162.8,
+     "ci95": [
+      134.2,
+      193.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.836
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.644,
+     "change_vs_hres_percent": -10.5,
+     "ci95": [
+      -12.9,
+      -8.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.653,
+     "change_vs_hres_percent": -10.0,
+     "ci95": [
+      -12.1,
+      -7.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.699,
+     "change_vs_hres_percent": -7.5,
+     "ci95": [
+      -10.2,
+      -4.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.452,
+     "change_vs_hres_percent": 33.5,
+     "ci95": [
+      26.0,
+      41.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.48,
+     "change_vs_hres_percent": 35.1,
+     "ci95": [
+      24.7,
+      46.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.316
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.263,
+     "change_vs_hres_percent": -4.0,
+     "ci95": [
+      -6.5,
+      -1.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.185,
+     "change_vs_hres_percent": -9.9,
+     "ci95": [
+      -12.2,
+      -7.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.409,
+     "change_vs_hres_percent": 7.1,
+     "ci95": [
+      4.4,
+      9.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.103,
+     "change_vs_hres_percent": 135.9,
+     "ci95": [
+      128.6,
+      143.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.571,
+     "change_vs_hres_percent": 95.4,
+     "ci95": [
+      88.2,
+      103.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4979,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.763
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4979,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 2.414,
+     "change_vs_hres_percent": -12.6,
+     "ci95": [
+      -15.6,
+      -9.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4979,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 2.415,
+     "change_vs_hres_percent": -12.6,
+     "ci95": [
+      -15.3,
+      -9.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4979,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 2.578,
+     "change_vs_hres_percent": -6.7,
+     "ci95": [
+      -9.9,
+      -3.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4979,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 5.463,
+     "change_vs_hres_percent": 97.7,
+     "ci95": [
+      86.0,
+      111.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4979,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.478,
+     "change_vs_hres_percent": 62.1,
+     "ci95": [
+      51.8,
+      72.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.957
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.014,
+     "change_vs_hres_percent": 6.0,
+     "ci95": [
+      -0.5,
+      12.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.978,
+     "change_vs_hres_percent": 2.1,
+     "ci95": [
+      -3.7,
+      8.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.193,
+     "change_vs_hres_percent": 24.6,
+     "ci95": [
+      18.3,
+      32.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.16,
+     "change_vs_hres_percent": 125.6,
+     "ci95": [
+      102.9,
+      153.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.035,
+     "change_vs_hres_percent": 112.6,
+     "ci95": [
+      91.6,
+      134.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.936
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.766,
+     "change_vs_hres_percent": -8.8,
+     "ci95": [
+      -12.5,
+      -5.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.756,
+     "change_vs_hres_percent": -9.3,
+     "ci95": [
+      -12.3,
+      -6.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.809,
+     "change_vs_hres_percent": -6.6,
+     "ci95": [
+      -10.0,
+      -3.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.643,
+     "change_vs_hres_percent": 36.5,
+     "ci95": [
+      27.9,
+      45.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.352,
+     "change_vs_hres_percent": 21.5,
+     "ci95": [
+      14.9,
+      28.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.849
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.786,
+     "change_vs_hres_percent": -3.4,
+     "ci95": [
+      -6.8,
+      0.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.556,
+     "change_vs_hres_percent": -15.9,
+     "ci95": [
+      -18.4,
+      -13.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.966,
+     "change_vs_hres_percent": 6.3,
+     "ci95": [
+      3.2,
+      9.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.24,
+     "change_vs_hres_percent": 75.2,
+     "ci95": [
+      69.5,
+      80.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.554,
+     "change_vs_hres_percent": 38.1,
+     "ci95": [
+      32.8,
+      43.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4988,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 3.337
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4988,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 3.138,
+     "change_vs_hres_percent": -6.0,
+     "ci95": [
+      -11.8,
+      0.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4988,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 2.89,
+     "change_vs_hres_percent": -13.4,
+     "ci95": [
+      -16.7,
+      -9.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4988,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 3.267,
+     "change_vs_hres_percent": -2.1,
+     "ci95": [
+      -7.4,
+      3.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4988,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 5.816,
+     "change_vs_hres_percent": 74.3,
+     "ci95": [
+      60.3,
+      89.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4988,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.385,
+     "change_vs_hres_percent": 31.4,
+     "ci95": [
+      22.1,
+      41.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.168
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.258,
+     "change_vs_hres_percent": 7.7,
+     "ci95": [
+      -2.9,
+      19.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.148,
+     "change_vs_hres_percent": -1.7,
+     "ci95": [
+      -8.9,
+      5.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.482,
+     "change_vs_hres_percent": 26.9,
+     "ci95": [
+      18.0,
+      36.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.275,
+     "change_vs_hres_percent": 94.8,
+     "ci95": [
+      76.0,
+      114.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.976,
+     "change_vs_hres_percent": 69.1,
+     "ci95": [
+      53.2,
+      87.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.0
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.785,
+     "change_vs_hres_percent": -10.7,
+     "ci95": [
+      -15.3,
+      -6.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.756,
+     "change_vs_hres_percent": -12.2,
+     "ci95": [
+      -16.0,
+      -8.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.954,
+     "change_vs_hres_percent": -2.3,
+     "ci95": [
+      -7.7,
+      3.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.753,
+     "change_vs_hres_percent": 37.6,
+     "ci95": [
+      24.8,
+      51.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.291,
+     "change_vs_hres_percent": 14.5,
+     "ci95": [
+      7.9,
+      21.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.548
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 2.554,
+     "change_vs_hres_percent": 0.2,
+     "ci95": [
+      -2.7,
+      3.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 2.032,
+     "change_vs_hres_percent": -20.2,
+     "ci95": [
+      -22.3,
+      -18.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 2.714,
+     "change_vs_hres_percent": 6.5,
+     "ci95": [
+      3.5,
+      9.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.328,
+     "change_vs_hres_percent": 30.6,
+     "ci95": [
+      26.5,
+      34.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.561,
+     "change_vs_hres_percent": 0.5,
+     "ci95": [
+      -2.8,
+      4.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4985,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 4.271
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4985,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 4.127,
+     "change_vs_hres_percent": -3.4,
+     "ci95": [
+      -9.7,
+      3.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4985,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 3.603,
+     "change_vs_hres_percent": -15.7,
+     "ci95": [
+      -20.5,
+      -9.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4985,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 4.384,
+     "change_vs_hres_percent": 2.6,
+     "ci95": [
+      -4.0,
+      10.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4985,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 5.742,
+     "change_vs_hres_percent": 34.4,
+     "ci95": [
+      25.8,
+      43.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4985,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.213,
+     "change_vs_hres_percent": -1.4,
+     "ci95": [
+      -6.9,
+      4.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.687
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.609,
+     "change_vs_hres_percent": -4.6,
+     "ci95": [
+      -12.4,
+      3.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.518,
+     "change_vs_hres_percent": -10.0,
+     "ci95": [
+      -16.7,
+      -2.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.971,
+     "change_vs_hres_percent": 16.9,
+     "ci95": [
+      8.1,
+      26.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.526,
+     "change_vs_hres_percent": 49.7,
+     "ci95": [
+      35.4,
+      64.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.086,
+     "change_vs_hres_percent": 23.6,
+     "ci95": [
+      12.9,
+      35.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.384
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.981,
+     "change_vs_hres_percent": -16.9,
+     "ci95": [
+      -22.5,
+      -10.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 2.024,
+     "change_vs_hres_percent": -15.1,
+     "ci95": [
+      -19.3,
+      -10.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 2.27,
+     "change_vs_hres_percent": -4.8,
+     "ci95": [
+      -10.9,
+      2.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 3.154,
+     "change_vs_hres_percent": 32.3,
+     "ci95": [
+      21.5,
+      44.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.44,
+     "change_vs_hres_percent": 2.3,
+     "ci95": [
+      -3.5,
+      9.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.703
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 0.612,
+     "change_vs_hres_percent": -13.0,
+     "ci95": [
+      -13.6,
+      -12.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.569,
+     "change_vs_hres_percent": -19.1,
+     "ci95": [
+      -19.7,
+      -18.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 0.654,
+     "change_vs_hres_percent": -7.1,
+     "ci95": [
+      -7.8,
+      -6.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.752,
+     "change_vs_hres_percent": 291.4,
+     "ci95": [
+      285.7,
+      297.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.448,
+     "change_vs_hres_percent": 248.1,
+     "ci95": [
+      243.3,
+      253.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4965,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.615
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4965,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.623,
+     "change_vs_hres_percent": 0.5,
+     "ci95": [
+      0.1,
+      0.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4965,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.61,
+     "change_vs_hres_percent": -0.3,
+     "ci95": [
+      -0.6,
+      0.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4965,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.634,
+     "change_vs_hres_percent": 1.1,
+     "ci95": [
+      0.8,
+      1.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4965,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.323,
+     "change_vs_hres_percent": 43.8,
+     "ci95": [
+      39.6,
+      48.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4965,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.109,
+     "change_vs_hres_percent": 30.6,
+     "ci95": [
+      27.7,
+      33.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.639
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 0.519,
+     "change_vs_hres_percent": -18.7,
+     "ci95": [
+      -23.0,
+      -14.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.489,
+     "change_vs_hres_percent": -23.4,
+     "ci95": [
+      -27.1,
+      -19.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 0.573,
+     "change_vs_hres_percent": -10.3,
+     "ci95": [
+      -14.5,
+      -5.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.151,
+     "change_vs_hres_percent": 80.0,
+     "ci95": [
+      66.7,
+      94.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.495,
+     "change_vs_hres_percent": 134.0,
+     "ci95": [
+      114.9,
+      155.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.45
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.465,
+     "change_vs_hres_percent": 1.0,
+     "ci95": [
+      -0.4,
+      2.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.439,
+     "change_vs_hres_percent": -0.8,
+     "ci95": [
+      -2.1,
+      0.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.474,
+     "change_vs_hres_percent": 1.7,
+     "ci95": [
+      0.1,
+      3.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.527,
+     "change_vs_hres_percent": 5.3,
+     "ci95": [
+      2.4,
+      8.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.494,
+     "change_vs_hres_percent": 3.0,
+     "ci95": [
+      -0.3,
+      6.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.287
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.15,
+     "change_vs_hres_percent": -10.6,
+     "ci95": [
+      -11.8,
+      -9.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.051,
+     "change_vs_hres_percent": -18.3,
+     "ci95": [
+      -19.3,
+      -17.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.183,
+     "change_vs_hres_percent": -8.0,
+     "ci95": [
+      -9.1,
+      -6.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.315,
+     "change_vs_hres_percent": 157.7,
+     "ci95": [
+      153.0,
+      161.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.456,
+     "change_vs_hres_percent": 90.9,
+     "ci95": [
+      88.1,
+      93.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4962,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.72
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4962,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.707,
+     "change_vs_hres_percent": -0.7,
+     "ci95": [
+      -1.5,
+      0.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4962,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.687,
+     "change_vs_hres_percent": -1.9,
+     "ci95": [
+      -2.8,
+      -1.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4962,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.727,
+     "change_vs_hres_percent": 0.4,
+     "ci95": [
+      -0.9,
+      1.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4962,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.517,
+     "change_vs_hres_percent": 46.4,
+     "ci95": [
+      42.5,
+      50.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4962,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.13,
+     "change_vs_hres_percent": 23.8,
+     "ci95": [
+      21.2,
+      26.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.876
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 0.71,
+     "change_vs_hres_percent": -19.0,
+     "ci95": [
+      -23.1,
+      -14.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.66,
+     "change_vs_hres_percent": -24.7,
+     "ci95": [
+      -27.4,
+      -21.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 0.766,
+     "change_vs_hres_percent": -12.6,
+     "ci95": [
+      -17.7,
+      -6.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.656,
+     "change_vs_hres_percent": 89.0,
+     "ci95": [
+      72.5,
+      107.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.486,
+     "change_vs_hres_percent": 69.6,
+     "ci95": [
+      55.7,
+      82.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.458
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.469,
+     "change_vs_hres_percent": 0.8,
+     "ci95": [
+      -1.2,
+      2.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.423,
+     "change_vs_hres_percent": -2.4,
+     "ci95": [
+      -3.8,
+      -1.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.471,
+     "change_vs_hres_percent": 0.9,
+     "ci95": [
+      -1.0,
+      2.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.625,
+     "change_vs_hres_percent": 11.4,
+     "ci95": [
+      7.1,
+      15.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.491,
+     "change_vs_hres_percent": 2.2,
+     "ci95": [
+      -1.3,
+      5.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.917
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.75,
+     "change_vs_hres_percent": -8.7,
+     "ci95": [
+      -10.1,
+      -7.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.519,
+     "change_vs_hres_percent": -20.8,
+     "ci95": [
+      -22.0,
+      -19.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.814,
+     "change_vs_hres_percent": -5.3,
+     "ci95": [
+      -7.0,
+      -3.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.39,
+     "change_vs_hres_percent": 76.9,
+     "ci95": [
+      73.3,
+      80.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.46,
+     "change_vs_hres_percent": 28.3,
+     "ci95": [
+      26.0,
+      30.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.918
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 1.879,
+     "change_vs_hres_percent": -2.0,
+     "ci95": [
+      -3.8,
+      -0.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.81,
+     "change_vs_hres_percent": -5.6,
+     "ci95": [
+      -7.0,
+      -4.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 1.912,
+     "change_vs_hres_percent": -0.3,
+     "ci95": [
+      -1.9,
+      1.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.582,
+     "change_vs_hres_percent": 34.6,
+     "ci95": [
+      30.6,
+      38.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.12,
+     "change_vs_hres_percent": 10.5,
+     "ci95": [
+      7.7,
+      13.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.04
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 0.862,
+     "change_vs_hres_percent": -17.1,
+     "ci95": [
+      -22.5,
+      -11.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.795,
+     "change_vs_hres_percent": -23.6,
+     "ci95": [
+      -27.9,
+      -19.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 0.979,
+     "change_vs_hres_percent": -5.9,
+     "ci95": [
+      -12.0,
+      0.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.794,
+     "change_vs_hres_percent": 72.4,
+     "ci95": [
+      55.4,
+      91.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.442,
+     "change_vs_hres_percent": 38.6,
+     "ci95": [
+      26.9,
+      51.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.475
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.493,
+     "change_vs_hres_percent": 1.2,
+     "ci95": [
+      -0.9,
+      3.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.458,
+     "change_vs_hres_percent": -1.2,
+     "ci95": [
+      -2.7,
+      0.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.504,
+     "change_vs_hres_percent": 2.0,
+     "ci95": [
+      -0.3,
+      4.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.654,
+     "change_vs_hres_percent": 12.1,
+     "ci95": [
+      7.4,
+      17.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 70,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.497,
+     "change_vs_hres_percent": 1.5,
+     "ci95": [
+      -1.9,
+      5.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.482
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 2.294,
+     "change_vs_hres_percent": -7.6,
+     "ci95": [
+      -9.2,
+      -6.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.875,
+     "change_vs_hres_percent": -24.5,
+     "ci95": [
+      -25.6,
+      -23.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 2.364,
+     "change_vs_hres_percent": -4.8,
+     "ci95": [
+      -6.4,
+      -3.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.4,
+     "change_vs_hres_percent": 37.0,
+     "ci95": [
+      34.7,
+      39.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.443,
+     "change_vs_hres_percent": -1.6,
+     "ci95": [
+      -3.1,
+      0.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4972,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.17
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4972,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 2.103,
+     "change_vs_hres_percent": -3.1,
+     "ci95": [
+      -5.3,
+      -0.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4972,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.928,
+     "change_vs_hres_percent": -11.1,
+     "ci95": [
+      -13.1,
+      -9.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4972,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 2.141,
+     "change_vs_hres_percent": -1.3,
+     "ci95": [
+      -3.9,
+      1.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4972,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.509,
+     "change_vs_hres_percent": 15.6,
+     "ci95": [
+      12.2,
+      19.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4972,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.088,
+     "change_vs_hres_percent": -3.7,
+     "ci95": [
+      -6.0,
+      -1.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.151
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 0.939,
+     "change_vs_hres_percent": -18.4,
+     "ci95": [
+      -24.6,
+      -11.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 0.885,
+     "change_vs_hres_percent": -23.1,
+     "ci95": [
+      -30.1,
+      -15.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.134,
+     "change_vs_hres_percent": -1.4,
+     "ci95": [
+      -12.5,
+      11.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.839,
+     "change_vs_hres_percent": 59.8,
+     "ci95": [
+      45.1,
+      77.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.45,
+     "change_vs_hres_percent": 25.9,
+     "ci95": [
+      14.3,
+      37.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.478
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.472,
+     "change_vs_hres_percent": -0.4,
+     "ci95": [
+      -2.8,
+      2.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.437,
+     "change_vs_hres_percent": -2.8,
+     "ci95": [
+      -4.8,
+      -0.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.498,
+     "change_vs_hres_percent": 1.4,
+     "ci95": [
+      -1.0,
+      3.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.669,
+     "change_vs_hres_percent": 12.9,
+     "ci95": [
+      8.1,
+      18.4
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.499,
+     "change_vs_hres_percent": 1.4,
+     "ci95": [
+      -2.2,
+      5.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.977
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 2.843,
+     "change_vs_hres_percent": -4.5,
+     "ci95": [
+      -5.8,
+      -3.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 2.198,
+     "change_vs_hres_percent": -26.2,
+     "ci95": [
+      -27.1,
+      -25.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 2.92,
+     "change_vs_hres_percent": -1.9,
+     "ci95": [
+      -3.3,
+      -0.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.406,
+     "change_vs_hres_percent": 14.4,
+     "ci95": [
+      12.6,
+      16.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.438,
+     "change_vs_hres_percent": -18.1,
+     "ci95": [
+      -19.2,
+      -17.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.402
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GraphCast",
+     "rmse": 2.343,
+     "change_vs_hres_percent": -2.5,
+     "ci95": [
+      -5.2,
+      0.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 2.048,
+     "change_vs_hres_percent": -14.7,
+     "ci95": [
+      -16.6,
+      -12.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Pangu-Weather",
+     "rmse": 2.399,
+     "change_vs_hres_percent": -0.1,
+     "ci95": [
+      -2.8,
+      2.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.54,
+     "change_vs_hres_percent": 5.7,
+     "ci95": [
+      2.8,
+      8.9
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 4968,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.109,
+     "change_vs_hres_percent": -12.2,
+     "ci95": [
+      -14.3,
+      -10.0
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.515
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.284,
+     "change_vs_hres_percent": -15.3,
+     "ci95": [
+      -27.8,
+      -3.7
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.11,
+     "change_vs_hres_percent": -26.7,
+     "ci95": [
+      -36.2,
+      -15.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.389,
+     "change_vs_hres_percent": -8.3,
+     "ci95": [
+      -17.8,
+      1.1
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.935,
+     "change_vs_hres_percent": 27.7,
+     "ci95": [
+      9.3,
+      45.5
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.503,
+     "change_vs_hres_percent": -0.8,
+     "ci95": [
+      -13.3,
+      11.2
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.525
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GraphCast",
+     "rmse": 1.543,
+     "change_vs_hres_percent": 1.2,
+     "ci95": [
+      -1.8,
+      4.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "GenCast (ensemble mean)",
+     "rmse": 1.451,
+     "change_vs_hres_percent": -4.9,
+     "ci95": [
+      -7.4,
+      -2.3
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Pangu-Weather",
+     "rmse": 1.573,
+     "change_vs_hres_percent": 3.1,
+     "ci95": [
+      -0.2,
+      6.6
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.645,
+     "change_vs_hres_percent": 7.9,
+     "ci95": [
+      3.5,
+      12.8
+     ]
+    },
+    {
+     "year": 2020,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.476,
+     "change_vs_hres_percent": -3.2,
+     "ci95": [
+      -6.0,
+      -0.8
+     ]
+    }
+   ]
+  },
+  {
+   "year": 2022,
+   "starts": [
+    "2022-01-02T00:00:00+00:00",
+    "2022-01-09T12:00:00+00:00",
+    "2022-01-17T00:00:00+00:00",
+    "2022-01-24T12:00:00+00:00",
+    "2022-02-01T00:00:00+00:00",
+    "2022-02-08T12:00:00+00:00",
+    "2022-02-16T00:00:00+00:00",
+    "2022-02-23T12:00:00+00:00",
+    "2022-03-03T00:00:00+00:00",
+    "2022-03-10T12:00:00+00:00",
+    "2022-03-18T00:00:00+00:00",
+    "2022-03-25T12:00:00+00:00",
+    "2022-04-02T00:00:00+00:00",
+    "2022-04-09T12:00:00+00:00",
+    "2022-04-17T00:00:00+00:00",
+    "2022-04-24T12:00:00+00:00",
+    "2022-05-02T00:00:00+00:00",
+    "2022-05-09T12:00:00+00:00",
+    "2022-05-17T00:00:00+00:00",
+    "2022-05-24T12:00:00+00:00",
+    "2022-06-01T00:00:00+00:00",
+    "2022-06-08T12:00:00+00:00",
+    "2022-06-16T00:00:00+00:00",
+    "2022-06-23T12:00:00+00:00",
+    "2022-07-01T00:00:00+00:00",
+    "2022-07-08T12:00:00+00:00",
+    "2022-07-16T00:00:00+00:00",
+    "2022-07-23T12:00:00+00:00",
+    "2022-07-31T00:00:00+00:00",
+    "2022-08-07T12:00:00+00:00",
+    "2022-08-15T00:00:00+00:00",
+    "2022-08-22T12:00:00+00:00",
+    "2022-08-30T00:00:00+00:00",
+    "2022-09-06T12:00:00+00:00",
+    "2022-09-14T00:00:00+00:00",
+    "2022-09-21T12:00:00+00:00",
+    "2022-09-29T00:00:00+00:00",
+    "2022-10-06T12:00:00+00:00",
+    "2022-10-14T00:00:00+00:00",
+    "2022-10-21T12:00:00+00:00",
+    "2022-10-29T00:00:00+00:00",
+    "2022-11-05T12:00:00+00:00",
+    "2022-11-13T00:00:00+00:00",
+    "2022-11-20T12:00:00+00:00",
+    "2022-11-28T00:00:00+00:00",
+    "2022-12-05T12:00:00+00:00",
+    "2022-12-13T00:00:00+00:00",
+    "2022-12-20T12:00:00+00:00"
+   ],
+   "rows": [
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.545
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 0.477,
+     "change_vs_hres_percent": -12.3,
+     "ci95": [
+      -13.6,
+      -11.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 1.951,
+     "change_vs_hres_percent": 258.3,
+     "ci95": [
+      248.1,
+      269.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.54,
+     "change_vs_hres_percent": 366.4,
+     "ci95": [
+      351.1,
+      382.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 5013,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.117
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 5013,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 2.033,
+     "change_vs_hres_percent": -4.0,
+     "ci95": [
+      -5.1,
+      -2.9
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 5013,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.966,
+     "change_vs_hres_percent": 87.3,
+     "ci95": [
+      72.3,
+      102.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 5013,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.445,
+     "change_vs_hres_percent": 110.0,
+     "ci95": [
+      96.9,
+      122.7
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.561
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 0.538,
+     "change_vs_hres_percent": -4.2,
+     "ci95": [
+      -7.9,
+      -0.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.18,
+     "change_vs_hres_percent": 110.2,
+     "ci95": [
+      94.4,
+      127.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.122,
+     "change_vs_hres_percent": 278.0,
+     "ci95": [
+      243.1,
+      317.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.582
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.51,
+     "change_vs_hres_percent": -4.6,
+     "ci95": [
+      -6.0,
+      -3.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.814,
+     "change_vs_hres_percent": 14.6,
+     "ci95": [
+      11.2,
+      18.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.209,
+     "change_vs_hres_percent": 39.6,
+     "ci95": [
+      30.2,
+      50.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.911
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 0.782,
+     "change_vs_hres_percent": -14.2,
+     "ci95": [
+      -15.6,
+      -12.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.821,
+     "change_vs_hres_percent": 209.5,
+     "ci95": [
+      199.8,
+      218.9
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.541,
+     "change_vs_hres_percent": 178.9,
+     "ci95": [
+      170.0,
+      188.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4986,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.318
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4986,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 2.204,
+     "change_vs_hres_percent": -4.9,
+     "ci95": [
+      -6.8,
+      -2.9
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4986,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 5.412,
+     "change_vs_hres_percent": 133.5,
+     "ci95": [
+      115.1,
+      151.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4986,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.636,
+     "change_vs_hres_percent": 100.0,
+     "ci95": [
+      84.4,
+      116.9
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.806
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 0.736,
+     "change_vs_hres_percent": -8.7,
+     "ci95": [
+      -13.7,
+      -3.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.865,
+     "change_vs_hres_percent": 131.3,
+     "ci95": [
+      110.4,
+      154.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.217,
+     "change_vs_hres_percent": 174.9,
+     "ci95": [
+      144.0,
+      208.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.709
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.575,
+     "change_vs_hres_percent": -7.8,
+     "ci95": [
+      -10.0,
+      -5.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.294,
+     "change_vs_hres_percent": 34.2,
+     "ci95": [
+      24.9,
+      43.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 68,
+     "variable": "2m_temperature",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.302,
+     "change_vs_hres_percent": 34.7,
+     "ci95": [
+      25.5,
+      44.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.341
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 1.164,
+     "change_vs_hres_percent": -13.2,
+     "ci95": [
+      -15.4,
+      -10.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.071,
+     "change_vs_hres_percent": 129.1,
+     "ci95": [
+      120.8,
+      138.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.539,
+     "change_vs_hres_percent": 89.4,
+     "ci95": [
+      83.1,
+      96.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4977,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.764
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4977,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 2.565,
+     "change_vs_hres_percent": -7.2,
+     "ci95": [
+      -9.9,
+      -4.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4977,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 5.57,
+     "change_vs_hres_percent": 101.5,
+     "ci95": [
+      87.9,
+      115.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4977,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.625,
+     "change_vs_hres_percent": 67.3,
+     "ci95": [
+      56.0,
+      79.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.988
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 0.919,
+     "change_vs_hres_percent": -7.0,
+     "ci95": [
+      -12.8,
+      -0.7
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.137,
+     "change_vs_hres_percent": 116.3,
+     "ci95": [
+      95.0,
+      137.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.222,
+     "change_vs_hres_percent": 124.8,
+     "ci95": [
+      100.5,
+      149.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 67,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.763
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 67,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.576,
+     "change_vs_hres_percent": -10.6,
+     "ci95": [
+      -13.8,
+      -7.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 67,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.416,
+     "change_vs_hres_percent": 37.0,
+     "ci95": [
+      27.2,
+      47.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 67,
+     "variable": "2m_temperature",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.199,
+     "change_vs_hres_percent": 24.7,
+     "ci95": [
+      15.5,
+      35.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.907
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 1.628,
+     "change_vs_hres_percent": -14.6,
+     "ci95": [
+      -17.3,
+      -11.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.269,
+     "change_vs_hres_percent": 71.4,
+     "ci95": [
+      65.4,
+      78.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.529,
+     "change_vs_hres_percent": 32.6,
+     "ci95": [
+      27.3,
+      38.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4983,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 3.377
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4983,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 3.227,
+     "change_vs_hres_percent": -4.4,
+     "ci95": [
+      -9.1,
+      0.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4983,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 5.925,
+     "change_vs_hres_percent": 75.5,
+     "ci95": [
+      62.0,
+      89.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4983,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.529,
+     "change_vs_hres_percent": 34.1,
+     "ci95": [
+      24.8,
+      43.7
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.195
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.097,
+     "change_vs_hres_percent": -8.2,
+     "ci95": [
+      -14.4,
+      -1.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.321,
+     "change_vs_hres_percent": 94.2,
+     "ci95": [
+      77.0,
+      111.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.156,
+     "change_vs_hres_percent": 80.4,
+     "ci95": [
+      63.1,
+      100.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.994
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.806,
+     "change_vs_hres_percent": -9.4,
+     "ci95": [
+      -13.3,
+      -5.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.746,
+     "change_vs_hres_percent": 37.7,
+     "ci95": [
+      27.6,
+      48.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.296,
+     "change_vs_hres_percent": 15.1,
+     "ci95": [
+      8.0,
+      22.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.536
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 2.229,
+     "change_vs_hres_percent": -12.1,
+     "ci95": [
+      -14.8,
+      -9.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.417,
+     "change_vs_hres_percent": 34.7,
+     "ci95": [
+      30.0,
+      40.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.532,
+     "change_vs_hres_percent": -0.2,
+     "ci95": [
+      -2.9,
+      2.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4994,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 4.57
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4994,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 4.116,
+     "change_vs_hres_percent": -9.9,
+     "ci95": [
+      -14.8,
+      -3.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4994,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 6.318,
+     "change_vs_hres_percent": 38.2,
+     "ci95": [
+      25.9,
+      51.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4994,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 4.737,
+     "change_vs_hres_percent": 3.6,
+     "ci95": [
+      -4.5,
+      12.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.581
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.397,
+     "change_vs_hres_percent": -11.7,
+     "ci95": [
+      -17.4,
+      -5.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.385,
+     "change_vs_hres_percent": 50.8,
+     "ci95": [
+      38.3,
+      64.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.094,
+     "change_vs_hres_percent": 32.5,
+     "ci95": [
+      21.4,
+      45.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.119
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 2.019,
+     "change_vs_hres_percent": -4.7,
+     "ci95": [
+      -10.7,
+      1.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.835,
+     "change_vs_hres_percent": 33.8,
+     "ci95": [
+      22.1,
+      45.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 69,
+     "variable": "2m_temperature",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.231,
+     "change_vs_hres_percent": 5.3,
+     "ci95": [
+      -3.1,
+      14.7
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.679
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 0.616,
+     "change_vs_hres_percent": -9.3,
+     "ci95": [
+      -9.9,
+      -8.7
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.763,
+     "change_vs_hres_percent": 306.8,
+     "ci95": [
+      301.0,
+      312.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.471,
+     "change_vs_hres_percent": 263.7,
+     "ci95": [
+      259.7,
+      267.9
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4506,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.596
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4506,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 1.592,
+     "change_vs_hres_percent": -0.3,
+     "ci95": [
+      -0.6,
+      0.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4506,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.312,
+     "change_vs_hres_percent": 44.9,
+     "ci95": [
+      40.0,
+      49.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4506,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.11,
+     "change_vs_hres_percent": 32.2,
+     "ci95": [
+      29.1,
+      35.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.613
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 0.567,
+     "change_vs_hres_percent": -7.6,
+     "ci95": [
+      -12.0,
+      -3.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.114,
+     "change_vs_hres_percent": 81.7,
+     "ci95": [
+      70.5,
+      94.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.452,
+     "change_vs_hres_percent": 136.7,
+     "ci95": [
+      115.7,
+      157.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 52,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.548
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 52,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.567,
+     "change_vs_hres_percent": 1.2,
+     "ci95": [
+      -0.8,
+      3.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 52,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.593,
+     "change_vs_hres_percent": 2.9,
+     "ci95": [
+      -0.5,
+      8.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 52,
+     "variable": "10m_wind_speed",
+     "lead_h": 24,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.67,
+     "change_vs_hres_percent": 7.9,
+     "ci95": [
+      2.5,
+      12.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.262
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 1.104,
+     "change_vs_hres_percent": -12.5,
+     "ci95": [
+      -13.5,
+      -11.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.328,
+     "change_vs_hres_percent": 163.8,
+     "ci95": [
+      160.1,
+      167.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.472,
+     "change_vs_hres_percent": 95.9,
+     "ci95": [
+      93.5,
+      98.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4618,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.725
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4618,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 1.7,
+     "change_vs_hres_percent": -1.4,
+     "ci95": [
+      -2.3,
+      -0.7
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4618,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.612,
+     "change_vs_hres_percent": 51.5,
+     "ci95": [
+      46.3,
+      57.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4618,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.228,
+     "change_vs_hres_percent": 29.2,
+     "ci95": [
+      25.1,
+      34.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.867
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 0.751,
+     "change_vs_hres_percent": -13.3,
+     "ci95": [
+      -17.6,
+      -8.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.684,
+     "change_vs_hres_percent": 94.3,
+     "ci95": [
+      80.7,
+      108.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.484,
+     "change_vs_hres_percent": 71.3,
+     "ci95": [
+      57.1,
+      86.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.922
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.81,
+     "change_vs_hres_percent": -5.8,
+     "ci95": [
+      -14.2,
+      1.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.184,
+     "change_vs_hres_percent": 13.7,
+     "ci95": [
+      7.9,
+      18.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 72,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.103,
+     "change_vs_hres_percent": 9.4,
+     "ci95": [
+      -1.5,
+      16.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.907
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 1.762,
+     "change_vs_hres_percent": -7.6,
+     "ci95": [
+      -9.3,
+      -6.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.393,
+     "change_vs_hres_percent": 78.0,
+     "ci95": [
+      75.1,
+      80.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.461,
+     "change_vs_hres_percent": 29.1,
+     "ci95": [
+      27.0,
+      31.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4604,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.9
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4604,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 1.857,
+     "change_vs_hres_percent": -2.3,
+     "ci95": [
+      -3.8,
+      -0.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4604,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.574,
+     "change_vs_hres_percent": 35.5,
+     "ci95": [
+      31.1,
+      40.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4604,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.181,
+     "change_vs_hres_percent": 14.7,
+     "ci95": [
+      11.2,
+      18.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 0.999
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 0.934,
+     "change_vs_hres_percent": -6.5,
+     "ci95": [
+      -12.4,
+      0.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.852,
+     "change_vs_hres_percent": 85.4,
+     "ci95": [
+      70.4,
+      101.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.47,
+     "change_vs_hres_percent": 47.2,
+     "ci95": [
+      35.4,
+      60.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.589
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.652,
+     "change_vs_hres_percent": 4.0,
+     "ci95": [
+      -0.6,
+      8.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.919,
+     "change_vs_hres_percent": 20.7,
+     "ci95": [
+      9.5,
+      30.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 56,
+     "variable": "10m_wind_speed",
+     "lead_h": 120,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.771,
+     "change_vs_hres_percent": 11.4,
+     "ci95": [
+      -3.5,
+      28.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.486
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 2.472,
+     "change_vs_hres_percent": -0.6,
+     "ci95": [
+      -2.2,
+      1.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.393,
+     "change_vs_hres_percent": 36.5,
+     "ci95": [
+      34.5,
+      38.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.451,
+     "change_vs_hres_percent": -1.4,
+     "ci95": [
+      -3.0,
+      0.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4682,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.135
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4682,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 2.078,
+     "change_vs_hres_percent": -2.7,
+     "ci95": [
+      -5.1,
+      -0.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4682,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.554,
+     "change_vs_hres_percent": 19.6,
+     "ci95": [
+      16.0,
+      23.0
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4682,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.127,
+     "change_vs_hres_percent": -0.4,
+     "ci95": [
+      -3.2,
+      2.6
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.178
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.129,
+     "change_vs_hres_percent": -4.2,
+     "ci95": [
+      -15.8,
+      11.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.902,
+     "change_vs_hres_percent": 61.4,
+     "ci95": [
+      46.8,
+      78.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.408,
+     "change_vs_hres_percent": 19.5,
+     "ci95": [
+      9.4,
+      30.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 54,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.985
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 54,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 2.047,
+     "change_vs_hres_percent": 3.1,
+     "ci95": [
+      -1.1,
+      6.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 54,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.203,
+     "change_vs_hres_percent": 11.0,
+     "ci95": [
+      6.3,
+      15.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 54,
+     "variable": "10m_wind_speed",
+     "lead_h": 168,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.064,
+     "change_vs_hres_percent": 4.0,
+     "ci95": [
+      -0.0,
+      6.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 3.023
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 3.164,
+     "change_vs_hres_percent": 4.7,
+     "ci95": [
+      2.9,
+      6.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 3.427,
+     "change_vs_hres_percent": 13.4,
+     "ci95": [
+      11.6,
+      15.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.475,
+     "change_vs_hres_percent": -18.1,
+     "ci95": [
+      -19.1,
+      -17.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4361,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 2.395
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4361,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Aurora",
+     "rmse": 2.221,
+     "change_vs_hres_percent": -7.2,
+     "ci95": [
+      -10.0,
+      -4.2
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4361,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Persistence",
+     "rmse": 2.555,
+     "change_vs_hres_percent": 6.7,
+     "ci95": [
+      2.8,
+      10.5
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 4361,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "world",
+     "model": "Climatology 1990-2019",
+     "rmse": 2.191,
+     "change_vs_hres_percent": -8.5,
+     "ci95": [
+      -11.7,
+      -5.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.363
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.396,
+     "change_vs_hres_percent": 2.4,
+     "ci95": [
+      -3.6,
+      8.4
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 2.041,
+     "change_vs_hres_percent": 49.8,
+     "ci95": [
+      38.4,
+      63.3
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "analysis",
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.486,
+     "change_vs_hres_percent": 9.0,
+     "ci95": [
+      -0.4,
+      17.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 43,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "HRES (ECMWF, physics)",
+     "rmse": 1.546
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 43,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Aurora",
+     "rmse": 1.513,
+     "change_vs_hres_percent": -2.1,
+     "ci95": [
+      -6.7,
+      4.8
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 43,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Persistence",
+     "rmse": 1.688,
+     "change_vs_hres_percent": 9.2,
+     "ci95": [
+      2.6,
+      17.1
+     ]
+    },
+    {
+     "year": 2022,
+     "truth": "airports",
+     "stations": 43,
+     "variable": "10m_wind_speed",
+     "lead_h": 240,
+     "region": "india",
+     "model": "Climatology 1990-2019",
+     "rmse": 1.459,
+     "change_vs_hres_percent": -5.6,
+     "ci95": [
+      -12.0,
+      -0.6
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -6,6 +6,13 @@ import type { MapLayersResponse } from "../server/services/mapLayers";
 import type { Alert, DataStatus, ResolvedLocation, WarningsInfo } from "../server/core/models";
 import type { Notice, NotificationSettings, Rule } from "../server/services/notifications";
 
+import type { RunEvent, RunResult } from "../server/agent/runs";
+import type { AiStatus } from "../server/agent/runs";
+import type { TaskSpec, Metric } from "../server/agent/monitoring";
+import type { Execution, ExecutionDetail, NotificationEvent, Task } from "../server/agent/taskStore";
+import type { Profile } from "../server/routes/agents";
+import type { MlPrediction } from "../server/services/mlClient";
+
 type Result<K extends keyof Intelligence> = Intelligence[K] extends (...a: never[]) => Promise<infer R> ? R : never;
 export type { Alert, DataStatus, MapLayersResponse, Notice, NotificationSettings, ResolvedLocation, Rule, WarningsInfo };
 export type { DailyForecastPoint, HourlyForecastPoint, Provenance } from "../server/core/models";
@@ -34,3 +41,12 @@ export type { AlertOutline } from "../server/services/alertsService";
 export type { PointConditions } from "../server/providers/openMeteoGrid";
 export type { TravelMode } from "../server/services/travel";
 export type { Activity } from "../server/services/activity";
+export type { AiStatus, ExecutionDetail, Metric, MlPrediction, NotificationEvent, Profile, RunEvent, RunResult, TaskSpec };
+export type ApprovalCard = Extract<RunEvent, { type: "approval" }>["approval"];
+export type TaskView = Omit<Task, "sessionId" | "leaseUntil"> & { summary: string };
+export interface AgentsOverview {
+  tasks: TaskView[]; events: NotificationEvent[]; profile: Profile; persistent: boolean;
+  approvals: { id: string; action: string; createdAt: string; expiresAt: string; title: string; spec: TaskSpec; summary: string }[];
+  executions: (Omit<Execution, "sessionId" | "detail"> & { response?: string; errors?: { code: string; message: string }[]; tools?: string[] })[];
+}
+export interface AgentsStatus { ai: AiStatus; monitoring: { persistent: boolean; lastPassAt: string | null; wakeUpConfigured: boolean }; limits: { tasks: number; questionsPerDay: number } }

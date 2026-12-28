@@ -55,6 +55,8 @@ export async function buildApp(cfg: AppConfig): Promise<Built> {
   app.use("/api", express.json({ limit: "64kb" }));
   app.get("/api/health", (_req, res) => { res.json({ status: "ok", timestamp: new Date().toISOString() }); });
   app.use("/api/v1", api.router);
+  // The model endpoints are also reachable without a version, as their documentation gives them.
+  app.use("/api/ml", (req, _res, next) => { req.url = `/ml${req.url}`; next(); }, api.router);
   // Broken JSON is rejected before the API's own error handler is reached.
   app.use("/api", (err: { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     logger.warn("Request rejected", { status: err.status });

@@ -28,7 +28,10 @@ Weather answers carry `dataStatus` (LIVE, STALE, PARTIAL, UNAVAILABLE, DEMO) and
 | `GET /risk/analyze` | Rule and model risk with reasons |
 | `POST /travel/analyze` | `{ from, to, mode?, departure? }`, up to six days ahead |
 | `GET /agriculture/crops`, `POST /agriculture/analyze` | `{ crop, stage?, soil?, location, irrigationAvailable? }` |
-| `POST /assistant/chat` | `{ query, location?, language?, conversationId?, units? }` |
+| `POST /assistant/chat` | `{ query, location?, language?, conversationId?, units? }`. Rule-based answer |
+| `GET /agents/status` | Is a language model connected, which one, when watches were last checked |
+| `POST /ml/<model>` | `{ location }`. A trained model: `rain`, `heavy-rain`, `strong-wind`, `temperature`, `temperature-confidence`, `temperature-anomaly` |
+| `GET /ml/models`, `/ml/models/:id`, `/ml/health` | Model cards with test results, state of the model service |
 | `GET /health`, `/ready`, `/system/status`, `/providers/health`, `/sources`, `/metrics`, `/metrics/prometheus` | Operation |
 
 ## With a session
@@ -39,11 +42,19 @@ everything stored under it.
 | Method and path | Purpose |
 |---|---|
 | `GET /assistant/conversations`, `/assistant/conversations/:id` | Your earlier chats |
+| `POST /assistant/stream` | Same input. Answer of the language model as server-sent events: progress, checked sentences, sources |
+| `GET /agents/overview`, `GET /agents/executions/:id` | Watches, proposals and executions |
+| `POST /agents/executions/:id/resume` | Continue an execution that was interrupted |
+| `POST /agents/tasks`, `PUT` and `DELETE /agents/tasks/:id`, `POST /agents/tasks/:id/check` | Watches |
+| `POST /agents/approvals/:id` | Approve or refuse a proposal of the assistant |
+| `GET`, `PUT` and `DELETE /agents/profile` | Named places and preferences |
 | `POST /assistant/feedback` | `{ messageId, rating: "up" or "down", comment? }` |
 | `GET /notifications` | Rules, notices, settings |
 | `POST /notifications/rules`, `DELETE /notifications/rules/:id` | Rule types: `rain`, `heat`, `aqi`, `warning`, `trip` |
 | `PUT /notifications/settings` | Quiet hours, time zone, language |
 | `POST /notifications/read`, `POST` and `DELETE /notifications/push` | Mark as read, push subscription |
+
+`/internal/...` is for the AI service and the schedule only and answers 401 to anybody else.
 
 `GET /admin/overview` needs `ADMIN_API_KEY`. `WebSocket /api/v1/realtime` sends `alerts_update` when warnings change.
 Limits: 180 requests a minute per address, 20 for chat and new sessions; `X-RateLimit-*` headers show what is left.

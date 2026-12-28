@@ -10,6 +10,9 @@ import type { Intelligence } from "../services/intelligence";
 import type { ConversationStore } from "../services/conversationStore";
 import type { SessionStore } from "../services/sessionStore";
 import type { NotificationService } from "../services/notifications";
+import type { AgentStore } from "../agent/taskStore";
+import type { AgentRuns } from "../agent/runs";
+import type { MonitoringWorker } from "../agent/worker";
 import type { SessionClaims } from "../middleware/auth";
 import type { ResolvedLocation } from "../core/models";
 import { UnavailableError } from "../services/intelligence";
@@ -26,6 +29,9 @@ export interface RouteDeps {
   conversations: ConversationStore;
   store: SessionStore;
   notifications: NotificationService;
+  agents: AgentStore;
+  runs: AgentRuns;
+  worker: MonitoringWorker;
 }
 
 export const meta = () => ({ mode: getRegistry().mode, retrievedAt: new Date().toISOString() });

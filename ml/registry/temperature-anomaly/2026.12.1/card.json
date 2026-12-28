@@ -1,0 +1,87 @@
+{
+ "name": "temperature-anomaly",
+ "version": "2026.12.1",
+ "definition": "A day whose mean temperature lies outside the range that holds 98% of the days at the nearest station at this time of the year",
+ "kind": "distance from the usual, in units of the usual spread",
+ "dataset": {
+  "name": "gsod-2015-2024/1",
+  "days": 1222937,
+  "stations": 480
+ },
+ "provenance": [
+  {
+   "name": "NOAA Global Summary of the Day",
+   "url": "https://registry.opendata.aws/noaa-gsod/",
+   "licence": "US government data set"
+  }
+ ],
+ "feature_schema": "gsod-daily-mean/1",
+ "features": [
+  "t_mean",
+  "day_of_year",
+  "station"
+ ],
+ "training_period": [
+  "2015-01-01",
+  "2022-12-31"
+ ],
+ "test_period": [
+  "2023-01-01",
+  "2024-12-31"
+ ],
+ "coverage": {
+  "area": "within 75 km and 300 m of height of one of the stations",
+  "max_distance_km": 75,
+  "max_height_difference_m": 300
+ },
+ "config": {
+  "method": "yearly curve with two waves for mean and spread"
+ },
+ "calibration": {
+  "method": "limits hold 98% of the days 2015 to 2022",
+  "low": -2.4027979881876784,
+  "high": 2.2556698730140146
+ },
+ "metrics": {
+  "days_seen_by_neither_2023_2024": {
+   "baseline": {
+    "flagged_share": 0.03,
+    "by_month_lowest": 0.0259,
+    "by_month_highest": 0.0377,
+    "stations_with_more_than_10_percent_flagged": 0.0209
+   },
+   "isolation_forest": {
+    "flagged_share": 0.0186,
+    "by_month_lowest": 0.0128,
+    "by_month_highest": 0.0299,
+    "stations_with_more_than_10_percent_flagged": 0.0439
+   }
+  },
+  "found_after_a_shift_of": {
+   "-10 C": {
+    "baseline": 0.7664,
+    "isolation_forest": 0.0553
+   },
+   "+10 C": {
+    "baseline": 0.8257,
+    "isolation_forest": 0.1158
+   }
+  },
+  "with_forecast_as_input_2025": {
+   "n": 161400,
+   "flagged_share": 0.0469
+  }
+ },
+ "baselines": [
+  "isolation forest"
+ ],
+ "gate": {
+  "passed": true,
+  "rule": "1 to 4% of unseen days flagged, and a shift of 10 degrees found more often than by the isolation forest",
+  "reason": "3.0% of unseen days flagged; a shift of 10 degrees found in 77% or more, by the isolation forest in 12% or fewer"
+ },
+ "created_at": "2026-12-28T19:54:14+00:00",
+ "checksums": {
+  "climatology.npz": "2871f41c3ead21cd65e651caf6aedb89c9d85cfc3d2247cdadd032cdcce02589"
+ }
+}

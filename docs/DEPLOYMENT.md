@@ -1,5 +1,7 @@
 # Deployment
 
+New in 4.0 (AI service, schedule, lasting database): [DEPLOYMENT_40.md](DEPLOYMENT_40.md).
+
 **The app is online since 28 December 2026: https://weathergpt-azure-mu.vercel.app**
 
 | Part | Host | Set up by |

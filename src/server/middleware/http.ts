@@ -14,6 +14,9 @@ export class HttpError extends Error {
 export const ambiguous = (place: string, candidates: ResolvedLocation[]) =>
   new HttpError(409, "location_ambiguous", `Several places are called "${place}". Choose one and send its coordinates.`, { candidates });
 
+/** When somebody last used the API. Health checks and our own services do not count. */
+export let lastVisitAt = Date.now();
+
 export function requestContext(req: Request, res: Response, next: NextFunction): void {
   const given = req.header("x-request-id");
   const id = given && /^[\w-]{1,64}$/.test(given) ? given : newRequestId();
@@ -25,6 +28,7 @@ export function requestContext(req: Request, res: Response, next: NextFunction):
   res.setHeader("Cache-Control", "no-store");
   res.removeHeader("X-Powered-By");
   const start = Date.now();
+  if (!/^\/(health|ready|metrics|internal)/.test(req.path)) lastVisitAt = start;
   // How many addresses the proxies in front reported. TRUST_PROXY must match it; the addresses are not logged.
   const forwards = (req.header("x-forwarded-for") ?? "").split(",").filter(Boolean).length;
   res.on("finish", () => {

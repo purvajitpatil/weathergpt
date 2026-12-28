@@ -10,5 +10,7 @@ tests
 test-results
 playwright-report
 ml
+ai
+research
 *.log
 *.rdb

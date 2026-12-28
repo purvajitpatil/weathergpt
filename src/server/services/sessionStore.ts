@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { logger } from "../logger";
 
-export type Kind = "rule" | "push" | "notice" | "settings" | "feedback";
+export type Kind = "rule" | "push" | "notice" | "settings" | "feedback" | "profile";
 export interface Item<T> { id: string; sessionId: string; createdAt: string; data: T }
 
 export class SessionStore {
@@ -52,7 +52,7 @@ export class SessionStore {
 
   /** Marks a session as still in use, so that retention keeps its rules. */
   async touch(sessionId: string): Promise<void> {
-    if (db.isConnected()) await db.query(`UPDATE session_items SET updated_at = NOW() WHERE session_id = $1 AND kind IN ('rule', 'push', 'settings')`, [sessionId]);
+    if (db.isConnected()) await db.query(`UPDATE session_items SET updated_at = NOW() WHERE session_id = $1 AND kind IN ('rule', 'push', 'settings', 'profile')`, [sessionId]);
   }
 
   /** Everything this session stored, for "delete my data". */

@@ -1,0 +1,616 @@
+{
+ "name": "heavy-rain",
+ "version": "2026.12.1",
+ "definition": "Heavy rain within 24 hours: at least 64.5 mm in the Indian region (India Meteorological Department), at least 50 mm elsewhere",
+ "kind": "probability of an event in a 24 hour window",
+ "dataset": {
+  "name": "gfs-isd/1",
+  "rows_training": 531536,
+  "events_training": 5396,
+  "rows_test": 216189,
+  "stations_training": 405,
+  "stations_held_out": 121,
+  "stations_rejected": 23
+ },
+ "provenance": [
+  {
+   "name": "NOAA GFS 0.5 degree forecasts, 18Z runs",
+   "url": "https://registry.opendata.aws/noaa-gfs-bdp-pds/",
+   "licence": "US government work"
+  },
+  {
+   "name": "NOAA Integrated Surface Database, Global Hourly",
+   "url": "https://registry.opendata.aws/noaa-isd/",
+   "licence": "US government data set; some national reports fall under WMO Resolution 40"
+  }
+ ],
+ "feature_schema": "gfs-0p50/1",
+ "features": [
+  "rain_mm",
+  "rain_max_3h",
+  "rain_steps",
+  "rain_before_6h",
+  "rain_after_6h",
+  "gust_max",
+  "wind_mean",
+  "wind_max",
+  "t_mean",
+  "t_max",
+  "dewpoint_mean",
+  "dew_depression_min",
+  "cape_max",
+  "cape_mean",
+  "pwat_mean",
+  "pwat_max",
+  "cloud_mean",
+  "pressure_min",
+  "pressure_change",
+  "u_mean",
+  "v_mean",
+  "lead_h",
+  "season_sin",
+  "season_cos",
+  "limit_mm"
+ ],
+ "feature_range": {
+  "rain_mm": [
+   0.0,
+   86.7346
+  ],
+  "rain_max_3h": [
+   0.0,
+   30.4194
+  ],
+  "rain_steps": [
+   0.0,
+   8.0
+  ],
+  "rain_before_6h": [
+   0.0,
+   30.2215
+  ],
+  "rain_after_6h": [
+   0.0,
+   27.5805
+  ],
+  "gust_max": [
+   0.9833,
+   27.7284
+  ],
+  "wind_mean": [
+   0.4286,
+   16.0084
+  ],
+  "wind_max": [
+   0.72,
+   20.1024
+  ],
+  "t_mean": [
+   -51.7415,
+   39.62
+  ],
+  "t_max": [
+   -47.2393,
+   46.0344
+  ],
+  "dewpoint_mean": [
+   -62.9131,
+   26.2278
+  ],
+  "dew_depression_min": [
+   0.0078,
+   30.9027
+  ],
+  "cape_max": [
+   0.0,
+   3508.4395
+  ],
+  "cape_mean": [
+   0.0,
+   2888.426
+  ],
+  "pwat_mean": [
+   0.2338,
+   73.6471
+  ],
+  "pwat_max": [
+   0.2836,
+   76.2361
+  ],
+  "cloud_mean": [
+   0.0,
+   100.0
+  ],
+  "pressure_min": [
+   967.9112,
+   1044.5532
+  ],
+  "pressure_change": [
+   -25.3597,
+   25.1581
+  ],
+  "u_mean": [
+   -11.2723,
+   13.2343
+  ],
+  "v_mean": [
+   -11.396,
+   10.5642
+  ],
+  "lead_h": [
+   6.0,
+   36.0
+  ],
+  "season_sin": [
+   -1.0,
+   1.0
+  ],
+  "season_cos": [
+   -1.0,
+   1.0
+  ],
+  "limit_mm": [
+   50.0,
+   64.5
+  ]
+ },
+ "training_period": [
+  "2023-01-01",
+  "2024-12-28"
+ ],
+ "test_period": [
+  "2025-01-01",
+  "2025-08-23"
+ ],
+ "coverage": {
+  "area": "world, 80S to 80N",
+  "lead_hours": [
+   6,
+   60
+  ],
+  "runs": "trained on 18Z runs"
+ },
+ "config": {
+  "objective": "binary:logistic",
+  "tree_method": "hist",
+  "max_depth": 6,
+  "eta": 0.06,
+  "min_child_weight": 60,
+  "subsample": 0.7,
+  "colsample_bytree": 0.7,
+  "reg_lambda": 5.0,
+  "max_bin": 128,
+  "seed": 4,
+  "trees": 30,
+  "tried_in_training_period": [
+   {
+    "depth": 4,
+    "place_features": true,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.03638
+   },
+   {
+    "depth": 4,
+    "place_features": true,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.03636
+   },
+   {
+    "depth": 4,
+    "place_features": false,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.03615
+   },
+   {
+    "depth": 4,
+    "place_features": false,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.03609
+   },
+   {
+    "depth": 6,
+    "place_features": true,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.03626
+   },
+   {
+    "depth": 6,
+    "place_features": true,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.03661
+   },
+   {
+    "depth": 6,
+    "place_features": false,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.03603
+   },
+   {
+    "depth": 6,
+    "place_features": false,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.03617
+   }
+  ]
+ },
+ "start": {
+  "coef": [
+   1.9159820079803467,
+   -0.04022675007581711,
+   -0.002381704282015562,
+   0.1662958264350891
+  ],
+  "intercept": -8.012565612792969,
+  "terms": [
+   "log1p(amount)",
+   "log1p(amount)^2",
+   "lead_h/24",
+   "indian_region"
+  ]
+ },
+ "calibration": {
+  "method": "Platt scaling on the rolling-origin folds, at stations left out of each fold",
+  "a": 0.9617129807460909,
+  "b": -0.1308586416104664
+ },
+ "threshold": 0.15,
+ "metrics": {
+  "unseen_places_and_time": {
+   "n": 47853,
+   "events": 409,
+   "rate": 0.00855,
+   "brier": 0.00796,
+   "roc_auc": 0.9261,
+   "pr_auc": 0.1509,
+   "precision": 0.1638,
+   "recall": 0.2836,
+   "f1": 0.2077,
+   "skill_vs_corrected_gfs": 0.0216,
+   "skill_vs_corrected_gfs_95": [
+    0.01,
+    0.0345
+   ],
+   "skill_vs_climatology": 0.0583,
+   "skill_vs_climatology_95": [
+    0.0271,
+    0.0878
+   ],
+   "baselines": {
+    "corrected_gfs": {
+     "n": 47853,
+     "events": 409,
+     "rate": 0.00855,
+     "brier": 0.00813,
+     "roc_auc": 0.9176,
+     "pr_auc": 0.1272
+    },
+    "climatology": {
+     "n": 47853,
+     "events": 409,
+     "rate": 0.00855,
+     "brier": 0.00845,
+     "roc_auc": 0.8173,
+     "pr_auc": 0.0347
+    },
+    "gfs_yes_no": {
+     "brier": 0.00978,
+     "precision": 0.2966,
+     "recall": 0.1051,
+     "f1": 0.1552
+    },
+    "rules_3_0": {
+     "rule": "20 mm or more in 24 hours",
+     "precision": 0.1017,
+     "recall": 0.4279,
+     "f1": 0.1643
+    },
+    "persistence": {
+     "n": 43148,
+     "brier": 0.01592,
+     "precision": 0.0528,
+     "recall": 0.0521,
+     "f1": 0.0524
+    }
+   }
+  },
+  "seen_places_new_time": {
+   "n": 168336,
+   "events": 1869,
+   "rate": 0.0111,
+   "brier": 0.00952,
+   "roc_auc": 0.9325,
+   "pr_auc": 0.2272,
+   "precision": 0.2591,
+   "recall": 0.3526,
+   "f1": 0.2987,
+   "skill_vs_corrected_gfs": 0.0275,
+   "skill_vs_corrected_gfs_95": [
+    0.0229,
+    0.0318
+   ],
+   "skill_vs_climatology": 0.1045,
+   "skill_vs_climatology_95": [
+    0.0777,
+    0.1304
+   ],
+   "baselines": {
+    "corrected_gfs": {
+     "n": 168336,
+     "events": 1869,
+     "rate": 0.0111,
+     "brier": 0.00979,
+     "roc_auc": 0.9183,
+     "pr_auc": 0.1915
+    },
+    "climatology": {
+     "n": 168336,
+     "events": 1869,
+     "rate": 0.0111,
+     "brier": 0.01063,
+     "roc_auc": 0.8095,
+     "pr_auc": 0.0822
+    },
+    "gfs_yes_no": {
+     "brier": 0.0118,
+     "precision": 0.3784,
+     "recall": 0.0974,
+     "f1": 0.1549
+    },
+    "rules_3_0": {
+     "rule": "20 mm or more in 24 hours",
+     "precision": 0.1628,
+     "recall": 0.4997,
+     "f1": 0.2456
+    },
+    "persistence": {
+     "n": 151692,
+     "brier": 0.01925,
+     "precision": 0.1216,
+     "recall": 0.1204,
+     "f1": 0.121
+    }
+   }
+  },
+  "rolling_origin": [
+   {
+    "from": "2023-07-01",
+    "to": "2024-01-01",
+    "trees": 30,
+    "n": 39920,
+    "events": 529,
+    "rate": 0.01325,
+    "brier": 0.0107,
+    "roc_auc": 0.9542,
+    "pr_auc": 0.3123
+   },
+   {
+    "from": "2024-01-01",
+    "to": "2024-07-01",
+    "trees": 30,
+    "n": 40281,
+    "events": 186,
+    "rate": 0.00462,
+    "brier": 0.00438,
+    "roc_auc": 0.9296,
+    "pr_auc": 0.1351
+   },
+   {
+    "from": "2024-07-01",
+    "to": "2025-01-01",
+    "trees": 143,
+    "n": 49338,
+    "events": 711,
+    "rate": 0.01441,
+    "brier": 0.01235,
+    "roc_auc": 0.922,
+    "pr_auc": 0.2385
+   }
+  ],
+  "by_season": {
+   "January to March": {
+    "n": 83424,
+    "events": 373,
+    "brier": 0.00394,
+    "roc_auc": 0.8977,
+    "pr_auc": 0.1995,
+    "f1": 0.2661,
+    "skill_vs_corrected_gfs": 0.02,
+    "skill_vs_climatology": 0.1112
+   },
+   "April to June": {
+    "n": 84246,
+    "events": 944,
+    "brier": 0.0098,
+    "roc_auc": 0.9338,
+    "pr_auc": 0.2029,
+    "f1": 0.2831,
+    "skill_vs_corrected_gfs": 0.0282,
+    "skill_vs_climatology": 0.0938
+   },
+   "July and August": {
+    "n": 48519,
+    "events": 961,
+    "brier": 0.01708,
+    "roc_auc": 0.9122,
+    "pr_auc": 0.2256,
+    "f1": 0.282,
+    "skill_vs_corrected_gfs": 0.027,
+    "skill_vs_climatology": 0.092
+   }
+  },
+  "by_lead": {
+   "day 1": {
+    "n": 139019,
+    "events": 1325,
+    "brier": 0.00826,
+    "roc_auc": 0.9369,
+    "pr_auc": 0.214,
+    "f1": 0.2835,
+    "skill_vs_corrected_gfs": 0.0241,
+    "skill_vs_climatology": 0.1012
+   },
+   "day 2": {
+    "n": 77170,
+    "events": 953,
+    "brier": 0.01082,
+    "roc_auc": 0.9207,
+    "pr_auc": 0.2038,
+    "f1": 0.2758,
+    "skill_vs_corrected_gfs": 0.0294,
+    "skill_vs_climatology": 0.0888
+   }
+  },
+  "by_region": {
+   "Indian region": {
+    "n": 89466,
+    "events": 1247,
+    "brier": 0.01224,
+    "roc_auc": 0.9299,
+    "pr_auc": 0.2005,
+    "f1": 0.2673,
+    "skill_vs_corrected_gfs": 0.0309,
+    "skill_vs_climatology": 0.0795
+   },
+   "elsewhere": {
+    "n": 126723,
+    "events": 1031,
+    "brier": 0.00701,
+    "roc_auc": 0.9269,
+    "pr_auc": 0.2256,
+    "f1": 0.2993,
+    "skill_vs_corrected_gfs": 0.0208,
+    "skill_vs_climatology": 0.1156
+   }
+  },
+  "reliability_unseen": [
+   {
+    "from": 0.0,
+    "to": 0.1,
+    "n": 46497,
+    "forecast": 0.0072,
+    "observed": 0.0051
+   },
+   {
+    "from": 0.1,
+    "to": 0.2,
+    "n": 941,
+    "forecast": 0.1372,
+    "observed": 0.0956
+   },
+   {
+    "from": 0.2,
+    "to": 0.3,
+    "n": 260,
+    "forecast": 0.2398,
+    "observed": 0.1308
+   },
+   {
+    "from": 0.3,
+    "to": 0.4,
+    "n": 88,
+    "forecast": 0.3392,
+    "observed": 0.2159
+   },
+   {
+    "from": 0.4,
+    "to": 0.5,
+    "n": 40,
+    "forecast": 0.441,
+    "observed": 0.375
+   }
+  ],
+  "runs_at_06z": {
+   "n": 32941,
+   "events": 279,
+   "rate": 0.00847,
+   "brier": 0.00733,
+   "roc_auc": 0.9392,
+   "pr_auc": 0.2227,
+   "skill_vs_corrected_gfs": 0.0423,
+   "skill_vs_corrected_gfs_95": [
+    0.0297,
+    0.0576
+   ]
+  },
+  "confirmation_2022_unseen_places": {
+   "n": 33994,
+   "events": 364,
+   "rate": 0.01071,
+   "brier": 0.00954,
+   "roc_auc": 0.9263,
+   "pr_auc": 0.1865,
+   "skill_vs_corrected_gfs": 0.0273,
+   "skill_vs_corrected_gfs_95": [
+    0.0148,
+    0.0386
+   ]
+  },
+  "confirmation_2022_all_places": {
+   "n": 141752,
+   "events": 1576,
+   "rate": 0.01112,
+   "brier": 0.0095,
+   "roc_auc": 0.9356,
+   "pr_auc": 0.2375,
+   "skill_vs_corrected_gfs": 0.0324,
+   "skill_vs_corrected_gfs_95": [
+    0.025,
+    0.0398
+   ]
+  }
+ },
+ "baselines": [
+  "corrected_gfs",
+  "climatology",
+  "gfs_yes_no",
+  "rules_3_0",
+  "persistence"
+ ],
+ "gate": {
+  "passed": true,
+  "rule": "Brier skill against the corrected GFS forecast and against climatology, 95% interval above zero, places and time not seen in training. The first must hold again on forecasts of 2022, which no choice was based on",
+  "reason": "skill +0.022 [0.01, 0.0345] against the corrected forecast, +0.058 [0.0271, 0.0878] against climatology, +0.027 [0.0148, 0.0386] against the corrected forecast of 2022"
+ },
+ "importance": [
+  {
+   "feature": "pwat_mean",
+   "gain": 0.139
+  },
+  {
+   "feature": "rain_max_3h",
+   "gain": 0.132
+  },
+  {
+   "feature": "rain_mm",
+   "gain": 0.127
+  },
+  {
+   "feature": "pwat_max",
+   "gain": 0.085
+  },
+  {
+   "feature": "dewpoint_mean",
+   "gain": 0.047
+  },
+  {
+   "feature": "v_mean",
+   "gain": 0.046
+  },
+  {
+   "feature": "limit_mm",
+   "gain": 0.045
+  },
+  {
+   "feature": "t_max",
+   "gain": 0.043
+  }
+ ],
+ "amount": {
+  "feature": "rain_mm",
+  "unit": "mm"
+ },
+ "created_at": "2026-12-28T19:48:45+00:00",
+ "checksums": {
+  "model.ubj": "c110781fa21bf3f9edff08e06d709688c51d5b5dab61041695b0f59f27fd3e6f"
+ }
+}

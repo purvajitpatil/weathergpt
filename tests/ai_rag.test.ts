@@ -22,6 +22,82 @@ describe("Reference library retrieval", () => {
     const missed = EVAL.filter(([q, who]) => !searchLibrary(q, 2).some((h) => who.test(h.publisher)));
     expect(missed.length, JSON.stringify(missed.map(([q]) => [q, searchLibrary(q, 2).map((h) => h.publisher)]))).toBeLessThanOrEqual(1);
   });
+  /** The search words were chosen with the first list in view. The second list was written afterwards and not used to change them. */
+  const SEEN: [string, string][] = [
+    ["How many millimetres is heavy rain in India?", "imd-rain"],
+    ["When is rain called extremely heavy?", "imd-rain"],
+    ["Difference between yellow and red warning", "imd-colours"],
+    ["What should I do on a red alert day for heat?", "imd-colours|imd-heat-safety"],
+    ["When does IMD declare a heat wave?", "imd-heatwave"],
+    ["What temperature counts as a severe heatwave in the plains?", "imd-heatwave"],
+    ["Signs of heat stroke", "imd-heat-safety"],
+    ["How do I protect my family from extreme heat?", "imd-heat-safety"],
+    ["Why does it feel hotter when it is humid?", "nws-heatindex"],
+    ["What is the heat index?", "nws-heatindex"],
+    ["Is it safe under a tree during lightning?", "nws-lightning"],
+    ["How long should I wait after thunder?", "nws-lightning"],
+    ["Can I drive through a flooded road?", "nws-flood"],
+    ["How deep must water be to float a car?", "nws-flood"],
+    ["What does 30% chance of rain mean?", "nws-pop"],
+    ["Does probability of precipitation tell how long it will rain?", "nws-pop"],
+    ["Why are many forecasts run at the same time?", "ecmwf-ensemble"],
+    ["What is forecast uncertainty?", "ecmwf-ensemble"],
+    ["What is the difference between a cyclone and a hurricane?", "wmo-cyclone"],
+    ["At which wind speed does a tropical storm become a cyclone?", "wmo-cyclone"],
+    ["What is a normal temperature for a month?", "wmo-normals"],
+    ["Which 30 years are used for climate averages?", "wmo-normals"],
+    ["Is PM10 dangerous?", "who-air"],
+    ["What is the safe limit for PM2.5?", "who-air"],
+    ["What does a poor AQI mean in India?", "cpcb-aqi"],
+    ["Which pollutants are in the Indian AQI?", "cpcb-aqi"],
+    ["What does the purple AQI colour mean?", "epa-aqi"],
+    ["Is AQI 120 bad for children with asthma?", "epa-aqi"],
+    ["How much water does sugarcane need?", "fao-water"],
+    ["Which crop needs more water, rice or wheat?", "fao-water"],
+    ["When does a crop need the most water?", "fao-stages"],
+    ["What is the initial stage of a crop?", "fao-stages"],
+    ["How should I drain my rice field after heavy rain?", "icar-kharif"],
+    ["When to sow rainfed maize?", "icar-kharif"],
+    ["Where do I get the farm bulletin for my district?", "imd-gkms"],
+    ["How often are agromet advisories issued?", "imd-gkms"],
+  ];
+  const HELD_OUT: [string, string][] = [
+    ["What is considered light rain by IMD?", "imd-rain"],
+    ["Rainfall of 120 mm in a day, how is it classified?", "imd-rain"],
+    ["What does green colour code mean in weather alerts?", "imd-colours"],
+    ["Is 45 degrees a heat wave?", "imd-heatwave"],
+    ["What are symptoms of heat exhaustion?", "imd-heat-safety"],
+    ["What should elderly people do in very hot weather?", "imd-heat-safety"],
+    ["How is feels like temperature calculated?", "nws-heatindex"],
+    ["Is my car a good shelter from lightning?", "nws-lightning"],
+    ["Can lightning strike when it is not raining?", "nws-lightning"],
+    ["Should I walk through moving flood water?", "nws-flood"],
+    ["Is 50 percent rain chance the same as half the day?", "nws-pop"],
+    ["Why do weather forecasts change so often?", "ecmwf-ensemble"],
+    ["How can I know if a forecast is reliable?", "ecmwf-ensemble"],
+    ["What is a very severe cyclonic storm?", "wmo-cyclone"],
+    ["Are typhoons and cyclones the same thing?", "wmo-cyclone"],
+    ["What does above normal temperature mean?", "wmo-normals"],
+    ["Which particles in polluted air harm the lungs?", "who-air"],
+    ["What is the category for AQI 250 in India?", "cpcb-aqi"],
+    ["What AQI is unhealthy for sensitive groups?", "epa-aqi"],
+    ["Can I exercise outside when AQI is 160?", "epa-aqi"],
+    ["Is cotton a thirsty crop?", "fao-water"],
+    ["At which growth stage is irrigation most important?", "fao-stages"],
+    ["My cotton field is waterlogged, what now?", "icar-kharif"],
+    ["Who gives weather advice to Indian farmers?", "imd-gkms|icar-kharif"],
+  ];
+  const found = (list: [string, string][]) => list.filter(([q, ids]) => searchLibrary(q, 3).some((h) => ids.split("|").includes(h.id))).length / list.length;
+  it("finds the right entry for everyday wording, also for questions it was not adjusted to", () => {
+    expect(found(SEEN)).toBeGreaterThanOrEqual(0.95);
+    expect(found(HELD_OUT)).toBeGreaterThanOrEqual(0.9);
+  });
+  it("explains its own models", () => {
+    expect(searchLibrary("How accurate are your machine learning estimates?")[0]?.id).toBe("own-models");
+  });
+  it.each(["who won the cricket world cup", "best pizza in Naples", "how do I reset my password", "price of gold today", "write a poem about love"])("stays silent on %s", (q) => {
+    expect(searchLibrary(q)).toEqual([]);
+  });
   it("gives every entry a source, a link and the date it was read", () => {
     for (const { doc } of VERIFIED_CORPUS) {
       expect(doc.url).toMatch(/^https?:\/\//);

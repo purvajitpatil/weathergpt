@@ -29,6 +29,29 @@ not an outside penetration test.
   checked arguments. Its text is used only if every number in it came from a tool; otherwise fixed sentences are used.
 - **Push.** Subscriptions must point to an HTTPS address of a known push service.
 
+## Version 4.0: language model, agents, trained models
+
+| Risk | Control | Test |
+|---|---|---|
+| The model, or text it read, tries to do more than allowed | Node checks the scope in a signed token that lasts ten minutes and names one session and one execution | `agents` |
+| The model changes something by itself | It can only propose. Approval is a separate call that needs the person's session | `agents`, `e2e/agents` |
+| Instructions hidden in a question, a document or a warning | Known patterns are refused; tool results are marked as data; there is no tool that opens an address or runs code | `ai_rag`, `agents` |
+| Invented numbers, warnings, doses or promises of safety | Each sentence is checked before it is shown and removed if it fails | `agents` |
+| Somebody reads another person's watches or executions | Every query names the session | `agents`, `services.integration` |
+| Somebody uses up the free model requests | Limits per day for everybody, per session and per address, and per minute | `agents` |
+| Somebody calls the AI or model service directly | A shared key, compared in constant time. The AI service lets nobody in when no key is set | `ai/tests`, `ml/test_ml.py` |
+| Somebody starts the background checks | A token signed by GitHub for this repository, branch and workflow type, or a secret | `agents` |
+| A changed model file | SHA-256 checksums are checked at loading; models are XGBoost files, not pickles | `ml/test_ml.py` |
+| Keys in logs, code or the browser | Keys only in the environment. The change was searched for keys before it was published | `hosting` |
+
+Remaining risks:
+
+- On free hosting the AI service and the backend share one database user, because the plan has one. The code of the AI service
+  only touches its checkpoint tables, but the database does not enforce it.
+- Pattern checks do not find every injection. The limits on what a tool may do are the real protection.
+- The number check finds invented numbers, not every wrong statement. Sources are shown so that answers can be checked.
+- The Groq key was once sent through a chat. The owner should replace it.
+
 ## Personal data
 
 | Data | Where | How long |
@@ -37,6 +60,9 @@ not an outside penetration test.
 | Saved answers for offline use | The browser | 7 days, or until places are forgotten |
 | Device position | Rounded to about 100 m, sent to load weather, not stored with a session | |
 | Chats, notification rules, push addresses | PostgreSQL, under an anonymous id | `RETENTION_DAYS` (90), or until "Delete all my data" |
+| Questions to the AI model, with place and weather data | Sent to the model's host (Groq by default). [It does not keep them by default](https://console.groq.com/docs/your-data.md) but may log them for up to 30 days to investigate errors or abuse | Terms of the host |
+| Watches, executions, approvals, named places | PostgreSQL, under the anonymous id | As chats; executions of the schedule 14 days |
+| State of an answer in progress | PostgreSQL | Until the answer is done, at most two days |
 | Request logs | Endpoint, status and duration; no coordinates and no questions | Set by the host |
 
 Weather services receive the coordinates and the server's address, not the visitor's. Map and picture tiles are loaded

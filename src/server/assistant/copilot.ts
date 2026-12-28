@@ -95,12 +95,21 @@ export function planTools(u: QueryUnderstanding): { tool: ToolName; args: Record
   }
 }
 
-const UNIT = String.raw`\s*(°\s*[CF]|%|km\/h|mph|m\/s|mm|cm|hPa|µg\/m³|μg\/m³|m³\/s|km|m\b|kph)`;
+const UNIT = String.raw`\s*(°\s*[CF]|°deg|%|km\/h|mph|m\/s|mm|cm|hPa|µg\/m³|μg\/m³|m³\/s|km|m\b|kph)`;
+/** Units written as words, so that "42 degrees" is checked like "42 °C". A plain "degrees" may be either scale. */
+const WORDS: [RegExp, string][] = [
+  [/degrees?\s*(?:celsius|c\b)|डिग्री सेल्सियस|अंश सेल्सिअस/gi, "°C"], [/degrees?\s*(?:fahrenheit|f\b)/gi, "°F"], [/degrees?\b|डिग्री|अंश|டிகிரி|డిగ్రీ(?:ల|లు)?|ডিগ্রি|ડિગ્રી|ಡಿಗ್ರಿ/gi, "°deg"],
+  [/per ?cent\b|प्रतिशत|टक्के|சதவீதம்|சதவிகிதம்|శాతం|শতাংশ|ટકા|ಪ್ರತಿಶತ/gi, "%"], [/kilomet(?:re|er)s? (?:per|an) hour|किमी प्रति (?:घंटा|घंटे|तास)/gi, "km/h"], [/miles (?:per|an) hour/gi, "mph"],
+  [/millimet(?:re|er)s?|मिमी|मि\.मी\.|मिलीमीटर|மிமீ|మిమీ|মিমি|મીમી|ಮಿಮೀ/gi, "mm"],
+];
+const plainUnits = (s: string) => WORDS.reduce((t, [from, to]) => t.replace(from, to), s);
 const asciiDigits = (s: string) => s.replace(/[\u0966-\u096F\u09E6-\u09EF\u0AE6-\u0AEF\u0BE6-\u0BEF\u0C66-\u0C6F\u0CE6-\u0CEF]/g, (d) => String((d.codePointAt(0)! - 0x0966) % 0x80 % 10));
 
 type Quantity = { unit: RegExp; keys: RegExp; from: (v: number) => number };
 /** Which fields can back a number with this unit, and how the field's metric value converts to it. */
 const QUANTITIES: Quantity[] = [
+  { unit: /°deg/, keys: /temp|feels|dew|sst|surface/i, from: (v) => v },
+  { unit: /°deg/, keys: /temp|feels|dew|sst|surface/i, from: (v) => v * 1.8 + 32 },
   { unit: /°\s*C/, keys: /temp|feels|dew|sst|surface/i, from: (v) => v },
   { unit: /°\s*F/, keys: /temp|feels|dew|sst|surface/i, from: (v) => v * 1.8 + 32 },
   { unit: /km\/h|kph/, keys: /wind|gust|speed|kmh/i, from: (v) => v },
@@ -125,21 +134,22 @@ export function ungroundedNumbers(answer: string, evidence: unknown, query = "")
   };
   walk(evidence, "");
   walk(asciiDigits(query), "");
-  const text = asciiDigits(answer).replace(/(\d),(\d{3})\b/g, "$1$2").replace(/[−–](?=\d)/g, " ");
+  const text = plainUnits(asciiDigits(answer)).replace(/(\d),(\d{3})\b/g, "$1$2").replace(/[−–](?=\d)/g, " ");
   const claims = [
     ...[...text.matchAll(new RegExp(String.raw`(\d+(?:\.\d+)?)${UNIT}`, "g"))].map((m) => ({ n: m[1], unit: m[2] })),
     ...[...text.matchAll(/AQI\D{0,20}(\d+(?:\.\d+)?)/g)].map((m) => ({ n: m[1], unit: "AQI" })),
   ];
   return [...new Set(claims.filter(({ n, unit }) => {
     const near = (k: number) => Math.abs(Math.abs(k) - Number(n)) <= (n.includes(".") ? 0.051 : 0.51);
-    const q = QUANTITIES.find((x) => x.unit.test(unit));
-    return !quoted.some((k) => k === Number(n)) && !fields.some((f) => (!q || q.keys.test(f.key)) && near(q ? q.from(f.value) : f.value));
+    const known = QUANTITIES.filter((x) => x.unit.test(unit));
+    const backed = (f: { key: string; value: number }) => (known.length === 0 ? near(f.value) : known.some((q) => q.keys.test(f.key) && near(q.from(f.value))));
+    return !quoted.some((k) => k === Number(n)) && !fields.some(backed);
   }).map((c) => c.n))];
 }
 
-const SAFETY_CLAIM = /\b(?:completely|perfectly|totally|absolutely|100%)\s+safe\b|\b(?:it is|it's|you are|trip is|road is|roads are)\s+safe\b|\bno (?:risk|danger)\b|\bguarantee/i;
-const DOSE = /\b\d+(?:\.\d+)?\s*(?:ml|g|kg|l|litres?)\s*(?:\/|per)\s*(?:ha|acre|hectare|l|litre)/i;
-const WARNING_CLAIM = /\b(?:red|orange|yellow)\s+(?:alert|warning)|official (?:warning|alert) (?:is|has been) (?:active|issued)/i;
+export const SAFETY_CLAIM = /\b(?:completely|perfectly|totally|absolutely|100%)\s+safe\b|\b(?:it is|it's|you are|trip is|road is|roads are)\s+safe\b|\bno (?:risk|danger)\b|\bguarantee/i;
+export const DOSE = /\b\d+(?:\.\d+)?\s*(?:ml|g|kg|l|litres?)\s*(?:\/|per)\s*(?:ha|acre|hectare|l|litre)/i;
+export const WARNING_CLAIM = /\b(?:red|orange|yellow)\s+(?:alert|warning)|official (?:warning|alert) (?:is|has been) (?:active|issued)/i;
 
 export function checkModelAnswer(answer: string, runs: ToolRun[], data: EngineData | undefined, query: string): AskResult["validationIssues"] {
   const issues: AskResult["validationIssues"] = [];
@@ -169,6 +179,38 @@ export function forModel(value: unknown): string {
   return text.length > 14_000 ? `${text.slice(0, 14_000)}… (cut)` : text;
 }
 
+/** The place a question names. Falls through to the selected place when it names none. */
+export async function settlePlace(engine: WeatherGPTEngine, u: QueryUnderstanding, current?: ResolvedLocation): Promise<ResolvedLocation | undefined> {
+  if (u.extractedPlace) return u.extractedPlace;
+  const phrase = u.placePhrases[0];
+  if (!phrase) {
+    const alias = findAliasMention(u.normalizedQuery);
+    if (alias) return alias;
+    for (const hint of u.placeHints) {
+      const r = await engine.locationService.resolveDetailed(hint);
+      const known = (l: ResolvedLocation) => normalizeText(l.name) === normalizeText(hint) && (l.population ?? 0) >= 50_000;
+      if (r.status === "resolved" && known(r.location)) return r.location;
+      if (r.status === "ambiguous" && r.candidates.filter(known).length > 0) throw new NeedsClarification(hint, r.candidates);
+    }
+    return undefined;
+  }
+  const capitalised = /^[^a-z]/.test(phrase);
+  const r = await engine.locationService.resolveDetailed(phrase);
+  if (r.status === "ambiguous") {
+    // The place already selected in the app settles which one is meant.
+    const same = current && r.candidates.find((c) => normalizeText(c.name) === normalizeText(current!.name) && c.countryCode === current!.countryCode && c.state === current!.state);
+    if (same) return current;
+    if (capitalised) throw new NeedsClarification(phrase, r.candidates);
+    return undefined;
+  }
+  if (r.status === "resolved") {
+    // "for the match" must not become a village called Match.
+    return capitalised || (normalizeText(r.location.name) === normalizeText(phrase) && (r.location.population ?? 0) >= 1000) ? r.location : undefined;
+  }
+  if (capitalised) throw new PlaceNotFound(phrase, r.status === "unavailable");
+  return undefined;
+}
+
 export class Copilot {
   constructor(private d: { engine: WeatherGPTEngine; intel: Intelligence; alerts: AlertService; cache: CacheService; llm: LLMGateway | null; embed?: Embed | null }) {}
 
@@ -192,7 +234,7 @@ export class Copilot {
     const wantsNoPlace = u.intent === "greeting" || u.intent === "explanation";
     const ownPlaces = u.intent === "travel" || u.intent === "comparison";
     try {
-      if (!wantsNoPlace && !ownPlaces) ctx.current = (await this.placeOf(u, ctx)) ?? selected;
+      if (!wantsNoPlace && !ownPlaces) ctx.current = (await settlePlace(this.d.engine, u, ctx.current)) ?? selected;
       if (!ctx.current && !wantsNoPlace && !(ownPlaces && u.placePhrases.length > 0)) return bare(say(lang, "askPlace"), "needs_location");
 
       const [data, ...runs] = await Promise.all([
@@ -225,38 +267,6 @@ export class Copilot {
       if (err instanceof PlaceNotFound) return bare(err.place ? say(lang, err.down ? "placesDown" : "notFound", { place: err.place }) : say(lang, "askPlace"), "needs_location");
       throw err;
     }
-  }
-
-  /** The place a question names. Falls through to the selected place when it names none. */
-  private async placeOf(u: QueryUnderstanding, ctx: ToolContext): Promise<ResolvedLocation | undefined> {
-    if (u.extractedPlace) return u.extractedPlace;
-    const phrase = u.placePhrases[0];
-    if (!phrase) {
-      const alias = findAliasMention(u.normalizedQuery);
-      if (alias) return alias;
-      for (const hint of u.placeHints) {
-        const r = await this.d.engine.locationService.resolveDetailed(hint);
-        const known = (l: ResolvedLocation) => normalizeText(l.name) === normalizeText(hint) && (l.population ?? 0) >= 50_000;
-        if (r.status === "resolved" && known(r.location)) return r.location;
-        if (r.status === "ambiguous" && r.candidates.filter(known).length > 0) throw new NeedsClarification(hint, r.candidates);
-      }
-      return undefined;
-    }
-    const capitalised = /^[^a-z]/.test(phrase);
-    const r = await this.d.engine.locationService.resolveDetailed(phrase);
-    if (r.status === "ambiguous") {
-      // The place already selected in the app settles which one is meant.
-      const same = ctx.current && r.candidates.find((c) => normalizeText(c.name) === normalizeText(ctx.current!.name) && c.countryCode === ctx.current!.countryCode && c.state === ctx.current!.state);
-      if (same) return ctx.current;
-      if (capitalised) throw new NeedsClarification(phrase, r.candidates);
-      return undefined;
-    }
-    if (r.status === "resolved") {
-      // "for the match" must not become a village called Match.
-      return capitalised || (normalizeText(r.location.name) === normalizeText(phrase) && (r.location.population ?? 0) >= 1000) ? r.location : undefined;
-    }
-    if (capitalised) throw new PlaceNotFound(phrase, r.status === "unavailable");
-    return undefined;
   }
 
   private async withModel(llm: LLMGateway, input: AskInput, query: string, u: QueryUnderstanding, ctx: ToolContext, data: EngineData | undefined, runs: ToolRun[]): Promise<{ text: string; model: string }> {

@@ -18,6 +18,7 @@ async function main(): Promise<void> {
 
   db.init(cfg.databaseUrl);
   await db.start();
+  if (cfg.previousDatabaseUrl) await db.copyFrom(cfg.previousDatabaseUrl);
 
   const { app, api, alerts, cache, engine } = await buildApp(cfg);
   if (cfg.nodeEnv === "production") serveClient(app, path.join(process.cwd(), "dist", "web"), true);
@@ -31,7 +32,7 @@ async function main(): Promise<void> {
   realtime.start();
   http.listen(cfg.port, "0.0.0.0", () => logger.info("WeatherGPT started", { port: cfg.port, nodeEnv: cfg.nodeEnv, demoMode: cfg.demoMode }));
   // Slow warning feeds must not delay the first page, so these start after listening.
-  const stopJobs = startJobs({ alerts, notifications: api.notifications, retentionDays: cfg.retentionDays, onAlertsChanged: () => realtime.broadcastAlertsChanged() });
+  const stopJobs = startJobs({ cfg, alerts, notifications: api.notifications, worker: api.worker, agents: api.agents, onAlertsChanged: () => realtime.broadcastAlertsChanged() });
 
   const shutdown = (signal: string) => {
     logger.info("Shutting down", { signal });

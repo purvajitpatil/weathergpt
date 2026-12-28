@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageSquarePlus, Mic, MicOff, Send, ThumbsDown, ThumbsUp, Volume2, VolumeX } from "lucide-react";
+import { MessageSquarePlus, Mic, MicOff, Send, Sparkles, ThumbsDown, ThumbsUp, Volume2, VolumeX } from "lucide-react";
 import { ApiError, hasSession, own } from "../lib/api";
+import { askAssistant, continueRun, type Answer, type Outcome, type Progress } from "../lib/ask";
 import { choosePlace, toPlace, type Place } from "../lib/store";
-import type { ChatReply } from "../lib/types";
+import type { AgentsStatus, ApprovalCard } from "../lib/types";
+import { useApi } from "../lib/useApi";
 import { canListen, canSpeak, listen, speak, stopSpeaking } from "../lib/voice";
+import { AnswerText, Approval, Rich, Tools, Writing } from "../components/Answer";
 import { Button, IconButton, Notice, Status, useApp } from "../components/ui";
 
-interface Turn { id: number; q: string; reply?: ChatReply; error?: string; rated?: "up" | "down" }
+interface Turn { id: number; q: string; place: Place | null; progress?: Progress; answer?: Answer; approval?: ApprovalCard; error?: string; resumeId?: string; rated?: "up" | "down" }
 interface Past { id: string; location?: string; createdAt: string }
 interface PastMessage { id: string; role: string; content: string }
 /** Kept while the app is open, so looking at another page does not lose the conversation. */
 let memory: { turns: Turn[]; conversationId?: string } = { turns: [] };
 let counter = 0;
+let listener: ((turns: Turn[]) => void) | null = null;
+/** An answer goes on arriving while another page is open. */
+const save = (change: (list: Turn[]) => Turn[]) => { memory.turns = change(memory.turns); listener?.(memory.turns); };
 
 export function Assistant({ place, question, done }: { place: Place | null; question: string | null; done: () => void }) {
   const { t, f, s } = useApp();
@@ -22,25 +28,32 @@ export function Assistant({ place, question, done }: { place: Place | null; ques
   const [reading, setReading] = useState<number | null>(null);
   const [past, setPast] = useState<Past[] | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  const busy = turns.some((x) => !x.reply && !x.error);
-  const save = (change: (list: Turn[]) => Turn[]) => { memory.turns = change(memory.turns); setTurns(memory.turns); };
+  const ai = useApi<AgentsStatus>("/agents/status", 5);
+  const busy = turns.some((x) => !x.answer && !x.error && !x.approval);
+  useEffect(() => { listener = setTurns; setTurns(memory.turns); return () => { listener = null; }; }, []);
 
+  const run = async (id: number, work: (show: (p: Progress) => void) => Promise<Outcome>) => {
+    const change = (c: Partial<Turn>) => save((l) => l.map((x) => (x.id === id ? { ...x, ...c } : x)));
+    try {
+      const o = await work((progress) => change({ progress }));
+      memory.conversationId = (o.answer ? o.answer.conversationId : o.conversationId) ?? memory.conversationId;
+      change(o.answer ? { answer: o.answer } : { approval: o.approval });
+    } catch (err) {
+      const e = err instanceof ApiError ? err : new ApiError(0, "error", String(err));
+      change({ error: e.code === "offline" ? t("offline") : e.code === "interrupted" ? t("interruptedNote") : e.message, resumeId: e.code === "interrupted" ? (e.data as { executionId?: string } | undefined)?.executionId : undefined });
+    }
+  };
   const send = async (q: string, at: Place | null = place) => {
     const query = q.trim();
     if (!query) return;
     const id = ++counter;
     setText("");
-    save((l) => [...l, { id, q: query }]);
-    try {
-      const reply = await own<ChatReply>("POST", "/assistant/chat", {
-        query, language: s.lang, conversationId: memory.conversationId, units: { temperature: s.temperature, wind: s.wind },
-        location: at ? { latitude: Number(at.latitude.toFixed(3)), longitude: Number(at.longitude.toFixed(3)), name: at.name } : undefined,
-      });
-      memory.conversationId = reply.conversationId;
-      save((l) => l.map((x) => (x.id === id ? { ...x, reply } : x)));
-    } catch (err) {
-      save((l) => l.map((x) => (x.id === id ? { ...x, error: err instanceof ApiError ? (err.code === "offline" ? t("offline") : err.message) : String(err) } : x)));
-    }
+    save((l) => [...l, { id, q: query, place: at }]);
+    await run(id, (show) => askAssistant(query, { place: at, conversationId: memory.conversationId, show }));
+  };
+  const goOn = (x: Turn) => {
+    save((l) => l.map((y) => (y.id === x.id ? { ...y, error: undefined, progress: undefined } : y)));
+    void run(x.id, (show) => continueRun(x.resumeId!, show));
   };
 
   const asked = useRef<string | null>(null);
@@ -60,45 +73,49 @@ export function Assistant({ place, question, done }: { place: Place | null; ques
   };
   const read = (x: Turn) => {
     if (reading === x.id) { stopSpeaking(); return setReading(null); }
-    if (speak(x.reply!.chat.answer, x.reply!.chat.language as typeof s.lang, () => setReading(null))) setReading(x.id);
+    if (speak(x.answer!.text, x.answer!.language as typeof s.lang, () => setReading(null))) setReading(x.id);
     else setVoiceNote(t("noVoiceOutput"));
   };
   const rate = async (x: Turn, rating: "up" | "down") => {
-    await own("POST", "/assistant/feedback", { messageId: x.reply!.messageId, rating }).then(() => save((l) => l.map((y) => (y.id === x.id ? { ...y, rated: rating } : y))), () => undefined);
+    await own("POST", "/assistant/feedback", { messageId: x.answer!.messageId, rating }).then(() => save((l) => l.map((y) => (y.id === x.id ? { ...y, rated: rating } : y))), () => undefined);
   };
   const fresh = () => { memory = { turns: [] }; setTurns([]); setPast(null); };
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-3xl flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-        <div><h1 className="text-xl font-semibold">{t("assistant")}</h1><p className="text-sm text-muted">{place ? t("askingAbout", { place: place.name }) : t("noPlaceChosen")}</p></div>
+        <div><h1 className="text-2xl font-semibold tracking-tight">{t("assistant")}</h1><p className="text-sm text-muted">{place ? t("askingAbout", { place: place.name }) : t("noPlaceChosen")}</p></div>
         <div className="flex gap-2">{turns.length > 0 && <Button onClick={fresh}><MessageSquarePlus className="size-4" aria-hidden />{t("newChat")}</Button>}
           {hasSession() && turns.length === 0 && <Button onClick={() => own<{ conversations: Past[] }>("GET", "/assistant/conversations").then((d) => setPast(d.conversations), () => setPast([]))}>{t("earlierChats")}</Button>}</div>
       </div>
       <div className="flex-1 space-y-6 pb-4" aria-live="polite">
-        {turns.length === 0 && !past && <div className="space-y-3"><p className="text-sm">{t("assistantIntro")}</p><div className="flex flex-wrap gap-2">{(["q_rain", "q_outdoor", "q_weekend", "q_air", "q_warnings", "q_meaning"] as const).map((k) => <Button key={k} onClick={() => void send(t(k))}>{t(k)}</Button>)}</div></div>}
+        {turns.length === 0 && !past && <div className="space-y-4 pt-6">
+          <p className="max-w-xl text-lg">{t("assistantIntro")}</p>
+          {ai.data && <p data-testid="ai-state" className="flex items-start gap-2 text-sm text-muted"><Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden />{ai.data.ai.configured && ai.data.ai.model ? t("aiReady", { model: ai.data.ai.model.replace(/^.*\//, "") }) : t(ai.data.ai.configured ? "startingAi" : "aiOff")}</p>}
+          <div className="grid gap-2 sm:grid-cols-2">{(["q_rain", "q_outdoor", "q_weekend", "q_air", "q_warnings", "q_models", "q_trip", "q_watch"] as const).map((k) => <button key={k} type="button" onClick={() => void send(t(k))} className="min-h-12 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-sm hover:bg-raised">{t(k)}</button>)}</div>
+        </div>}
         {turns.length === 0 && past && <Earlier list={past} />}
         {turns.map((x) => (
           <div key={x.id} className="space-y-3">
             <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-accent-soft px-4 py-2 text-sm">{x.q}</p>
-            {x.error ? <Notice kind="warning">{x.error}<div className="mt-2"><Button onClick={() => { save((l) => l.filter((y) => y.id !== x.id)); void send(x.q); }}>{t("tryAgain")}</Button></div></Notice>
-              : !x.reply ? <p role="status" className="animate-pulse text-sm text-muted">{t("checkingData")}</p> : (
-                <article data-testid="answer" className="space-y-3 text-sm">
-                  <div className="space-y-1.5 text-base leading-relaxed"><Rich text={x.reply.chat.answer} /></div>
-                  {x.reply.chat.recommendation && !x.reply.chat.answer.includes(x.reply.chat.recommendation) && <p>{x.reply.chat.recommendation}</p>}
-                  {x.reply.candidates && <ul className="flex flex-wrap gap-2">{x.reply.candidates.map((c) => <li key={`${c.latitude},${c.longitude}`}><Button onClick={() => { const p = toPlace(c); choosePlace(p); void send(x.q, p); }}>{c.fullLabel}</Button></li>)}</ul>}
-                  {x.reply.citations.length > 0 && <details className="rounded-xl bg-raised p-3 text-xs"><summary className="cursor-pointer font-medium">{t("basedOn", { count: String(x.reply.citations.length) })}</summary>
-                    <ul className="mt-2 space-y-1.5">{x.reply.citations.map((c, i) => <li key={i}><span className="font-medium">{t(`kind_${c.kind}`)}:</span> {c.url && /^https?:/.test(c.url) ? <a className="underline" href={c.url} target="_blank" rel="noreferrer">{c.label}</a> : c.label}{c.publishedAt ? ` (${c.publishedAt.slice(0, 10)})` : c.retrievedAt ? ` (${f.ago(c.retrievedAt)})` : ""}</li>)}</ul></details>}
-                  <div className="flex flex-wrap items-center gap-1">
-                    {x.reply.status === "answered" && x.reply.toolCalls.length > 0 && <Status state={x.reply.dataStatus} />}
-                    {canSpeak() && <IconButton label={t(reading === x.id ? "stopReading" : "readAloud")} onClick={() => read(x)}>{reading === x.id ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}</IconButton>}
-                    <IconButton label={t("helpful")} aria-pressed={x.rated === "up"} onClick={() => void rate(x, "up")}><ThumbsUp className={`size-4 ${x.rated === "up" ? "text-accent" : ""}`} aria-hidden /></IconButton>
-                    <IconButton label={t("notHelpful")} aria-pressed={x.rated === "down"} onClick={() => void rate(x, "down")}><ThumbsDown className={`size-4 ${x.rated === "down" ? "text-accent" : ""}`} aria-hidden /></IconButton>
-                    <span className="text-xs text-muted">{x.reply.llmUsed ? t("writtenBy", { model: x.reply.modelUsed }) : t("writtenByRules")}</span>
-                  </div>
-                  {x.reply.chat.disclaimer && <p className="text-xs text-muted">{x.reply.chat.disclaimer}</p>}
-                  {x === turns[turns.length - 1] && x.reply.chat.followUpSuggestions.length > 0 && <div className="flex flex-wrap gap-2">{x.reply.chat.followUpSuggestions.map((q) => <Button key={q} onClick={() => void send(q)}>{q}</Button>)}</div>}
-                </article>
+            {x.error ? <Notice kind="warning">{x.error}<div className="mt-2 flex flex-wrap gap-2">{x.resumeId && <Button kind="primary" onClick={() => goOn(x)}>{t("continue")}</Button>}<Button onClick={() => { save((l) => l.filter((y) => y.id !== x.id)); void send(x.q, x.place); }}>{t("tryAgain")}</Button></div></Notice>
+              : x.approval ? <Approval id={x.approval.id} spec={x.approval.spec} />
+              : !x.answer ? <Writing progress={x.progress} /> : (
+                <>
+                  <Tools list={x.progress?.tools ?? []} />
+                  <AnswerText answer={x.answer}>
+                    {x.answer.candidates && <ul className="flex flex-wrap gap-2">{x.answer.candidates.map((c) => <li key={`${c.latitude},${c.longitude}`}><Button onClick={() => { const p = toPlace(c); choosePlace(p); void send(x.q, p); }}>{c.fullLabel}</Button></li>)}</ul>}
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Status state={x.answer.dataStatus} />
+                      {canSpeak() && <IconButton label={t(reading === x.id ? "stopReading" : "readAloud")} onClick={() => read(x)}>{reading === x.id ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}</IconButton>}
+                      <IconButton label={t("helpful")} aria-pressed={x.rated === "up"} onClick={() => void rate(x, "up")}><ThumbsUp className={`size-4 ${x.rated === "up" ? "text-accent" : ""}`} aria-hidden /></IconButton>
+                      <IconButton label={t("notHelpful")} aria-pressed={x.rated === "down"} onClick={() => void rate(x, "down")}><ThumbsDown className={`size-4 ${x.rated === "down" ? "text-accent" : ""}`} aria-hidden /></IconButton>
+                      <span className="text-xs text-muted">{x.answer.model ? t("writtenBy", { model: x.answer.model }) : t("writtenByRules")}</span>
+                    </div>
+                    {x.answer.disclaimer && <p className="text-xs text-muted">{x.answer.disclaimer}</p>}
+                    {x === turns[turns.length - 1] && x.answer.followUps.length > 0 && <div className="flex flex-wrap gap-2">{x.answer.followUps.map((q) => <Button key={q} onClick={() => void send(q)}>{q}</Button>)}</div>}
+                  </AnswerText>
+                </>
               )}
           </div>
         ))}
@@ -115,16 +132,6 @@ export function Assistant({ place, question, done }: { place: Place | null; ques
       </form>
     </div>
   );
-}
-
-/** The little markup that answers use: bold, a line in italics and lists. Everything else stays plain text. */
-function Rich({ text }: { text: string }) {
-  return <>{text.split("\n").filter((l) => l.trim()).map((line, i) => {
-    const note = /^_(.+)_$/.exec(line.trim());
-    const item = /^\s*[-*] (.+)$/.exec(line);
-    const parts = (note?.[1] ?? item?.[1] ?? line).split(/\*\*(.+?)\*\*/g).map((p, k) => (k % 2 ? <strong key={k} className="font-semibold">{p}</strong> : p));
-    return <p key={i} className={note ? "text-sm text-muted" : item ? "relative pl-4 before:absolute before:left-0 before:content-['•']" : ""}>{parts}</p>;
-  })}</>;
 }
 
 function Earlier({ list }: { list: Past[] }) {

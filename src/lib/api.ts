@@ -71,5 +71,35 @@ export async function own<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: st
   }
 }
 
+/** A private request whose answer arrives as server-sent events. Errors before the first event are ordinary ones. */
+export async function ownStream<E>(path: string, body: unknown, on: (event: E) => void): Promise<void> {
+  const open = async () => {
+    try {
+      return await fetch(`/api/v1${path}`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", Accept: "text/event-stream", Authorization: `Bearer ${await session()}` }, body: JSON.stringify(body) });
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(0, "offline", "You are offline, or the server cannot be reached.");
+    }
+  };
+  let res = await open();
+  if (res.status === 401) { dropSession(); res = await open(); }
+  if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("event-stream")) {
+    const json = await res.json().catch(() => null);
+    throw new ApiError(res.status, json?.error?.code ?? "error", json?.error?.message ?? `The server answered with status ${res.status}.`, json?.data);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = "";
+  for (;;) {
+    const { value, done } = await reader.read().catch(() => { throw new ApiError(0, "offline", "The connection was lost."); });
+    if (done) return;
+    rest += value;
+    for (let i = rest.indexOf("\n\n"); i >= 0; i = rest.indexOf("\n\n")) {
+      const line = rest.slice(0, i);
+      rest = rest.slice(i + 2);
+      if (line.startsWith("data: ")) on(JSON.parse(line.slice(6)) as E);
+    }
+  }
+}
+
 /** About 100 m: enough for weather, and it keeps the exact position on the device. */
 export const at = (l: { latitude: number; longitude: number }) => `lat=${l.latitude.toFixed(3)}&lon=${l.longitude.toFixed(3)}`;

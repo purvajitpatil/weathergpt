@@ -89,7 +89,7 @@ test("without a connection, saved copies are shown and never called live", async
 test.describe("accessibility and small screens", () => {
   test.use({ viewport: { width: 360, height: 740 }, serviceWorkers: "block" });
 
-  for (const route of ["overview", "forecast", "map", "radar", "air", "alerts", "history", "assistant", "trip", "farm", "outdoor", "compare", "settings"]) {
+  for (const route of ["overview", "forecast", "map", "radar", "intelligence", "agents", "places", "air", "alerts", "history", "assistant", "trip", "farm", "outdoor", "compare", "settings"]) {
     test(`${route}: controls have names and nothing overflows`, async ({ page }) => {
       await localMap(page);
       await withPlace(page, { lang: "ta" });

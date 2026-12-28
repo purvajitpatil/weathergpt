@@ -1,0 +1,252 @@
+{
+ "provenance": [
+  {
+   "name": "NOAA GFS 0.5 degree forecasts, 18Z runs",
+   "url": "https://registry.opendata.aws/noaa-gfs-bdp-pds/",
+   "licence": "US government work"
+  },
+  {
+   "name": "NOAA Integrated Surface Database, Global Hourly",
+   "url": "https://registry.opendata.aws/noaa-isd/",
+   "licence": "US government data set; some national reports fall under WMO Resolution 40"
+  }
+ ],
+ "feature_schema": "gfs-0p50/1",
+ "features": [
+  "t_gfs",
+  "t_before",
+  "t_after",
+  "dewpoint",
+  "wind",
+  "cloud",
+  "pressure",
+  "pwat",
+  "rain_3h",
+  "lead_h",
+  "solar_sin",
+  "solar_cos",
+  "season_sin",
+  "season_cos",
+  "abs_lat",
+  "orography_m",
+  "height_difference_m"
+ ],
+ "feature_range": {
+  "t_gfs": [
+   -59.5044,
+   42.843
+  ],
+  "t_before": [
+   -59.3061,
+   42.9563
+  ],
+  "t_after": [
+   -59.4963,
+   43.0571
+  ],
+  "dewpoint": [
+   -74.8647,
+   26.4667
+  ],
+  "wind": [
+   0.1005,
+   18.2167
+  ],
+  "cloud": [
+   0.0,
+   100.0
+  ],
+  "pressure": [
+   968.2855,
+   1053.9377
+  ],
+  "pwat": [
+   0.1365,
+   72.9572
+  ],
+  "rain_3h": [
+   0.0,
+   14.8169
+  ],
+  "lead_h": [
+   6.0,
+   60.0
+  ],
+  "solar_sin": [
+   -1.0,
+   1.0
+  ],
+  "solar_cos": [
+   -1.0,
+   1.0
+  ],
+  "season_sin": [
+   -1.0,
+   1.0
+  ],
+  "season_cos": [
+   -1.0,
+   1.0
+  ],
+  "abs_lat": [
+   0.4,
+   80.62
+  ],
+  "orography_m": [
+   0.0594,
+   4328.668
+  ],
+  "height_difference_m": [
+   -2667.6768,
+   2202.0667
+  ]
+ },
+ "training_period": [
+  "2023-01-01",
+  "2024-12-28"
+ ],
+ "test_period": [
+  "2025-01-01",
+  "2025-08-23"
+ ],
+ "coverage": {
+  "area": "world, 80S to 80N",
+  "lead_hours": [
+   6,
+   60
+  ],
+  "runs": "trained on 18Z runs"
+ },
+ "dataset": {
+  "name": "gfs-isd/1",
+  "rows_training": 806534,
+  "rows_test": 339547,
+  "stations_training": 510,
+  "stations_held_out": 153
+ },
+ "created_at": "2026-12-28T19:45:24+00:00",
+ "version": "2026.12.1",
+ "name": "temperature-confidence",
+ "definition": "Expected size of the error of the corrected GFS temperature, and an interval that holds the measured value four times out of five",
+ "kind": "expected error in degrees Celsius",
+ "config": {
+  "objective": "reg:quantileerror",
+  "tree_method": "hist",
+  "max_depth": 5,
+  "eta": 0.06,
+  "min_child_weight": 60,
+  "subsample": 0.7,
+  "colsample_bytree": 0.7,
+  "reg_lambda": 5.0,
+  "max_bin": 128,
+  "seed": 4,
+  "quantile_alpha": 0.8,
+  "trees": 150
+ },
+ "calibration": {
+  "method": "Split conformal on July to December 2024",
+  "factor_80": 0.9804005928816184,
+  "factor_mean": 0.6525957885791348
+ },
+ "metrics": {
+  "unseen_places_and_time": {
+   "n": 74430,
+   "coverage_of_80_interval": 0.8056,
+   "mean_half_width_c": 2.78,
+   "interval_score": 8.797,
+   "interval_score_same_width_everywhere": 9.174,
+   "expected_error_c": 1.851,
+   "actual_error_c": 1.769,
+   "actual_error_where_most_certain_fifth": 1.186,
+   "actual_error_where_least_certain_fifth": 2.549,
+   "rank_correlation": 0.238
+  },
+  "seen_places_new_time": {
+   "n": 265117,
+   "coverage_of_80_interval": 0.8339,
+   "mean_half_width_c": 2.766,
+   "interval_score": 8.152,
+   "interval_score_same_width_everywhere": 8.738,
+   "expected_error_c": 1.841,
+   "actual_error_c": 1.65,
+   "actual_error_where_most_certain_fifth": 0.982,
+   "actual_error_where_least_certain_fifth": 2.614,
+   "rank_correlation": 0.305
+  },
+  "by_region": {
+   "Indian region": {
+    "n": 80292,
+    "coverage_of_80_interval": 0.8215,
+    "mean_half_width_c": 2.459,
+    "interval_score": 7.631,
+    "interval_score_same_width_everywhere": 7.981,
+    "expected_error_c": 1.637,
+    "actual_error_c": 1.532,
+    "actual_error_where_most_certain_fifth": 1.054,
+    "actual_error_where_least_certain_fifth": 2.108,
+    "rank_correlation": 0.246
+   },
+   "elsewhere": {
+    "n": 259255,
+    "coverage_of_80_interval": 0.8296,
+    "mean_half_width_c": 2.865,
+    "interval_score": 8.498,
+    "interval_score_same_width_everywhere": 9.097,
+    "expected_error_c": 1.907,
+    "actual_error_c": 1.721,
+    "actual_error_where_most_certain_fifth": 1.024,
+    "actual_error_where_least_certain_fifth": 2.765,
+    "rank_correlation": 0.304
+   }
+  },
+  "by_lead": {
+   "6 to 24 h": {
+    "n": 126930,
+    "coverage_of_80_interval": 0.8401,
+    "mean_half_width_c": 2.759,
+    "interval_score": 8.031,
+    "interval_score_same_width_everywhere": 8.569,
+    "expected_error_c": 1.837,
+    "actual_error_c": 1.612,
+    "actual_error_where_most_certain_fifth": 0.999,
+    "actual_error_where_least_certain_fifth": 2.515,
+    "rank_correlation": 0.284
+   },
+   "27 to 45 h": {
+    "n": 126093,
+    "coverage_of_80_interval": 0.8235,
+    "mean_half_width_c": 2.77,
+    "interval_score": 8.396,
+    "interval_score_same_width_everywhere": 8.921,
+    "expected_error_c": 1.844,
+    "actual_error_c": 1.697,
+    "actual_error_where_most_certain_fifth": 1.042,
+    "actual_error_where_least_certain_fifth": 2.603,
+    "rank_correlation": 0.287
+   },
+   "48 to 60 h": {
+    "n": 86524,
+    "coverage_of_80_interval": 0.8157,
+    "mean_half_width_c": 2.781,
+    "interval_score": 8.53,
+    "interval_score_same_width_everywhere": 9.093,
+    "expected_error_c": 1.851,
+    "actual_error_c": 1.741,
+    "actual_error_where_most_certain_fifth": 1.039,
+    "actual_error_where_least_certain_fifth": 2.709,
+    "rank_correlation": 0.305
+   }
+  }
+ },
+ "baselines": [
+  "the same interval everywhere"
+ ],
+ "gate": {
+  "passed": true,
+  "rule": "The 80% interval covers 76 to 84% in places and time not seen, and scores better than one fixed width",
+  "reason": "covers 80.6%; interval score 8.797 against 9.174"
+ },
+ "checksums": {
+  "model.ubj": "3a70664675204d9019e0de3b1ba516c0dabd5fe04742c2933dd9d7b45a01ec21"
+ }
+}
