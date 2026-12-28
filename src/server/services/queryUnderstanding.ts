@@ -3,15 +3,19 @@
  *
  * Turns a question in any of the eight supported languages into intent, time
  * bucket, crop and place mention WITHOUT an LLM. Latin keywords match whole
- * words ("now" is not in "snow"); Indian-script keywords match as substrings
- * because those languages attach endings to words.
+ * words ("now" is not in "snow"). Indian-script keywords match the start of a word,
+ * because those languages attach endings ("ऊस" sugarcane is not in "पाऊस" rain).
  */
 import type { Intent, TimeBucket, QueryUnderstanding, ResolvedLocation } from "../core/models";
 import { coordinateLocation, findAliasMention, findInAliasIndex, normalizeText, parseCoordinates } from "./locationService";
 
-type Terms = { latin: RegExp; indic: string[] };
-const terms = (latin: string, ...indic: string[]): Terms => ({ latin: new RegExp(`\\b(?:${latin})\\b`, "i"), indic });
-const has = (text: string, t: Terms) => t.latin.test(text) || t.indic.some((w) => text.includes(w));
+type Terms = { latin: RegExp; indic?: RegExp };
+const terms = (latin: string, ...indic: string[]): Terms => ({
+  latin: new RegExp(`\\b(?:${latin})\\b`, "i"), indic: indic.length > 0 ? new RegExp(`(?<![\\p{L}\\p{M}])(?:${indic.join("|")})`, "u") : undefined,
+});
+const has = (text: string, t: Terms) => t.latin.test(text) || !!t.indic?.test(text);
+/** "What does an orange warning mean?" asks for a definition, not for active warnings. */
+const DEFINITION = /\bwhat (?:do|does|is|are)\b.*\b(?:means?|meaning|stands? for)\b|\bmeaning of\b|\bdefin(?:e|ition)\b|म्हणजे काय|का मतलब|என்றால் என்ன|అంటే ఏమిటి|মানে কী|એટલે શું|ಎಂದರೇನು/i;
 
 const T = {
   agri: terms("crops?|farm(?:er|ers|ing)?|sow(?:ing)?|harvest(?:ing)?|irrigat(?:e|ion|ing)|pesticides?|spray(?:ing)?|fertili[sz]ers?|soybean|cotton|wheat|rice|paddy|maize|sugarcane|onions?|pulses|lentils?|chickpeas?|kheti|fasal",
@@ -71,6 +75,7 @@ export function detectLanguageCode(raw: string): string {
 }
 
 export function detectIntent(q: string): Intent {
+  if (DEFINITION.test(q)) return "explanation";
   if (has(q, T.agri)) return "agriculture";
   if (has(q, T.compare)) return "comparison";
   if (has(q, T.warning)) return "warning";

@@ -38,12 +38,7 @@ export interface AppConfig {
   hfModel?: string;
   ollamaBaseUrl?: string;
   ollamaModel?: string;
-  // ─── Phase 3: RAG / Knowledge Base ─────────────────────────────────
-  ragEnabled: boolean;
-  ragEmbeddingModel?: string;
-  ragRerankerModel?: string;
-  ragTopK: number;
-  ragMinScore: number;
+  embeddingModel?: string;
   // ─── Official warning sources (Phase 1) ────────────────────────────
   ndmaSachetEnabled: boolean;
   ndmaSachetUrl?: string;
@@ -64,6 +59,8 @@ export interface AppConfig {
   vapidPrivateKey?: string;
   vapidSubject?: string;
   retentionDays: number;
+  /** proxies in front of the app whose X-Forwarded-For can be believed */
+  trustProxy: number;
 }
 
 const DEFAULT_ML_VERSION = "hazard-global";
@@ -92,12 +89,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseUrl,
     redisUrl,
     geminiApiKey,
-    geminiModel: env.GEMINI_MODEL || "gemini-2.5-flash",
+    geminiModel: env.GEMINI_MODEL || "gemini-3.8-flash",
     mlInferenceUrl,
     mlModelVersion: env.ML_MODEL_VERSION || DEFAULT_ML_VERSION,
     corsOrigins: parseList(env.CORS_ORIGINS, []),
     rateLimitWindowMs: Number(env.RATE_LIMIT_WINDOW_MS || 60_000),
-    rateLimitMaxPerWindow: Number(env.RATE_LIMIT_MAX_REQUESTS || 60),
+    rateLimitMaxPerWindow: Number(env.RATE_LIMIT_MAX_REQUESTS || 180),
     cacheTtlSeconds: {
       current: Number(env.CACHE_TTL_CURRENT_S || 300),
       forecast: Number(env.CACHE_TTL_FORECAST_S || 900),
@@ -115,12 +112,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     hfModel: env.HF_MODEL || undefined,
     ollamaBaseUrl: env.OLLAMA_BASE_URL || undefined,
     ollamaModel: env.OLLAMA_MODEL || undefined,
-    // ─── Phase 3: RAG / Knowledge Base ─────────────────────────────────
-    ragEnabled: (env.RAG_ENABLED || "").toLowerCase() === "true",
-    ragEmbeddingModel: env.EMBEDDING_MODEL || undefined,
-    ragRerankerModel: env.RERANKER_MODEL || undefined,
-    ragTopK: Number(env.RAG_TOP_K || 5),
-    ragMinScore: Number(env.RAG_MIN_SCORE || 0.25),
+    embeddingModel: env.EMBEDDING_MODEL || undefined,
     // ─── Official warning sources (Phase 1) ────────────────────────────
     ndmaSachetEnabled:
       (env.NDMA_SACHET_ENABLED || "true").toLowerCase() !== "false",
@@ -141,6 +133,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     vapidPrivateKey: env.VAPID_PRIVATE_KEY || undefined,
     vapidSubject: env.VAPID_SUBJECT || undefined,
     retentionDays: Number(env.RETENTION_DAYS || 90),
+    trustProxy: Number(env.TRUST_PROXY || 0),
   };
 
   return config;
@@ -153,11 +146,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 export function validateConfig(cfg: AppConfig): string[] {
   const warnings: string[] = [];
 
-  if (!cfg.geminiApiKey) {
-    warnings.push(
-      "GEMINI_API_KEY is not set. AI explanation features will be unavailable; " +
-      "the system will operate in deterministic mode (real data, no LLM)."
-    );
+  if (!cfg.hfApiKey && !cfg.geminiApiKey && cfg.llmProvider !== "ollama") {
+    warnings.push("No language model is configured. The assistant answers from fixed templates with the same data.");
   }
 
   if (cfg.demoMode === "off" && !cfg.databaseUrl) {

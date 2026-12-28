@@ -32,6 +32,32 @@ class Database {
     logger.info("PostgreSQL pool configured");
   }
 
+  async close(): Promise<void> {
+    await this.pool?.end();
+    this.pool = null;
+  }
+
+  /** Runs `fn` in at most one process at a time. Without a database there is only this process. */
+  async exclusive(lockId: number, fn: () => Promise<void>): Promise<boolean> {
+    if (!this.pool) {
+      await fn();
+      return true;
+    }
+    const client = await this.pool.connect();
+    try {
+      const { rows } = await client.query<{ got: boolean }>("SELECT pg_try_advisory_lock($1) AS got", [lockId]);
+      if (!rows[0].got) return false;
+      try {
+        await fn();
+      } finally {
+        await client.query("SELECT pg_advisory_unlock($1)", [lockId]);
+      }
+      return true;
+    } finally {
+      client.release();
+    }
+  }
+
   isConnected(): boolean {
     return this.pool !== null;
   }
@@ -102,59 +128,12 @@ class Database {
         }
       }
     } catch (err) {
-      logger.warn("Migration run incomplete", { error: (err as Error).message });
+      // Running on a half-built schema hides errors until someone's data is lost.
+      logger.error("Migration failed", { error: (err as Error).message });
+      throw err;
     }
     return applied;
   }
 }
 
 export const db = new Database();
-
-// ─── Persistence helpers (used by services, best-effort) ────────────────────
-
-export class Persistence {
-  constructor(private database: Database) {}
-
-  async saveWeatherSnapshot(obs: {
-    location: string;
-    tempC?: number;
-    humidity?: number;
-    windKmh?: number;
-    aqi?: number;
-    source: string;
-    raw: unknown;
-  }): Promise<void> {
-    if (!this.database.isConnected()) return;
-    try {
-      await this.database.query(
-        `INSERT INTO weather_snapshots (city, temp_celsius, humidity_percent, wind_speed_kmh, aqi_value, source, raw_api_response, captured_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())`,
-        [obs.location, obs.tempC ?? null, obs.humidity ?? null, obs.windKmh ?? null, obs.aqi ?? null, obs.source, JSON.stringify(obs.raw)]
-      );
-    } catch (err) {
-      logger.warn("Failed to persist weather snapshot", { error: (err as Error).message });
-    }
-  }
-
-  async savePrediction(rec: {
-    location: string;
-    modelVersion: string;
-    riskScore: number;
-    riskLevel: string;
-    factors: unknown;
-    features: unknown;
-  }): Promise<void> {
-    if (!this.database.isConnected()) return;
-    try {
-      await this.database.query(
-        `INSERT INTO ml_predictions (location, model_version, risk_score, risk_level, contributing_factors, input_features, predicted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, NOW())`,
-        [rec.location, rec.modelVersion, rec.riskScore, rec.riskLevel, JSON.stringify(rec.factors), JSON.stringify(rec.features)]
-      );
-    } catch (err) {
-      logger.warn("Failed to persist prediction", { error: (err as Error).message });
-    }
-  }
-}
-
-export const persistence = new Persistence(db);

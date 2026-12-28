@@ -6,16 +6,8 @@
  * Architecture:
  *   - A WebSocket server is attached to the same HTTP server (no extra port).
  *   - Clients send `{ type: "subscribe", location: "Pune" }` to follow a location.
- *   - On each ingestion cycle (or whenever fresh data lands), the server pushes
- *     `{ type: "weather_update", location, data, ts }` to all subscribers of
- *     that location.
  *   - Alerts are pushed independently via `{ type: "alerts_update", ... }`.
  *   - Heartbeats keep idle connections alive; stale connections are reaped.
- *
- * Usage in server.ts:
- *   const realtime = new RealtimeServer(httpServer, { cache, engine, alerts });
- *   realtime.start();          // call after httpServer.listen
- *   ingestionService.setCycleListener((results) => realtime.broadcastCycle(results));
  */
 
 import { WebSocketServer, WebSocket } from "ws";
@@ -54,6 +46,9 @@ interface Client {
   locations: Set<string>;   // subscribed location labels (e.g. "Pune")
   lastPong: number;
 }
+
+const MAX_CLIENTS = 1000;
+const MAX_LOCATIONS = 20;
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -100,9 +95,13 @@ export class RealtimeServer {
   ) {}
 
   start(): void {
-    this.wss = new WebSocketServer({ server: this.httpServer, path: "/api/v1/realtime" });
+    this.wss = new WebSocketServer({ server: this.httpServer, path: "/api/v1/realtime", maxPayload: 4096 });
 
     this.wss.on("connection", (ws) => {
+      if (this.clients.size >= MAX_CLIENTS) {
+        ws.close(1013, "Too many connections");
+        return;
+      }
       const client: Client = { ws, locations: new Set(), lastPong: Date.now() };
 
       ws.on("pong", () => {
@@ -182,6 +181,10 @@ export class RealtimeServer {
   private handleMessage(client: Client, msg: unknown): void {
     const m = msg as { type?: string; location?: string };
     if (m.type === "subscribe" && typeof m.location === "string" && m.location.trim()) {
+      if (m.location.length > 200 || client.locations.size >= MAX_LOCATIONS) {
+        send(client.ws, { type: "error", ts: nowIso(), message: "Too many or too long subscriptions." });
+        return;
+      }
       client.locations.add(m.location.trim());
       send(client.ws, {
         type: "weather_update",
@@ -219,31 +222,9 @@ export class RealtimeServer {
     return count;
   }
 
-  /**
-   * Call after each ingestion cycle. Pushes fresh weather/aqi for every ingested
-   * location to subscribers of that location.
-   */
-  async broadcastCycle(results: Array<{ location: string; jobType: string; success: boolean }>): Promise<void> {
-    const locations = new Set(results.map((r) => r.location).filter(Boolean));
-    for (const location of locations) {
-      const okResults = results.filter((r) => r.location === location && r.success);
-      if (okResults.length === 0) continue;
-
-      const hasWeather = okResults.some((r) => r.jobType === "weather");
-      const hasAqi = okResults.some((r) => r.jobType === "aqi");
-
-      const event: RealtimeEvent = {
-        type: hasWeather ? "weather_update" : "aqi_update",
-        ts: nowIso(),
-        location,
-        data: {
-          updatedAt: nowIso(),
-          jobTypes: okResults.map((r) => r.jobType),
-          mode: currentMode(),
-        },
-      };
-      this.broadcastToLocation(location, event);
-    }
+  /** Tell every client that warnings changed. They load their own list, so this carries no content. */
+  broadcastAlertsChanged(): number {
+    return this.broadcastAll({ type: "alerts_update", ts: nowIso(), data: { changed: true, mode: currentMode() } });
   }
 
   /** Push an alerts snapshot/update to subscribers of a location (or all if none given). */
@@ -266,7 +247,6 @@ export class RealtimeServer {
     return {
       enabled: this.wss !== null,
       connectedClients: this.clients.size,
-      subscriptions: Array.from(this.clients).flatMap((c) => Array.from(c.locations)),
     };
   }
 }

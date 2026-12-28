@@ -79,22 +79,6 @@ describe("Engine pipeline (demo mode)", () => {
     expect(out.chat.severity).toBe("red");
   });
 
-  it("surfaces a live-mode mislabel as invalid via the safety validator", async () => {
-    const { SafetyValidator } = await import("../src/server/safety/safetyValidator");
-    const validator = new SafetyValidator({ requireAlertEvidence: true });
-    const resp = {
-      answer: "IMD has issued a red warning for Pune.",
-      language: "en",
-      severity: "red",
-      claims: ["IMD issued a red warning."],
-      evidenceIds: ["ev-x"],
-      recommendations: [],
-    };
-    const v = validator.validate(resp, { mode: "demo", alerts: [], sources: ["Open-Meteo (demo fixture)"] }, { mode: "demo" });
-    expect(v.issues.some((i) => i.type === "demo_mislabel")).toBe(true);
-    expect(v.isValid).toBe(false);
-  });
-
   it("reports a coherent agriculture advisory end-to-end", async () => {
     const loc = (await engine.resolveLocation("Pune"))!;
     const u = understand("Should I spray pesticides on my soybean today?");
@@ -179,11 +163,12 @@ describe("HTTP API v1 endpoints (demo mode)", () => {
       const sessRes = await fetch(`${base}/auth/session`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: "test-session-1" }),
+        body: JSON.stringify({ sessionId: "someone-elses-session" }),
       });
       expect(sessRes.status).toBe(201);
       const sessJson = await sessRes.json();
       expect(sessJson.data.token).toBeTruthy();
+      expect(sessJson.data.sessionId).not.toBe("someone-elses-session");
 
       // 8. POST /chat persists conversation & GET /assistant/conversations retrieves it
       const chatRes = await fetch(`${base}/chat`, {
@@ -206,7 +191,11 @@ describe("HTTP API v1 endpoints (demo mode)", () => {
       const listJson = await listRes.json();
       expect(listJson.data.conversations.length).toBeGreaterThanOrEqual(1);
 
-      const convRes = await fetch(`${base}/assistant/conversations/${chatJson.data.conversationId}`);
+      const convUrl = `${base}/assistant/conversations/${chatJson.data.conversationId}`;
+      expect((await fetch(convUrl)).status).toBe(401);
+      const stranger = (await (await fetch(`${base}/auth/session`, { method: "POST" })).json()).data.token;
+      expect((await fetch(convUrl, { headers: { Authorization: `Bearer ${stranger}` } })).status).toBe(404);
+      const convRes = await fetch(convUrl, { headers: { Authorization: `Bearer ${sessJson.data.token}` } });
       expect(convRes.status).toBe(200);
       const convJson = await convRes.json();
       expect(convJson.data.messages.length).toBe(2);

@@ -146,29 +146,22 @@ export class ConversationStore {
     return { conversationId: convId, messageId: assistantMsgId };
   }
 
-  async listConversations(opts: { sessionId?: string; limit?: number; offset?: number } = {}): Promise<StoredConversation[]> {
+  async listConversations(opts: { sessionId: string; limit?: number; offset?: number }): Promise<StoredConversation[]> {
     const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
     const offset = Math.max(opts.offset ?? 0, 0);
 
     if (db.isConnected()) {
       try {
-        const params: unknown[] = [];
-        let where = "";
-        if (opts.sessionId) {
-          params.push(opts.sessionId);
-          where = `WHERE c.session_id = $${params.length}`;
-        }
-        params.push(limit, offset);
         const res = await db.query(
           `SELECT c.id, c.session_id, c.location, c.language, c.created_at,
                   COUNT(m.id)::int AS message_count
            FROM conversations c
            LEFT JOIN messages m ON m.conversation_id = c.id
-           ${where}
+           WHERE c.session_id = $1
            GROUP BY c.id
            ORDER BY c.created_at DESC
-           LIMIT $${params.length - 1} OFFSET $${params.length}`,
-          params
+           LIMIT $2 OFFSET $3`,
+          [opts.sessionId, limit, offset]
         );
         return (res.rows as Array<Record<string, unknown>>).map((r) => ({
           id: String(r.id),
@@ -184,7 +177,7 @@ export class ConversationStore {
     }
 
     const all = Array.from(this.memConversations.values())
-      .filter((c) => !opts.sessionId || c.sessionId === opts.sessionId)
+      .filter((c) => c.sessionId === opts.sessionId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(offset, offset + limit)
       .map((c) => ({
@@ -194,18 +187,19 @@ export class ConversationStore {
     return all;
   }
 
-  async getConversation(id: string): Promise<StoredConversation | null> {
+  /** Only the session that owns a conversation can read it. */
+  async getConversation(id: string, sessionId: string): Promise<StoredConversation | null> {
     if (db.isConnected()) {
       try {
         const convRes = await db.query(
-          `SELECT id, session_id, location, language, created_at FROM conversations WHERE id = $1`,
-          [id]
+          `SELECT id, session_id, location, language, created_at FROM conversations WHERE id = $1 AND session_id = $2`,
+          [id, sessionId]
         );
         if (convRes.rows.length > 0) {
           const r = convRes.rows[0] as Record<string, unknown>;
           const msgRes = await db.query(
             `SELECT id, conversation_id, role, content, structured_data, safety_issues, evidence, model_used, latency_ms, data_mode, created_at
-             FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC`,
+             FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC, role DESC`,
             [id]
           );
           return {
@@ -235,10 +229,19 @@ export class ConversationStore {
     }
 
     const memConv = this.memConversations.get(id);
-    if (!memConv) return null;
+    if (!memConv || memConv.sessionId !== sessionId) return null;
     return {
       ...memConv,
       messages: this.memMessages.get(id) ?? [],
     };
+  }
+
+  async deleteForSession(sessionId: string): Promise<void> {
+    if (db.isConnected()) await db.query(`DELETE FROM conversations WHERE session_id = $1`, [sessionId]);
+    for (const [id, c] of this.memConversations) {
+      if (c.sessionId !== sessionId) continue;
+      this.memConversations.delete(id);
+      this.memMessages.delete(id);
+    }
   }
 }

@@ -16,7 +16,7 @@ import type {
   RiskLevel,
   Severity,
 } from "../core/models";
-import { logger } from "../logger";
+import { localIsoToEpoch } from "../utils/localTime";
 
 export interface RiskEngineContext {
   weather?: WeatherObservation;
@@ -45,6 +45,24 @@ const DEFAULT_THRESHOLDS: RiskThresholds = {
   highWindScore: 30,
 };
 
+const highest = (values: (number | undefined)[]): number | undefined => {
+  const v = values.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+  return v.length > 0 ? Math.max(...v) : undefined;
+};
+const sumOf = (values: (number | undefined)[]): number | undefined => {
+  const v = values.filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+  return v.length > 0 ? Math.round(v.reduce((a, b) => a + b, 0) * 10) / 10 : undefined;
+};
+
+/** Forecast steps that start within the coming 24 hours, in the location's own clock. */
+export function next24h(fc: WeatherForecast | undefined, hours = 24): WeatherForecast["hourly"] {
+  const now = Date.now();
+  return (fc?.hourly ?? []).filter((h) => {
+    const t = localIsoToEpoch(h.time, fc?.location.timezone);
+    return t > now - 3_600_000 && t <= now + hours * 3_600_000;
+  });
+}
+
 function levelFromScore(score: number): RiskLevel {
   if (score >= 80) return "extreme";
   if (score >= 60) return "high";
@@ -68,16 +86,25 @@ export function computeRisk(ctx: RiskEngineContext, thresholds: RiskThresholds =
   // 2. Deterministic rule contributions
   let ruleScore = 0;
 
-  const pop = ctx.forecast?.hourly?.reduce((acc, h) => Math.max(acc, h.precipitationProbability ?? 0), 0) ?? 0;
-  const maxWind = ctx.forecast?.hourly?.reduce((acc, h) => Math.max(acc, h.windSpeedKmh ?? 0), 0) ?? 0;
-  const humidity = ctx.weather?.humidityPercent ?? ctx.forecast?.hourly?.[0]?.humidityPercent ?? 0;
-  const tempC = ctx.weather?.temperatureC ?? 0;
+  const ahead = next24h(ctx.forecast);
+  const pop = highest(ahead.map((h) => h.precipitationProbability));
+  const rainMm = sumOf(ahead.map((h) => h.precipitationMm));
+  const maxWind = highest([ctx.weather?.windSpeedKmh, ...ahead.map((h) => h.windSpeedKmh)]);
+  const humidity = ctx.weather?.humidityPercent ?? ahead[0]?.humidityPercent;
+  const missingInputs = Object.entries({ precipitation_probability: pop, precipitation_amount: rainMm, wind_speed: maxWind, humidity })
+    .filter(([, v]) => v === undefined).map(([k]) => k);
 
-  const popContribution = Math.min(100, pop);
-  if (pop > 0) {
-    factors.push({ name: "precipitation_probability", source: "forecast", contribution: popContribution / 100 });
+  if (rainMm !== undefined && rainMm >= 10) {
+    factors.push({ name: "precipitation_amount", source: "forecast", contribution: Math.min(1, rainMm / 60), note: `${rainMm} mm in 24 h` });
+    ruleScore += rainMm >= 50 ? 50 : rainMm >= 20 ? 25 : 10;
+    reasonCodes.push(rainMm >= 50 ? "very_wet_24h_forecast" : "wet_24h_forecast");
   }
-  if (pop >= thresholds.highProbScore) {
+  if (pop !== undefined && pop > 0) {
+    factors.push({ name: "precipitation_probability", source: "forecast", contribution: pop / 100 });
+  }
+  if (pop === undefined) {
+    // nothing to add; recorded in missingInputs
+  } else if (pop >= thresholds.highProbScore) {
     ruleScore += 40;
     reasonCodes.push("high_precipitation_probability");
   } else if (pop >= 50) {
@@ -85,13 +112,13 @@ export function computeRisk(ctx: RiskEngineContext, thresholds: RiskThresholds =
     reasonCodes.push("moderate_precipitation_probability");
   }
 
-  if (humidity >= 85) {
+  if (humidity !== undefined && humidity >= 85) {
     ruleScore += thresholds.highHumidityScore * 0.7;
     reasonCodes.push("high_humidity");
     factors.push({ name: "humidity", source: "observation", contribution: 0.2 });
   }
 
-  if (maxWind >= 50) {
+  if (maxWind !== undefined && maxWind >= 50) {
     ruleScore += thresholds.highWindScore;
     reasonCodes.push("strong_winds");
     factors.push({ name: "wind_speed", source: "forecast", contribution: 0.15 });
@@ -135,7 +162,8 @@ export function computeRisk(ctx: RiskEngineContext, thresholds: RiskThresholds =
     hazardType: ctx.hazardType,
     riskScore: finalScore,
     calibratedProbability: typeof ctx.calibratedProbability === "number" ? ctx.calibratedProbability : undefined,
-    riskLevel: levelFromScore(finalScore),
+    riskLevel: missingInputs.length === 4 && !matchingAlert ? "unknown" : levelFromScore(finalScore),
+    missingInputs,
     reasonCodes: [...new Set(reasonCodes)],
     factors,
     officialAlertSeverity,
@@ -163,7 +191,7 @@ function pickStrongestAlert(alerts: Alert[]): Alert | undefined {
   return [...active].sort((a, b) => rank[a.severity] - rank[b.severity])[0];
 }
 
-export type MultiHazardLevel = "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH";
+export type MultiHazardLevel = "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH" | "UNKNOWN";
 
 export interface HazardAssessment {
   level: MultiHazardLevel;
@@ -204,21 +232,13 @@ export function computeMultiHazardRisk(ctx: RiskEngineContext): MultiHazardRiskR
     isDemo,
   };
 
-  const tempC = ctx.weather?.temperatureC;
-  const humidity = ctx.weather?.humidityPercent ?? ctx.forecast?.hourly?.[0]?.humidityPercent;
-  const windKmh = ctx.forecast?.hourly?.reduce(
-    (acc, h) => (typeof h.windSpeedKmh === "number" ? Math.max(acc, h.windSpeedKmh) : acc),
-    ctx.weather?.windSpeedKmh ?? -1
-  );
+  const ahead = next24h(ctx.forecast);
+  const tempC = highest([ctx.weather?.temperatureC, ...ahead.map((h) => h.temperatureC)]);
+  const humidity = ctx.weather?.humidityPercent ?? ahead[0]?.humidityPercent;
+  const windKmh = highest([ctx.weather?.windSpeedKmh, ...ahead.map((h) => h.windSpeedKmh)]);
   const visibilityKm = ctx.weather?.visibilityKm;
-  const pop = ctx.forecast?.hourly?.reduce(
-    (acc, h) => (typeof h.precipitationProbability === "number" ? Math.max(acc, h.precipitationProbability) : acc),
-    -1
-  );
-  const maxDailyPrecipMm = ctx.forecast?.daily?.reduce(
-    (acc, d) => (typeof d.precipitationSumMm === "number" ? Math.max(acc, d.precipitationSumMm) : acc),
-    -1
-  );
+  const pop = highest(ahead.map((h) => h.precipitationProbability));
+  const maxDailyPrecipMm = sumOf(ahead.map((h) => h.precipitationMm)) ?? ctx.forecast?.daily?.[0]?.precipitationSumMm;
 
   const strongestAlert = pickStrongestAlert(ctx.alerts);
   const alertBoost =
@@ -226,7 +246,7 @@ export function computeMultiHazardRisk(ctx: RiskEngineContext): MultiHazardRiskR
     strongestAlert?.severity === "orange" ? 40 :
     strongestAlert?.severity === "yellow" ? 20 : 0;
 
-  // 1. Heavy Rainfall Impact (IMD threshold: >= 64.5 mm/day)
+  // 1. Heavy rainfall over the coming 24 h (64.5 mm is IMD's "heavy" threshold)
   const rainMissing: string[] = [];
   const rainDrivers: string[] = [];
   let rainScore = 0;
@@ -234,13 +254,13 @@ export function computeMultiHazardRisk(ctx: RiskEngineContext): MultiHazardRiskR
     rainScore += Math.round(ctx.calibratedProbability * 40);
     rainDrivers.push(`ML rain probability ${Math.round(ctx.calibratedProbability * 100)}%`);
   }
-  if (maxDailyPrecipMm !== undefined && maxDailyPrecipMm >= 0) {
+  if (maxDailyPrecipMm !== undefined) {
     if (maxDailyPrecipMm >= 64.5) { rainScore += 55; rainDrivers.push(`Heavy rainfall forecast (${maxDailyPrecipMm} mm)`); }
     else if (maxDailyPrecipMm >= 15) { rainScore += 30; rainDrivers.push(`Moderate rainfall forecast (${maxDailyPrecipMm} mm)`); }
   } else {
     rainMissing.push("daily_precipitation_mm");
   }
-  if (pop !== undefined && pop >= 0) {
+  if (pop !== undefined) {
     if (pop >= 70) { rainScore += 25; rainDrivers.push(`High precipitation probability (${pop}%)`); }
     else if (pop >= 40) { rainScore += 12; rainDrivers.push(`Moderate precipitation probability (${pop}%)`); }
   } else {
@@ -253,7 +273,7 @@ export function computeMultiHazardRisk(ctx: RiskEngineContext): MultiHazardRiskR
   const windMissing: string[] = [];
   const windDrivers: string[] = [];
   let windScore = 0;
-  if (windKmh !== undefined && windKmh >= 0) {
+  if (windKmh !== undefined) {
     if (windKmh >= 60) { windScore = 85; windDrivers.push(`Gale-force winds (${windKmh} km/h)`); }
     else if (windKmh >= 40) { windScore = 60; windDrivers.push(`Strong winds (${windKmh} km/h)`); }
     else if (windKmh >= 25) { windScore = 35; windDrivers.push(`Breezy conditions (${windKmh} km/h)`); }
@@ -307,6 +327,7 @@ export function computeMultiHazardRisk(ctx: RiskEngineContext): MultiHazardRiskR
   travelScore = Math.min(100, Math.max(travelScore, alertBoost));
   if (strongestAlert) travelDrivers.push(`Official ${strongestAlert.severity.toUpperCase()} warning`);
 
+  const noInputs = [tempC, humidity, windKmh, pop, maxDailyPrecipMm].every((v) => v === undefined);
   const mlUsed = typeof ctx.calibratedProbability === "number";
 
   return {
@@ -315,35 +336,35 @@ export function computeMultiHazardRisk(ctx: RiskEngineContext): MultiHazardRiskR
     modelVersion: ctx.modelVersion,
     isDemo,
     heavyRainfall: {
-      level: multiLevelFromScore(rainScore),
+      level: noInputs && !strongestAlert ? "UNKNOWN" : multiLevelFromScore(rainScore),
       score: rainScore,
       drivers: rainDrivers,
       missingInputs: rainMissing,
       assessmentType: mlUsed ? "ml_plus_rules" : "deterministic_rules",
     },
     outdoorActivity: {
-      level: multiLevelFromScore(outdoorScore),
+      level: noInputs && !strongestAlert ? "UNKNOWN" : multiLevelFromScore(outdoorScore),
       score: outdoorScore,
       drivers: outdoorDrivers,
       missingInputs: outdoorMissing,
       assessmentType: "deterministic_rules",
     },
     windOperational: {
-      level: multiLevelFromScore(windScore),
+      level: noInputs && !strongestAlert ? "UNKNOWN" : multiLevelFromScore(windScore),
       score: windScore,
       drivers: windDrivers,
       missingInputs: windMissing,
       assessmentType: "deterministic_rules",
     },
     agriculturalImpact: {
-      level: multiLevelFromScore(agriScore),
+      level: noInputs && !strongestAlert ? "UNKNOWN" : multiLevelFromScore(agriScore),
       score: agriScore,
       drivers: agriDrivers,
       missingInputs: agriMissing,
       assessmentType: "deterministic_rules",
     },
     travelDisruption: {
-      level: multiLevelFromScore(travelScore),
+      level: noInputs && !strongestAlert ? "UNKNOWN" : multiLevelFromScore(travelScore),
       score: travelScore,
       drivers: travelDrivers,
       missingInputs: travelMissing,
@@ -352,53 +373,3 @@ export function computeMultiHazardRisk(ctx: RiskEngineContext): MultiHazardRiskR
   };
 }
 
-/** Optional: call the ML inference service (bypasses rule engine). Best-effort. */
-export interface MlPredictor {
-  predict(loc: ResolvedLocation, weather: WeatherObservation, forecast?: WeatherForecast): Promise<{ probability: number; modelVersion: string } | null>;
-}
-
-export async function fetchMlPrediction(
-  mlUrl: string | undefined,
-  loc: ResolvedLocation,
-  weather: WeatherObservation,
-  forecast: WeatherForecast | undefined,
-  timeoutMs = 6_000
-): Promise<{ probability: number; modelVersion: string } | null> {
-  if (!mlUrl) return null;
-  if (typeof weather.temperatureC !== "number" || typeof weather.humidityPercent !== "number") {
-    return null;
-  }
-  const features = {
-    location: loc.fullLabel,
-    temp_celsius: weather.temperatureC,
-    humidity_percent: weather.humidityPercent,
-    wind_speed_kmh: weather.windSpeedKmh ?? 0,
-    pressure_hpa: weather.pressureHpa ?? 1013.0,
-    cloud_cover_percent: weather.cloudCoverPercent ?? 50,
-    visibility_km: weather.visibilityKm ?? 10.0,
-    uv_index: weather.uvIndex ?? 5.0,
-    lat: loc.latitude,
-    lon: loc.longitude,
-  };
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(`${mlUrl.replace(/\/$/, "")}/risk/predict`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(features),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) {
-      logger.warn("ML service returned non-OK", { status: res.status });
-      return null;
-    }
-    const data = (await res.json()) as { rain_risk_score: number; calibrated_probability?: number; model_version: string };
-    const probability = data.calibrated_probability ?? data.rain_risk_score / 100;
-    return { probability, modelVersion: data.model_version };
-  } catch (err) {
-    logger.warn("ML prediction unavailable", { error: (err as Error).message });
-    return null;
-  }
-}

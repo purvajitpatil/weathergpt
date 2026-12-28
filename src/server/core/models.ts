@@ -268,6 +268,8 @@ export interface RiskResult {
   calibratedProbability?: number;
   riskLevel: RiskLevel;
   reasonCodes: string[];
+  /** inputs that no provider supplied; the score does not account for them */
+  missingInputs?: string[];
   factors: RiskFactorDetail[];
   officialAlertSeverity?: Severity;
   windowStart?: string;

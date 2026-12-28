@@ -4,7 +4,7 @@
  * Boots a real HTTP+WS server, connects clients, verifies:
  * 1. Welcome/mode event on connect
  * 2. Subscribe ack with weather_update
- * 3. Broadcast only to subscribers of a location
+ * 3. Change signal to everyone, subscription limit
  * 4. Alerts broadcast to subscribers
  * 5. Unknown message type → error event
  */
@@ -111,33 +111,22 @@ describe("RealtimeServer", () => {
     expect(ack.data.subscribed).toBe(true);
   });
 
-  it("broadcasts weather_update only to subscribers", async () => {
+  it("tells every client when warnings changed", async () => {
     const h = await boot();
-    const a = track(new WebSocket(`ws://127.0.0.1:${h.port}/api/v1/realtime`));
-    const b = track(new WebSocket(`ws://127.0.0.1:${h.port}/api/v1/realtime`));
-    const aMsgs = collectMessages(a);
-    const bMsgs = collectMessages(b);
-    await waitForOpen(a); await waitForOpen(b);
+    const ws = track(new WebSocket(`ws://127.0.0.1:${h.port}/api/v1/realtime`));
+    await waitForOpen(ws);
+    const seen = waitForNewMessage(ws, (p) => p.type === "alerts_update");
+    h.realtime.broadcastAlertsChanged();
+    expect((await seen).data.changed).toBe(true);
+  });
 
-    findMessage(aMsgs, (p) => p.type === "mode_change");
-    findMessage(bMsgs, (p) => p.type === "mode_change");
-
-    a.send(JSON.stringify({ type: "subscribe", location: "Pune" }));
-    b.send(JSON.stringify({ type: "subscribe", location: "Mumbai" }));
-    await waitForNewMessage(a, (p) => p.type === "weather_update" && p.location === "Pune");
-    await waitForNewMessage(b, (p) => p.type === "weather_update" && p.location === "Mumbai");
-
-    await h.realtime.broadcastCycle([{ location: "Pune", jobType: "weather", success: true }]);
-
-    const received = await waitForNewMessage(a, (p) => p.type === "weather_update" && p.location === "Pune");
-    expect(received.location).toBe("Pune");
-
-    const bSeen: string[] = [];
-    const listener = (raw: Buffer) => bSeen.push(String(raw));
-    b.on("message", listener);
-    await new Promise((r) => setTimeout(r, 400));
-    b.off("message", listener);
-    expect(bSeen.some((m) => m.includes('"location":"Pune"'))).toBe(false);
+  it("limits subscriptions per client", async () => {
+    const h = await boot();
+    const ws = track(new WebSocket(`ws://127.0.0.1:${h.port}/api/v1/realtime`));
+    await waitForOpen(ws);
+    const refused = waitForNewMessage(ws, (p) => p.type === "error");
+    for (let i = 0; i < 21; i++) ws.send(JSON.stringify({ type: "subscribe", location: `Place ${i}` }));
+    expect((await refused).message).toMatch(/too many/i);
   });
 
   it("broadcasts alerts_update to subscribers", async () => {

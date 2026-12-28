@@ -316,26 +316,24 @@ describe("map layers — real metadata with explicit UNAVAILABLE state", () => {
     async set() { /* noop */ },
   } as unknown as import("../src/server/cache").CacheService;
 
-  it("returns RainViewer frames when available and NASA GIBS templates", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          host: "https://tilecache.rainviewer.com",
-          radar: {
-            past: [{ time: 1766000000, path: "/v2/radar/abc" }],
-            nowcast: [{ time: 1766000600, path: "/v2/radar/def" }],
-          },
-        }),
-        { status: 200, headers: { "content-type": "application/json" } }
-      )
-    );
+  const radarNow = (ageMinutes: number) => vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => String(url).includes("rainviewer")
+    ? Response.json({ host: "https://tilecache.rainviewer.com", radar: { past: [{ time: Math.floor(Date.now() / 1000) - ageMinutes * 60, path: "/v2/radar/abc" }], nowcast: [] } })
+    : new Response(null, { status: 200, headers: { "layer-time-actual": "2026-12-27T00:00:00Z" } }));
+
+  it("returns measured radar frames and the real time of each satellite picture", async () => {
+    radarNow(5);
     const layers = await getMapLayers(fakeCache);
     expect(layers.dataStatus).toBe("LIVE");
-    expect(layers.radar.available).toBe(true);
-    expect(layers.radar.frames).toHaveLength(2);
-    expect(layers.radar.frames[0].tileUrlTemplate).toBe("https://tilecache.rainviewer.com/v2/radar/abc/256/{z}/{x}/{y}/2/1_1.png");
-    expect(layers.satellite[0].tileUrlTemplate).toContain("MODIS_Terra_CorrectedReflectance_TrueColor");
-    expect(layers.satellite[0].tileUrlTemplate).toContain("gibs.earthdata.nasa.gov");
+    expect(layers.radar.frames).toHaveLength(1);
+    expect(layers.radar.frames[0].tileUrlTemplate).toContain("https://tilecache.rainviewer.com/v2/radar/abc/");
+    expect(layers.satellite.length).toBeGreaterThan(0);
+    expect(layers.satellite.every((s) => s.tileUrlTemplate.startsWith("https://gibs.earthdata.nasa.gov/"))).toBe(true);
+    expect(layers.satellite[0].imageTime).toContain("2026-12-27");
+  });
+
+  it("does not call an old radar picture live", async () => {
+    radarNow(120);
+    expect((await getMapLayers(fakeCache)).radar.dataStatus).toBe("STALE");
   });
 
   it("marks radar UNAVAILABLE when RainViewer is unreachable", async () => {
@@ -344,6 +342,6 @@ describe("map layers — real metadata with explicit UNAVAILABLE state", () => {
     expect(layers.dataStatus).toBe("UNAVAILABLE");
     expect(layers.radar.available).toBe(false);
     expect(layers.radar.frames).toHaveLength(0);
-    expect(layers.radar.message).toContain("unreachable");
+    expect(layers.radar.message).toBeTruthy();
   });
 });

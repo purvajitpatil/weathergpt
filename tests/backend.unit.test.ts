@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { computeRisk, type RiskEngineContext } from "../src/server/services/riskEngine";
-import { SafetyValidator } from "../src/server/safety/safetyValidator";
+import { checkModelAnswer } from "../src/server/assistant/copilot";
+import type { EngineData } from "../src/server/engine";
 import { evalCondition, agricultureEngine } from "../src/server/services/agricultureEngine";
 import { understand, detectLanguageCode } from "../src/server/services/queryUnderstanding";
-import { evidenceService, type EvidenceContext } from "../src/server/services/evidenceService";
+import { evidenceService } from "../src/server/services/evidenceService";
 import type { WeatherObservation, WeatherForecast, Alert, ResolvedLocation, StructuredChatResponse } from "../src/server/core/models";
 
 const LOCATION: ResolvedLocation = {
@@ -140,61 +141,28 @@ describe("riskEngine.computeRisk", () => {
   });
 });
 
-describe("safetyValidator", () => {
-  const validator = new SafetyValidator({ requireAlertEvidence: true });
+describe("checks on a language model's answer", () => {
+  const data = { alerts: [], current: { temperatureC: 28.4, humidityPercent: 80 } } as unknown as EngineData;
+  const types = (answer: string, d = data, query = "") => checkModelAnswer(answer, [], d, query).map((i) => i.type);
 
-  const validResponse = (answer: string): StructuredChatResponse => ({
-    answer,
-    language: "en",
-    severity: "red",
-    claims: ["Current humidity is high with rain probability of 80 percent."],
-    evidenceIds: ["ev-1"],
-    recommendations: ["Carry an umbrella."],
+  it("accepts numbers that came from a tool, rounded or converted", () => {
+    expect(types("It is 28°C (83°F) with 80% humidity.")).toEqual([]);
+    expect(types("तापमान २८°C है.")).toEqual([]);
   });
-
-  it("passes an evidence-backed answer with a red warning surfaced", () => {
-    const ctx: EvidenceContext = {
-      mode: "demo",
-      location: "Pune",
-      alerts: [{ severity: "red", title: "Heavy rain alert" } as unknown],
-      sources: ["DEMO Fixture"],
-      retrievedAt: new Date().toISOString(),
-    };
-    const v = validator.validate(validResponse("Heavy rain warning is active. Stay indoors this evening."), ctx, { mode: "demo" });
-    expect(v.isValid).toBe(true);
-    expect(v.sanitizedResponse.answer).toContain("Stay indoors");
-    expect(v.issues).toEqual([]);
+  it("rejects a number no tool returned", () => {
+    expect(types("It is 31°C.")).toEqual(["ungrounded_number"]);
+    expect(types("AQI is 182 now.")).toEqual(["ungrounded_number"]);
+    expect(types("तापमान ३५°C है.")).toEqual(["ungrounded_number"]);
   });
-
-  it("flags fabricated certainty and sanitizes it", () => {
-    const v = validator.validate(validResponse("You are 100% safe today."), null);
-    expect(v.issues.some((i) => i.type === "fabricated_certainty")).toBe(true);
-    expect(v.sanitizedResponse.answer).not.toContain("100% safe");
+  it("rejects promises of safety, doses and invented warnings", () => {
+    expect(types("You are 100% safe today.")).toContain("fabricated_certainty");
+    expect(types("Spray 2 ml per litre.")).toContain("agronomic_dose");
+    expect(types("A red alert has been issued.")).toContain("invented_warning");
   });
-
-  it("fails when a response misses the StructuredChatResponse schema", () => {
-    const v = validator.validate({ answer: "hello" }, null);
-    expect(v.isValid).toBe(false);
-    expect(v.issues.some((i) => i.type === "schema")).toBe(true);
-  });
-
-  it("hard-fails an answer that claims IMD in DEMO mode without IMD evidence", () => {
-    const ctx: EvidenceContext = { mode: "demo", alerts: [], sources: ["Open-Meteo"] };
-    const v = validator.validate(validResponse("IMD has issued a red warning for Pune."), ctx, { mode: "demo" });
-    expect(v.issues.some((i) => i.type === "demo_mislabel")).toBe(true);
-  });
-
-  it("surfaces an active red warning as the top severity", async () => {
-    const { severityFromEvidence } = await import("../src/server/safety/safetyValidator");
-    const ctx: EvidenceContext = {
-      mode: "demo",
-      alerts: [
-        { severity: "yellow", title: "Y" } as unknown,
-        { severity: "red", title: "R" } as unknown,
-      ],
-      sources: ["DEMO Fixture"],
-    };
-    expect(severityFromEvidence(ctx)).toBe("red");
+  it("rejects an answer that leaves out an active red warning", () => {
+    const withAlert = { ...data, alerts: [alert("red")] } as EngineData;
+    expect(types("It is 28°C and pleasant.", withAlert)).toContain("warning_missing");
+    expect(types("A red warning for heavy rain is active. It is 28°C.", withAlert)).toEqual([]);
   });
 });
 
@@ -205,9 +173,9 @@ describe("agricultureEngine", () => {
     expect(evalCondition("humidity_gt_and_pop_tomorrow_gt_75", { rainSum: 0, tempMax: 28, tempMin: 20, humidity: 90, popToday: 0, popTomorrow: 80, wind: 10 })).toBe(true);
   });
 
-  it("advises advance_harvest for soybean flowering under heavy rain", () => {
+  it("advises advance_harvest at soybean harvest under heavy rain, and not while it flowers", () => {
     const advisory = agricultureEngine.compute(
-      { crop: "soybean", stage: "flowering", location: LOCATION, irrigationAvailable: false },
+      { crop: "soybean", stage: "harvest", location: LOCATION, irrigationAvailable: false },
       { observation: observation(), forecast: forecast(80) }
     );
     expect(advisory).not.toBeNull();

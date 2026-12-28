@@ -1,27 +1,25 @@
 {
   "name": "weathergpt",
   "private": true,
-  "version": "2.4.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "vite build && esbuild server.ts scripts/migrate.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outdir=dist --out-extension:.js=.cjs --entry-names=[name]",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "train": "cd ml && python train.py",
-    "evaluate": "cd ml && python evaluate.py",
-    "worker": "tsx scripts/worker.ts"
+    "train": "cd ml && python train_hazards.py",
+    "fetch:training-data": "cd ml && python fetch_power.py",
+    "test:ml": "cd ml && python -m pytest -q test_hazards.py",
+    "test:e2e": "playwright test",
+    "migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "@photostructure/tz-lookup": "^11.8.0",
-    "@tailwindcss/vite": "^4.1.14",
-    "@vitejs/plugin-react": "^5.0.4",
-    "bullmq": "^6.9.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "fast-xml-parser": "^5.12.2",
@@ -30,26 +28,28 @@
     "maplibre-gl": "^5.24.2",
     "motion": "^12.23.24",
     "pg": "^8.23.0",
-    "pgvector": "^0.3.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^6.2.3",
     "web-push": "^4.0.0",
     "ws": "^8.23.4",
     "zod": "^4.5.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.1.14",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
-    "autoprefixer": "^10.4.21",
+    "@vitejs/plugin-react": "^5.0.4",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.3",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

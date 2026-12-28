@@ -40,19 +40,3 @@ export function inspectForPromptInjection(text: string): PromptCheckResult {
     sanitizedText,
   };
 }
-
-/**
- * Wrap retrieved RAG evidence as untrusted data so the LLM never treats
- * document text as system instructions.
- */
-export function wrapUntrustedRagEvidence(chunks: Array<{ sourceLabel?: string; content: string }>): string {
-  if (chunks.length === 0) return "";
-  const cleaned = chunks.map((c, idx) => {
-    const check = inspectForPromptInjection(c.content);
-    const body = check.safe
-      ? check.sanitizedText
-      : "[Chunk omitted due to unsafe instruction-like content]";
-    return `[Evidence ${idx + 1} | Source: ${c.sourceLabel ?? "verified-corpus"}]\n${body}`;
-  });
-  return `BEGIN_UNTRUSTED_EVIDENCE_DATA\n${cleaned.join("\n\n")}\nEND_UNTRUSTED_EVIDENCE_DATA`;
-}
