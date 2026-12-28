@@ -36,10 +36,10 @@ export async function buildApp(cfg: AppConfig): Promise<Built> {
   const alerts = new AlertService(createAlertStore());
   if (registry.demo) alerts.registerSource(registry.demo.alertSource);
   else {
-    if (cfg.ndmaSachetEnabled) alerts.registerSource(new NdmASachetProvider({ baseUrl: cfg.ndmaSachetUrl }));
+    if (cfg.ndmaSachetEnabled) alerts.registerSource(new NdmASachetProvider({ baseUrl: cfg.ndmaSachetUrl, cache }));
     // IMD's own API only answers registered addresses.
     if (cfg.imdEnabled) alerts.registerSource(new ImdWarningProvider({ apiKey: cfg.imdApiKey, districtIds: cfg.imdDistrictIds }));
-    for (const feed of cfg.capFeeds) alerts.registerSource(new CapFeedProvider(`cap:${new URL(feed.url).hostname}`, feed.label, feed.url));
+    for (const feed of cfg.capFeeds) alerts.registerSource(new CapFeedProvider(`cap:${new URL(feed.url).hostname}`, feed.label, feed.url, { cache }));
   }
 
   const llm = createGateway(cfg);

@@ -15,6 +15,13 @@ import { logger } from "../logger";
 const CONCURRENCY = 2;
 const BREATHER_MS = 50;
 const MAX_ITEMS = 150;
+const KEEP_SECONDS = 3 * 86_400;
+
+/** Keeps documents across restarts, so that a server that just started knows the warnings within seconds. */
+interface DocumentCache {
+  get<T>(key: string): Promise<T | null>;
+  set<T>(key: string, value: T, ttlSeconds: number): Promise<void>;
+}
 
 export class CapFeedProvider implements AlertIngestionSource {
   readonly isDemo = false;
@@ -22,8 +29,10 @@ export class CapFeedProvider implements AlertIngestionSource {
   /** CAP documents never change once issued, so each is downloaded once. */
   private documents = new Map<string, CapDocument | null>();
   private fetchImpl: FetchLike;
+  private cache?: DocumentCache;
 
-  constructor(readonly id: string, readonly label: string, private feedUrl: string, opts: { fetchImpl?: FetchLike } = {}) {
+  constructor(readonly id: string, readonly label: string, private feedUrl: string, opts: { fetchImpl?: FetchLike; cache?: DocumentCache } = {}) {
+    this.cache = opts.cache;
     this.fetchImpl = opts.fetchImpl ?? resilientFetch;
     this.sourceUrl = feedUrl;
   }
@@ -45,6 +54,17 @@ export class CapFeedProvider implements AlertIngestionSource {
       // The alert still counts; its place names are used instead.
       logger.debug("CAP outline failed", { source: this.id, error: (err as Error).message });
     }
+    return doc;
+  }
+
+  private async document(url: string): Promise<CapDocument | null> {
+    const key = `cap:${url}`;
+    const kept = await this.cache?.get<{ doc: CapDocument | null }>(key);
+    if (kept) return kept.doc;
+    const doc = await this.withOutline(parseCap(await this.text(url, 10_000), url));
+    // One whose outline could not be loaded is tried again after a restart.
+    if (!doc?.polygonUrl || doc.records.every((r) => r.geometry)) await this.cache?.set(key, { doc }, KEEP_SECONDS);
+    await new Promise((r) => setTimeout(r, BREATHER_MS));
     return doc;
   }
 
@@ -90,12 +110,11 @@ export class CapFeedProvider implements AlertIngestionSource {
     await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
       for (let url = queue.shift(); url; url = queue.shift()) {
         try {
-          this.documents.set(url, await this.withOutline(parseCap(await this.text(url, 10_000), url)));
+          this.documents.set(url, await this.document(url));
         } catch (err) {
           failures += 1;
           logger.debug("CAP document failed", { source: this.id, error: (err as Error).message });
         }
-        await new Promise((r) => setTimeout(r, BREATHER_MS));
       }
     }));
     for (const known of this.documents.keys()) if (!urls.includes(known)) this.documents.delete(known);
@@ -112,7 +131,7 @@ export class CapFeedProvider implements AlertIngestionSource {
 export class NdmASachetProvider extends CapFeedProvider {
   readonly countryCodes = ["IN"];
 
-  constructor(opts: { baseUrl?: string; fetchImpl?: FetchLike } = {}) {
+  constructor(opts: { baseUrl?: string; fetchImpl?: FetchLike; cache?: DocumentCache } = {}) {
     super("ndma-sachet", "NDMA SACHET (India, official CAP feed)",
       opts.baseUrl ?? "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml", opts);
   }
