@@ -42,7 +42,7 @@ export function Trip({ place, dark }: { place: Place | null; dark: boolean }) {
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">{t("trip")}</h1>
       <Card>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1 text-sm"><span className="text-muted">{t("from")}</span><PlaceSearch value={from?.fullLabel} clearOnPick={false} onPick={setFrom} placeholder={t("from")} /></div>
           <div className="space-y-1 text-sm"><span className="text-muted">{t("to")}</span><PlaceSearch value={to?.fullLabel} clearOnPick={false} onPick={setTo} placeholder={t("to")} /></div>
           <Field label={t("departure")}><input type="datetime-local" className={inputClass} value={when} min={local(new Date())} max={local(new Date(Date.now() + 9 * 86_400_000))} onChange={(e) => setWhen(e.target.value)} /></Field>
@@ -157,7 +157,7 @@ export function Compare({ places, setPlaces }: { places: Place[]; setPlaces: (p:
         <div className="overflow-x-auto"><table className="w-full text-left text-sm" data-testid="comparison">
           <thead><tr><td />{d.places.map((p) => <th key={p.location.fullLabel} scope="col" className="min-w-28 px-2 pb-3 align-bottom font-medium"><WeatherIcon code={p.current?.weatherCode} night={p.current?.isDay === false} /><span className="block">{p.location.name}</span><span className="block text-xs font-normal text-muted">{f.time(nowAt(p.current?.utcOffsetSeconds), p.current?.utcOffsetSeconds)}</span></th>)}</tr></thead>
           <tbody>{d.comparison.rows.filter((r) => r.values.some((v) => v !== null)).map((r) => <tr key={r.metric} className="border-t border-line"><th scope="row" className="py-2 pr-3 text-xs font-normal text-muted">{t(r.metric === "usAqi" ? "airQuality" : r.metric)}</th>{r.values.map((v, i) => <td key={i} className="px-2 py-2 tabular-nums">{show[r.metric](v)}</td>)}</tr>)}
-            <tr className="border-t border-line"><th scope="row" className="py-2 pr-3 text-xs font-normal text-muted">{t("officialWarnings")}</th>{d.places.map((p) => <td key={p.location.fullLabel} className="px-2 py-2">{p.alerts.length || t("noneFound")}</td>)}</tr></tbody>
+            <tr className="border-t border-line"><th scope="row" className="py-2 pr-3 text-xs font-normal text-muted">{t("officialWarnings")}</th>{d.places.map((p) => <td key={p.location.fullLabel} className="px-2 py-2">{p.alerts.length || t(p.warningsInfo.status === "checked" && p.warningsInfo.coversLocation !== false ? "noneFound" : "unavailable")}</td>)}</tr></tbody>
         </table></div>
         <p className="mt-3 text-xs text-muted">{t("modelEstimate")}. {t("compareNote")}</p><Source list={[...new Map(d.sources.map((x) => [x.label, x])).values()]} />
       </Card>}

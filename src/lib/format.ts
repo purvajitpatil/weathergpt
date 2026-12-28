@@ -8,7 +8,7 @@ export const MISSING = "–";
 export function formatter(s: Settings) {
   // Latin digits everywhere: tables stay aligned and match the official warnings.
   const locale = `${s.lang === "en" ? navigator.language.startsWith("en") ? navigator.language : LOCALE.en : LOCALE[s.lang]}-u-nu-latn`;
-  const num = (v: Maybe, digits = 0) => (v === null || v === undefined || !Number.isFinite(v) ? null : new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v === 0 ? 0 : v));
+  const num = (v: Maybe, digits = 0) => (v === null || v === undefined || !Number.isFinite(v) ? null : new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(Number(v.toFixed(digits)) || 0));
   const unit = (v: Maybe, digits: number, u: string) => { const n = num(v, digits); return n === null ? MISSING : `${n}${u}`; };
   const f = (v: Maybe) => (v === null || v === undefined ? v : v * 1.8 + 32);
   const wall = (iso: string) => Date.parse(`${iso.length === 10 ? `${iso}T00:00` : iso.slice(0, 16)}Z`);

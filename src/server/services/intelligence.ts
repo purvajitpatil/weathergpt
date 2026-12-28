@@ -276,7 +276,7 @@ export class Intelligence {
   async compareLocations(locations: ResolvedLocation[]) {
     const all = await Promise.all(locations.map((l) => this.d.engine.gatherData(l, "current_weather")));
     return {
-      places: all.map((x) => ({ location: x.location, current: x.current ?? null, today: x.forecast?.daily[0] ?? null, aqi: x.aqi?.usAqi ?? null, alerts: x.alerts, dataStatus: x.dataStatus })),
+      places: all.map((x) => ({ location: x.location, current: x.current ?? null, today: x.forecast?.daily[0] ?? null, aqi: x.aqi?.usAqi ?? null, alerts: x.alerts, warningsInfo: x.warningsInfo, dataStatus: x.dataStatus })),
       comparison: comparePlaces(all), sources: all.flatMap((x) => x.sources),
       dataStatus: combineStatus(all[0]?.mode ?? "live", all.map((x) => x.dataStatus)),
     };

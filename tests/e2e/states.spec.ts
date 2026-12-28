@@ -1,0 +1,109 @@
+import { expect, test } from "@playwright/test";
+import { localMap, withPlace } from "./helpers";
+
+test.describe("location problems", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("a refused permission is explained and search still works", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("main").getByRole("button", { name: "Use my current location" }).click();
+    await expect(page.getByRole("main")).toContainText("Location access is blocked");
+    await page.locator("main").getByRole("button", { name: "Search manually" }).click();
+    const box = page.locator("main").getByRole("combobox");
+    await box.fill("Pune");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await box.press("ArrowDown");
+    await box.press("Enter");
+    await expect(page.getByTestId("place")).toHaveText("Pune");
+  });
+
+  for (const [code, text] of [[2, "could not find its position"], [3, "took too long"]] as const) {
+    test(`geolocation error ${code} is explained`, async ({ page }) => {
+      await page.addInitScript((c) => { navigator.geolocation.getCurrentPosition = (_ok, bad) => bad?.({ code: c } as GeolocationPositionError); }, code);
+      await page.goto("/");
+      await page.locator("main").getByRole("button", { name: "Use my current location" }).click();
+      await expect(page.getByRole("main")).toContainText(text);
+    });
+  }
+
+  test("a rough position is not used without asking", async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (ok) => ok({ coords: { latitude: 18.52, longitude: 73.85, accuracy: 25_000 }, timestamp: Date.now() } as GeolocationPosition);
+    });
+    await page.goto("/");
+    await page.locator("main").getByRole("button", { name: "Use my current location" }).click();
+    const use = page.getByRole("button", { name: "Yes, use it" });
+    await expect(use).toBeVisible();
+    await expect(page.getByTestId("place")).toHaveCount(0);
+    await use.click();
+    await expect(page.getByTestId("place")).toHaveText("Pune");
+  });
+});
+
+test.describe("every provider is down", () => {
+  test.use({ baseURL: "http://localhost:4174", serviceWorkers: "block" });
+
+  test("the app says so and invents nothing", async ({ page }) => {
+    await withPlace(page);
+    await page.goto("/");
+    const main = page.getByRole("main");
+    await expect(main).toContainText(/unavailable|could not/i);
+    await expect(page.locator('[data-state="LIVE"], [data-state="DEMO"]')).toHaveCount(0);
+    await expect(main).not.toContainText(/\b0°/);
+    await expect(main).not.toContainText("No active official warnings");
+    await page.goto("/#/alerts");
+    await expect(main).toContainText("could not be checked");
+    await page.goto("/#/assistant");
+    await page.locator("textarea").fill("Will it rain in Pune tomorrow?");
+    await page.locator("textarea").press("Enter");
+    const answer = page.getByTestId("answer").or(page.getByRole("button", { name: "Try again" }));
+    await expect(answer.first()).toBeVisible();
+    await expect(main).not.toContainText(/\d+ ?%/);
+  });
+});
+
+test("without a connection, saved copies are shown and never called live", async ({ page, context }) => {
+  await localMap(page);
+  await withPlace(page);
+  await page.goto("/");
+  await expect(page.getByTestId("temperature")).toHaveText("24°");
+  await page.waitForFunction(async () => !!(await (await caches.open("weathergpt-3-data")).keys()).length && !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByTestId("offline")).toBeVisible();
+  await expect(page.getByTestId("temperature")).toHaveText("24°");
+  await expect(page.locator('[data-state="LIVE"]')).toHaveCount(0);
+  await expect(page.getByText(/Saved copy/).first()).toBeVisible();
+  // Nothing private is kept, and forgetting the places removes the saved answers.
+  const kept = await page.evaluate(async () => (await (await caches.open("weathergpt-3-data")).keys()).map((r) => new URL(r.url).pathname));
+  expect(kept.filter((p) => /assistant|notifications|auth/.test(p))).toEqual([]);
+  await context.setOffline(false);
+  await page.goto("/#/settings");
+  await page.getByRole("button", { name: "Forget all places" }).click();
+  await expect.poll(() => page.evaluate(() => caches.has("weathergpt-3-data"))).toBe(false);
+});
+
+test.describe("accessibility and small screens", () => {
+  test.use({ viewport: { width: 360, height: 740 }, serviceWorkers: "block" });
+
+  for (const route of ["overview", "forecast", "map", "radar", "air", "alerts", "history", "assistant", "trip", "farm", "outdoor", "compare", "settings"]) {
+    test(`${route}: controls have names and nothing overflows`, async ({ page }) => {
+      await localMap(page);
+      await withPlace(page, { lang: "ta" });
+      await page.goto(`/#/${route}`);
+      await expect(page.getByRole("main").getByRole("heading").or(page.locator("canvas")).first()).toBeVisible();
+      await page.waitForLoadState("networkidle").catch(() => undefined);
+      const found = await page.evaluate(() => {
+        const visible = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        const name = (e: Element) => (e.getAttribute("aria-label") || (e.getAttribute("aria-labelledby") && document.getElementById(e.getAttribute("aria-labelledby")!)?.textContent) || e.textContent || (e as HTMLInputElement).labels?.[0]?.textContent || e.getAttribute("title") || "").trim();
+        return {
+          unnamed: [...document.querySelectorAll("button,a[href],input,select,textarea")].filter((e) => visible(e) && !name(e)).map((e) => e.outerHTML.slice(0, 160)),
+          images: [...document.querySelectorAll("img:not([alt])")].length,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          lang: document.documentElement.lang,
+        };
+      });
+      expect(found).toEqual({ unnamed: [], images: 0, overflow: 0, lang: "ta" });
+    });
+  }
+});

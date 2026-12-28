@@ -1,49 +1,20 @@
-# ═══════════════════════════════════════════════════════════════════════════════
-# WeatherGPT — Production Dockerfile (multi-stage)
-# ═══════════════════════════════════════════════════════════════════════════════
-
-# ── Stage 1: Install production dependencies ──────────────────────────────────
-FROM node:20-alpine AS deps
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-
-# ── Stage 2: Build frontend + backend ─────────────────────────────────────────
-FROM node:20-alpine AS build
+# WeatherGPT application: interface, API and scheduled work in one process.
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
-# ── Stage 3: Production image ─────────────────────────────────────────────────
-FROM node:20-alpine AS production
-
-# Security: run as non-root
-RUN addgroup -g 1001 -S weathergpt && \
-    adduser -S weathergpt -u 1001 -G weathergpt
-
+FROM node:22-alpine
 WORKDIR /app
-
-# Copy only what's needed for runtime
-COPY --from=deps --chown=weathergpt:weathergpt /app/node_modules ./node_modules
-COPY --from=build --chown=weathergpt:weathergpt /app/dist ./dist
-COPY --from=build --chown=weathergpt:weathergpt /app/server.ts ./
-COPY --from=build --chown=weathergpt:weathergpt /app/src ./src
-COPY --from=build --chown=weathergpt:weathergpt /app/package.json ./
-COPY --from=build --chown=weathergpt:weathergpt /app/tsconfig.json ./
-
-# Migrations and crops config
-COPY --from=build --chown=weathergpt:weathergpt /app/db ./db
-
-# Switch to non-root user
-USER weathergpt
-
 ENV NODE_ENV=production
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/db/migrations ./db/migrations
+COPY --from=build --chown=node:node /app/package.json ./
+USER node
 EXPOSE 3000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/v1/health || exit 1
-
-CMD ["npx", "tsx", "server.ts"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -q --spider "http://localhost:${PORT:-3000}/api/v1/health" || exit 1
+CMD ["node", "dist/server.cjs"]
