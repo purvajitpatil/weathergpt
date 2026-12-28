@@ -70,7 +70,7 @@ test("without a connection, saved copies are shown and never called live", async
   await withPlace(page);
   await page.goto("/");
   await expect(page.getByTestId("temperature")).toHaveText("24°");
-  await page.waitForFunction(async () => (await (await caches.open("weathergpt-3-data")).keys()).some((r) => new URL(r.url).pathname === "/api/v1/weather") && (await (await caches.open("weathergpt-3-shell")).keys()).some((r) => r.url.includes("/assets/index-") && r.url.endsWith(".js")));
+  await page.waitForFunction(async () => (await (await caches.open("weathergpt-3-data")).keys()).some((r) => new URL(r.url).pathname === "/api/v1/weather") && (await (await caches.open("weathergpt-3-shell")).keys()).some((r) => r.url.includes("/assets/v2-index-") && r.url.endsWith(".js")));
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByTestId("offline")).toBeVisible();
@@ -115,11 +115,38 @@ test.describe("updates", () => {
   test.use({ serviceWorkers: "block" });
   test("a page that was open during an update loads the new version", async ({ page }) => {
     let asked = 0;
-    await page.route(/assets\/Assistant-.*\.js/, (r) => (asked++ === 0 ? r.fulfill({ status: 404, body: "" }) : r.continue()));
+    await page.route(/assets\/v2-Assistant-.*\.js/, (r) => (asked++ === 0 ? r.fulfill({ status: 404, body: "" }) : r.continue()));
     await withPlace(page);
     await page.goto("/");
     await page.getByRole("link", { name: "AI assistant" }).first().click();
     await expect(page.locator("textarea")).toBeVisible();
     expect(asked).toBeGreaterThan(1);
+  });
+
+  const missing = { status: 404, contentType: "text/plain", headers: { "Cache-Control": "public, max-age=31536000, immutable" }, body: "" };
+  for (const kind of ["js", "css"]) {
+    test(`a ${kind} file that is missing for a moment after a release does not leave a broken page`, async ({ page }) => {
+      let asked = 0;
+      await page.route(new RegExp(`assets/v2-index-.*\\.${kind}$`), (r) => (asked++ < 2 ? r.fulfill(missing) : r.continue()));
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-weight", "600");
+      expect(asked).toBeGreaterThan(2);
+    });
+  }
+
+  test("a page that cannot start says so and names the reason", async ({ page }) => {
+    await page.route(/assets\/v2-index-.*\.js$/, (r) => r.fulfill(missing));
+    await page.goto("/");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("could not load", { timeout: 40_000 });
+    await expect(alert).toContainText(/missing file \/assets\/v2-index-/);
+    await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("a crash while drawing shows a message instead of a blank page", async ({ page }) => {
+    await withPlace(page);
+    await page.addInitScript(() => { Object.defineProperty(Intl, "NumberFormat", { value: class { format() { throw new Error("made to fail"); } } }); });
+    await page.goto("/");
+    await expect(page.getByRole("alert")).toContainText("made to fail");
   });
 });
