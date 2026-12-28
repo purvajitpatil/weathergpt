@@ -11,7 +11,8 @@ import type { AgentToolRun } from "./tools";
 export interface Issue { type: string; description: string; severity: "error" | "warning" }
 type Warning = { title: string; severity: string; authority?: string; source?: string; expiresAt?: string };
 
-const END = /[.!?।॥](?=\s)|\n/g;
+/** The marks after the full stop belong to the sentence: "**Take care.** Next one." */
+const END = /[.!?।॥][*_"'”’)\]]*(?=\s)|\n/g;
 const MAX_CHARS = 4_000;
 
 export class AnswerGate {

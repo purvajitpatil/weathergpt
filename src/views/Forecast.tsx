@@ -2,7 +2,7 @@ import { useState } from "react";
 import { at } from "../lib/api";
 import { nowAt } from "../lib/format";
 import type { Place } from "../lib/store";
-import type { Flood, Marine, ModelComparison, Risk, WeatherPayload } from "../lib/types";
+import type { ModelComparison, WeatherPayload } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { TimeChart } from "../components/TimeChart";
 import { Button, Card, Choice, Loader, Notice, Source, Status, useApp } from "../components/ui";
@@ -42,8 +42,6 @@ export function Forecast({ place }: { place: Place }) {
         );
       }}</Loader>
       <Models place={place} />
-      <Risks place={place} />
-      <Water place={place} />
     </div>
   );
 }
@@ -78,51 +76,6 @@ function Models({ place }: { place: Place }) {
           </div>
         );
       }}</Loader>
-    </Card>
-  );
-}
-
-const HAZARDS = [["heavyRainfall", "risk_rain"], ["windOperational", "risk_wind"], ["outdoorActivity", "risk_outdoor"], ["travelDisruption", "risk_travel"]] as const;
-function Risks({ place }: { place: Place }) {
-  const { t, f } = useApp();
-  const [on, setOn] = useState(false);
-  const risk = useApi<Risk>(on ? `/risk/analyze?${at(place)}` : null, 30);
-  return (
-    <Card title={t("riskTitle")} action={on ? <Status state={risk.data?.dataStatus} savedAt={risk.savedAt} /> : <Button onClick={() => setOn(true)}>{t("assess")}</Button>}>
-      <p className="text-sm text-muted">{t("riskHint")}</p>
-      <Loader from={risk}>{(d) => (
-        <div className="mt-4 space-y-3">
-          {HAZARDS.map(([k, label]) => { const h = d.hazards[k]; return (
-            <div key={k} className="rounded-xl bg-raised p-3 text-sm"><div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{t(label)}</span><span>{t(`level_${h.level}`)}</span></div>
-              {h.drivers.length > 0 && <p className="mt-1 text-xs text-muted">{t("because")}: {h.drivers.join("; ").replaceAll("_", " ")}</p>}
-              {h.missingInputs.length > 0 && <p className="text-xs text-muted">{t("missing")}: {h.missingInputs.join(", ").replaceAll("_", " ")}</p>}</div>
-          ); })}
-          <ModelRisks list={d.models} />
-          <p className="text-xs text-muted">{t("riskNote")}</p>
-        </div>
-      )}</Loader>
-    </Card>
-  );
-}
-
-function Water({ place }: { place: Place }) {
-  const { t, f } = useApp();
-  const [kind, setKind] = useState<"none" | "marine" | "flood">("none");
-  const sea = useApi<Marine>(kind === "marine" ? `/weather/marine?${at(place)}` : null, 30);
-  const river = useApi<Flood>(kind === "flood" ? `/weather/flood?${at(place)}` : null, 60);
-  return (
-    <Card title={t("water")}>
-      <div className="flex flex-wrap gap-2"><Button aria-pressed={kind === "marine"} onClick={() => setKind("marine")}>{t("waves")}</Button><Button aria-pressed={kind === "flood"} onClick={() => setKind("flood")}>{t("river")}</Button></div>
-      <div className="mt-3">
-        {kind === "marine" && <Loader from={sea}>{(d) => !d.isAvailable || !d.hourlyForecast ? <p className="text-sm text-muted">{t("noSea")}</p> : (
-          <div className="space-y-3"><p className="text-sm">{t("waveHeight")} <strong>{f.num(d.waveHeightM, 1)} m</strong> · {t("wavePeriod")} {f.num(d.wavePeriodSeconds, 1)} s</p>
-            <TimeChart title={`${t("waveHeight")} (m)`} zero labels={d.hourlyForecast.map((h) => `${f.day(h.time)} ${f.time(h.time)}`)} tick={(i) => (i % 24 === 0 ? f.day(d.hourlyForecast![i].time) : null)} format={(v) => f.num(v, 1)} series={[{ name: t("waveHeight"), values: d.hourlyForecast.map((h) => h.waveHeightM), color: "var(--series-1)" }]} />
-            <Source list={[{ label: d.provenance.sourceLabel, retrievedAt: d.provenance.retrievedAt }]}>{t("forecastNotMeasured")}</Source></div>)}</Loader>}
-        {kind === "flood" && <Loader from={river}>{(d) => !d ? <p className="text-sm text-muted">{t("noData")}</p> : (
-          <div className="space-y-3"><p className="text-sm">{t("riverLevel")}: <strong>{t(`level_${({ low: "LOW", moderate: "MODERATE", high: "HIGH", extreme: "VERY_HIGH", unknown: "UNKNOWN" } as const)[d.floodRisk.level]}`)}</strong></p>
-            <TimeChart title={`${t("discharge")} (m³/s)`} zero labels={d.daily.map((x) => f.date(x.date))} tick={(i) => (i % 7 === 0 ? f.date(d.daily[i].date) : null)} format={(v) => f.num(v, 0)} series={[{ name: t("discharge"), values: d.daily.map((x) => x.riverDischarge), color: "var(--series-1)" }]} />
-            <Source list={[{ label: d.provenance.sourceLabel, retrievedAt: d.provenance.retrievedAt }]}>{t("riverNote")}</Source></div>)}</Loader>}
-      </div>
     </Card>
   );
 }

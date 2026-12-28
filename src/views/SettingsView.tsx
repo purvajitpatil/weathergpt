@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { MapPin, Star, Trash2 } from "lucide-react";
+import { MapPin, Trash2 } from "lucide-react";
 import { ApiError, dropSession, hasSession, own } from "../lib/api";
 import { LANG_NAMES } from "../lib/i18n";
 import { LANGS } from "../../shared/i18n/conditions";
-import { DEFAULTS, forgetPlaces, samePlace, toggleSaved, update, type Place, type Settings } from "../lib/store";
+import { DEFAULTS, forgetPlaces, update, type Place, type Settings } from "../lib/store";
 import type { NotificationState } from "../lib/types";
 import { useApi } from "../lib/useApi";
 import { PlaceSearch } from "../components/PlaceSearch";
@@ -31,11 +31,7 @@ export function SettingsView({ place }: { place: Place | null }) {
         <Toggle label={t("autoLocation")} hint={t("autoLocationHint")} checked={s.autoLocation} onChange={(autoLocation) => update({ autoLocation })} />
         <Toggle label={t("followLocation")} hint={t("followLocationHint")} checked={s.followLocation} onChange={(followLocation) => update({ followLocation })} />
         <Toggle label={t("rememberPlaces")} hint={t("rememberPlacesHint")} checked={s.rememberPlaces} onChange={(rememberPlaces) => update({ rememberPlaces })} />
-        <div className="mt-3"><PlaceSearch placeholder={t("addPlace")} onPick={(p) => { if (!s.saved.some((x) => samePlace(x, p))) toggleSaved(p); }} /></div>
-        {s.saved.length === 0 ? <p className="mt-3 text-sm text-muted">{t("nothingSaved")}</p> : <ul className="mt-3 divide-y divide-line">{s.saved.map((p) => { const main = samePlace(p, s.defaultPlace); return (
-          <li key={p.fullLabel} className="flex items-center gap-2 py-1 text-sm"><Star className="size-4 shrink-0 text-muted" aria-hidden /><span className="min-w-0 flex-1 truncate">{p.fullLabel}</span>
-            <Button kind="quiet" aria-pressed={main} onClick={() => update({ defaultPlace: main ? null : p })}>{t(main ? "isDefault" : "makeDefault")}</Button>
-            <IconButton label={`${t("remove")}: ${p.name}`} onClick={() => toggleSaved(p)}><Trash2 className="size-4" aria-hidden /></IconButton></li>); })}</ul>}
+        <a href="#/places" className="mt-2 inline-flex min-h-10 items-center text-sm font-medium text-accent">{t("savedPlaces")}</a>
       </Card>
       <Notifications place={place} />
       <Privacy />

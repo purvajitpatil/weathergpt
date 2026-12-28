@@ -28,7 +28,7 @@ test("the whole journey, from first visit to a remembered favourite", async ({ p
     await expect(page.getByRole("img").or(page.locator("main svg")).first()).toBeVisible();
   });
   await test.step("6. world map", async () => {
-    await page.getByRole("link", { name: "World map" }).first().click();
+    await page.getByRole("link", { name: "Weather map" }).first().click();
     await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
     await expect(page.getByTestId("layer-info")).toContainText("Open-Meteo");
   });

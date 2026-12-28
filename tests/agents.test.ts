@@ -248,6 +248,15 @@ describe("tasks made by hand", () => {
     }
   });
 
+  it("knows a place by the name the person gave it", async () => {
+    const [places, asked] = [[{ ...PLACE, name: "Nashik", latitude: 20, longitude: 73.79, label: "Home" }, { ...PLACE, label: "ऑफिस" }], [] as string[]];
+    await request("PUT", "/agents/profile", { activities: [], places }, token);
+    script = async (call, send) => { asked.push((await call("/understand")).data.place.name); send({ type: "done", status: "answered", answer: "Ok.", usage: USAGE }); };
+    await ask("Will it rain at home tomorrow?");
+    await ask("ऑफिसला पाऊस पडेल का?");
+    await ask("Is homework better inside today?", { location: { ...PLACE, name: "Mumbai", latitude: 19.07, longitude: 72.88 } });
+    expect(asked).toEqual(["Nashik", "Pune", "Mumbai"]);
+  });
   it("keeps the profile only as long as the person wants", async () => {
     const profile = { activities: ["running"], places: [{ ...PLACE, label: "Home" }] };
     expect((await request("PUT", "/agents/profile", profile, token)).json.data).toEqual(profile);

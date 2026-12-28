@@ -126,7 +126,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     llmTimeoutMs: Number(env.LLM_TIMEOUT_MS || 30_000),
     logLevel: (env.LOG_LEVEL as AppConfig["logLevel"]) || "info",
     // ─── Phase 2: Open-source LLM providers ─────────────────────────────
-    llmProvider: ((env.LLM_PROVIDER || "huggingface") as AppConfig["llmProvider"]),
+    // The AI service reads the same variable and knows more names. Those are not for the older built-in gateway.
+    llmProvider: (["huggingface", "ollama", "gemini"] as const).find((p) => p === (env.LLM_PROVIDER || "huggingface")) ?? "none",
     hfApiKey: env.HF_API_KEY || undefined,
     hfBaseUrl: env.HF_BASE_URL || undefined,
     hfModel: env.HF_MODEL || undefined,
@@ -178,7 +179,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 export function validateConfig(cfg: AppConfig): string[] {
   const warnings: string[] = [];
 
-  if (!cfg.hfApiKey && !cfg.geminiApiKey && cfg.llmProvider !== "ollama") {
+  if (!cfg.aiServiceUrl && !cfg.hfApiKey && !cfg.geminiApiKey && cfg.llmProvider !== "ollama") {
     warnings.push("No language model is configured. The assistant answers from fixed templates with the same data.");
   }
 
@@ -213,5 +214,6 @@ export function validateConfig(cfg: AppConfig): string[] {
     throw new Error("RATE_LIMIT_MAX_REQUESTS must be >= 1");
   }
 
+  if (cfg.aiServiceUrl && !cfg.aiServiceKey) warnings.push("AI_SERVICE_URL is set without AI_SERVICE_KEY: the AI assistant is off.");
   return warnings;
 }

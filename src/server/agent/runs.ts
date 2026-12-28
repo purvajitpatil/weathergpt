@@ -30,6 +30,10 @@ import { SPECIALISTS, specialistFor, type SpecialistId } from "./specialists";
 import { TooManyTasks, type AgentStore, type Approval, type Execution, type ExecutionDetail, type Task } from "./taskStore";
 import { runAgentTool, toolSchemas, type AgentToolRun, type Scope } from "./tools";
 
+interface Profile { activities?: string[]; places?: { label?: string; name: string; latitude: number; longitude: number; timezone?: string; countryCode?: string; state?: string; district?: string }[] }
+/** The label as a whole word. Indian languages add endings to a word, so there only its start has to match. */
+const mentions = (query: string, label: string) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${/^[\x20-\x7e]+$/.test(label) ? "(?![\\p{L}\\p{N}])" : ""}`, "iu").test(query);
+
 export type RunEvent =
   | { type: "run"; executionId: string }
   | { type: "step"; node: string; detail?: string }
@@ -288,9 +292,12 @@ export class AgentRuns {
     };
     if (u.intent === "greeting") return stop("answered", run.place ? say(lang, "hello", { place: run.place.name }) : say(lang, "helloNoPlace"));
     const spec = SPECIALISTS[specialist];
+    const profile = (await this.d.sessions.list<Profile>("profile", run.sessionId, 1))[0]?.data;
+    // A place the person named themselves ("home") comes before any town with that name.
+    const mine = profile?.places?.find((p) => p.label && mentions(run.query, p.label));
     const ownPlaces = u.intent === "travel" || u.intent === "comparison";
     try {
-      const named = u.intent === "explanation" || ownPlaces ? undefined : await settlePlace(this.d.engine, u, run.place);
+      const named = mine ? { ...mine, fullLabel: mine.name, source: "saved place", isDemo: false } : u.intent === "explanation" || ownPlaces ? undefined : await settlePlace(this.d.engine, u, run.place);
       run.place = named ?? run.place;
     } catch (err) {
       if (err instanceof NeedsClarification) return stop("needs_clarification", say(lang, "ambiguous", { place: err.place }), err.candidates);
@@ -303,7 +310,6 @@ export class AgentRuns {
     const tz = run.place?.timezone;
     const now = Date.now();
     const draft = monitoring ? draftFrom(run.query, tz, now) : undefined;
-    const profile = (await this.d.sessions.list<{ activities?: string[] }>("profile", run.sessionId, 1))[0]?.data;
     const names = spec.tools.filter((t) => run.scopes.includes("tasks:write") || !t.includes("monitoring"));
     return {
       status: "ok", language: lang, specialist, specialist_label: spec.label, instructions: spec.instructions, intent: u.intent, time_range: u.timeRange?.label,
