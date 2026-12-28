@@ -88,7 +88,7 @@ export function Approval({ id, title, spec, onDone }: { id: string; title?: stri
     } catch (e) { setState("open"); setError(e instanceof ApiError ? e.message : String(e)); }
   };
   return (
-    <section data-testid="approval" aria-label={t("proposal")} className="rounded-2xl border border-line bg-surface p-4 text-sm">
+    <section data-testid="approval" aria-label={t("proposal")} className="rounded-3xl bg-surface p-5 text-sm">
       <p className="text-xs font-medium text-muted">{t("proposal")}</p>
       <p className="mt-1 text-base font-medium">{title && title !== spec.place.name ? `${title} · ` : ""}{spec.place.name}</p>
       <p className="mt-0.5">{watchText(t, f, spec)}</p>

@@ -16,7 +16,7 @@ export function Air({ place }: { place: Place }) {
   const air = useApi<AirQuality>(`/weather/air-quality?${at(place)}`, 20);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-semibold">{t("airQuality")} · {place.name}</h1><Status state={air.data?.dataStatus} savedAt={air.savedAt} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("airQuality")} · {place.name}</h1><Status state={air.data?.dataStatus} savedAt={air.savedAt} /></div>
       <Loader from={air}>{({ aqi, stations, stationStatus, stationMessage, stationProvenance }) => (
         <>
           <div className="grid gap-4 lg:grid-cols-2">

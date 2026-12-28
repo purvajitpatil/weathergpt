@@ -21,6 +21,7 @@
     "migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
     "@photostructure/tz-lookup": "^11.8.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",

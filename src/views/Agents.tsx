@@ -45,7 +45,7 @@ export function Agents({ place, ask }: { place: Place | null; ask: (q: string) =
   const m = status.data?.monitoring;
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div><h1 className="text-2xl font-semibold tracking-tight">{t("myAgents")}</h1><p className="mt-1 max-w-xl text-sm text-muted">{t("agentsIntro")}</p></div>
+      <div><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("myAgents")}</h1><p className="mt-1 max-w-xl text-sm text-muted">{t("agentsIntro")}</p></div>
       {!on ? (
         <Card><div className="flex flex-col items-start gap-3"><Bot className="size-8 text-accent" aria-hidden /><p className="text-sm">{t("agentsStart")}</p><Button kind="primary" onClick={() => setOn(true)}>{t("setUp")}</Button></div></Card>
       ) : <>

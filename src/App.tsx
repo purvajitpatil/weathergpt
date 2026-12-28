@@ -3,7 +3,7 @@ import { Activity, Bell, Bot, CalendarDays, ChartSpline, CloudSun, History as Hi
 import { DeviceNotice, LocationPrompt } from "./components/LocationHelp";
 import { PlaceSearch } from "./components/PlaceSearch";
 import { MobileNav, type NavPage } from "./components/MobileNav";
-import { IconButton, Spinner, useApp } from "./components/ui";
+import { IconButton, Spinner, useApp, WeatherIcon } from "./components/ui";
 import { loadLanguage } from "./lib/i18n";
 import { choosePlace, type Place } from "./lib/store";
 import { useAlertChanges, useDark, useOnline, useRoute } from "./lib/hooks";
@@ -78,28 +78,28 @@ export default function App() {
   const link = (p: Page, className: string) => (
     <a key={p.id} href={`#/${p.id}`} aria-current={p.id === section ? "page" : undefined} className={className}><p.icon className="size-5 shrink-0" aria-hidden /><span className="truncate">{t(p.label)}</span></a>
   );
-  const side = (p: Page) => link(p, `flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm ${p.id === section ? "bg-accent-soft font-medium text-accent" : "text-muted hover:bg-raised hover:text-ink"}`);
+  const side = (p: Page) => link(p, `flex min-h-11 items-center gap-3 rounded-2xl px-3 text-[15px] font-medium ${p.id === section ? "bg-accent text-on-accent" : "text-muted hover:bg-raised hover:text-ink"}`);
 
   return (
     <div className="min-h-dvh lg:pl-60">
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">{t("skip")}</a>
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 overflow-y-auto border-r border-line bg-surface p-3 lg:flex">
-        <p className="flex items-center gap-2 px-3 py-3 font-semibold"><CloudSun className="size-6 text-accent" aria-hidden />WeatherGPT</p>
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 overflow-y-auto bg-surface p-4 lg:flex">
+        <p className="flex items-center gap-2.5 px-2 pb-5 pt-2 text-lg font-bold tracking-tight"><WeatherIcon code={2} className="size-8" />WeatherGPT</p>
         <nav aria-label={t("mainMenu")} className="flex flex-1 flex-col gap-1">{PAGES.map(side)}</nav>
       </aside>
 
-      <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5 sm:px-6">
+      <header className="app-bar sticky top-0 z-30 bg-page">
+        <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="min-w-0 flex-1 sm:max-w-md"><PlaceSearch onPick={(p) => { choosePlace(p); if (["trip", "compare", "settings", "agents", "places"].includes(route)) go("overview"); }} onDevice={() => void device.ask(true)} placeholder={place ? `${place.name} – ${t("searchPlaces")}` : undefined} /></div>
           <IconButton label={t("useMyLocation")} disabled={device.state.step === "asking"} onClick={() => void device.ask(true)}><LocateFixed className={`size-5 ${device.state.step === "asking" ? "animate-pulse" : ""} ${place?.device ? "text-accent" : ""}`} aria-hidden /></IconButton>
           <a href="#/settings" aria-label={t("settings")} title={t("settings")} className="ml-auto grid size-10 shrink-0 place-items-center rounded-full hover:bg-raised"><SettingsIcon className="size-5" aria-hidden /></a>
         </div>
       </header>
 
-      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl space-y-4 px-3 pb-28 pt-4 outline-none sm:px-6 lg:pb-8">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-7xl space-y-4 px-4 pb-28 pt-2 outline-none sm:px-6 lg:px-8 lg:pb-10">
         {!online && <p role="status" data-testid="offline" className="flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm"><WifiOff className="size-4 shrink-0" aria-hidden />{t("offlineNote")}</p>}
         {place && <DeviceNotice device={device} />}
-        {section === "intelligence" && <nav aria-label={t("intelligence")} className="no-scrollbar -mx-3 flex gap-1 overflow-x-auto px-3 sm:mx-0 sm:px-0">{TOOLS.map((p) => (
+        {section === "intelligence" && <nav aria-label={t("intelligence")} className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">{TOOLS.map((p) => (
           <a key={p.id} href={`#/${p.id}`} aria-current={p.id === route ? "page" : undefined} className={`flex min-h-9 shrink-0 items-center rounded-full px-3.5 text-sm ${p.id === route ? "bg-ink font-medium text-page" : "text-muted hover:bg-raised hover:text-ink"}`}>{t(p.label)}</a>))}</nav>}
         <Suspense fallback={<Spinner label={t("loading")} />}>
           {page.needsPlace && !place ? <><LocationPrompt device={device} /><WorldNow /></>
@@ -123,7 +123,7 @@ export default function App() {
         <p className="flex items-start gap-2 pt-2 text-xs text-muted"><Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t("safetyNote")}</p>
       </main>
 
-      <MobileNav pages={PAGES} tabs={TABS} section={section} route={route} />
+      <MobileNav pages={PAGES} tools={TOOLS.slice(1)} tabs={TABS} section={section} route={route} />
     </div>
   );
 }

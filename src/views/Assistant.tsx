@@ -58,7 +58,7 @@ export function Assistant({ place, question, done }: { place: Place | null; ques
 
   const asked = useRef<string | null>(null);
   useEffect(() => { if (question && asked.current !== question) { asked.current = question; void send(question); done(); } }, [question]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [turns]);
+  useEffect(() => { if (turns.length > 0) end.current?.scrollIntoView({ block: "nearest" }); }, [turns]);
   useEffect(() => () => stopSpeaking(), []);
 
   const talk = () => {
@@ -84,7 +84,7 @@ export function Assistant({ place, question, done }: { place: Place | null; ques
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-3xl flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-        <div><h1 className="text-2xl font-semibold tracking-tight">{t("assistant")}</h1><p className="text-sm text-muted">{place ? t("askingAbout", { place: place.name }) : t("noPlaceChosen")}</p></div>
+        <div><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("assistant")}</h1><p className="text-sm text-muted">{place ? t("askingAbout", { place: place.name }) : t("noPlaceChosen")}</p></div>
         <div className="flex gap-2">{turns.length > 0 && <Button onClick={fresh}><MessageSquarePlus className="size-4" aria-hidden />{t("newChat")}</Button>}
           {hasSession() && turns.length === 0 && <Button onClick={() => own<{ conversations: Past[] }>("GET", "/assistant/conversations").then((d) => setPast(d.conversations), () => setPast([]))}>{t("earlierChats")}</Button>}</div>
       </div>
@@ -92,12 +92,12 @@ export function Assistant({ place, question, done }: { place: Place | null; ques
         {turns.length === 0 && !past && <div className="space-y-4 pt-6">
           <p className="max-w-xl text-lg">{t("assistantIntro")}</p>
           {ai.data && <p data-testid="ai-state" className="flex items-start gap-2 text-sm text-muted"><Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden />{ai.data.ai.configured && ai.data.ai.model ? t("aiReady", { model: ai.data.ai.model.replace(/^.*\//, "") }) : t(ai.data.ai.configured ? "startingAi" : "aiOff")}</p>}
-          <div className="grid gap-2 sm:grid-cols-2">{(["q_rain", "q_outdoor", "q_weekend", "q_air", "q_warnings", "q_models", "q_trip", "q_watch"] as const).map((k) => <button key={k} type="button" onClick={() => void send(t(k))} className="min-h-12 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-sm hover:bg-raised">{t(k)}</button>)}</div>
+          <div className="grid gap-2 sm:grid-cols-2">{(["q_rain", "q_outdoor", "q_weekend", "q_air", "q_warnings", "q_models", "q_trip", "q_watch"] as const).map((k) => <button key={k} type="button" onClick={() => void send(t(k))} className="min-h-16 rounded-3xl bg-surface px-5 py-4 text-left text-[15px] font-medium hover:bg-accent-soft">{t(k)}</button>)}</div>
         </div>}
         {turns.length === 0 && past && <Earlier list={past} />}
         {turns.map((x) => (
           <div key={x.id} className="space-y-3">
-            <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-accent-soft px-4 py-2 text-sm">{x.q}</p>
+            <p className="ml-auto w-fit max-w-[85%] break-words rounded-3xl rounded-br-lg bg-accent px-5 py-3 text-[15px] text-on-accent">{x.q}</p>
             {x.error ? <Notice kind="warning">{x.error}<div className="mt-2 flex flex-wrap gap-2">{x.resumeId && <Button kind="primary" onClick={() => goOn(x)}>{t("continue")}</Button>}<Button onClick={() => { save((l) => l.filter((y) => y.id !== x.id)); void send(x.q, x.place); }}>{t("tryAgain")}</Button></div></Notice>
               : x.approval ? <Approval id={x.approval.id} spec={x.approval.spec} />
               : !x.answer ? <Writing progress={x.progress} /> : (
@@ -121,7 +121,7 @@ export function Assistant({ place, question, done }: { place: Place | null; ques
         ))}
         <div ref={end} />
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); if (!busy) void send(text); }} className="sticky bottom-20 rounded-3xl border border-line bg-surface p-2 shadow-lg lg:bottom-4">
+      <form onSubmit={(e) => { e.preventDefault(); if (!busy) void send(text); }} className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] rounded-[2rem] border border-line bg-surface p-2 shadow-lg lg:bottom-4">
         {voiceNote && <p role="alert" className="px-3 py-1 text-xs">{voiceNote}</p>}
         <div className="flex items-end gap-1">
           <textarea aria-label={t("askAi")} placeholder={t(listening ? "listening" : "askPlaceholder")} rows={1} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}

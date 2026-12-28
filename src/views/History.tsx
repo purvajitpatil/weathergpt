@@ -12,7 +12,7 @@ export function History({ place }: { place: Place }) {
   const past = useApi<HistoryData>(`/weather/history?${at(place)}&range=${range}`, 0);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-semibold">{t("history")} · {place.name}</h1><Status state={past.data && (past.savedAt || past.data.dataStatus !== "LIVE") ? past.data.dataStatus : undefined} savedAt={past.savedAt} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("history")} · {place.name}</h1><Status state={past.data && (past.savedAt || past.data.dataStatus !== "LIVE") ? past.data.dataStatus : undefined} savedAt={past.savedAt} /></div>
       <Choice label={t("period")} value={range} onChange={setRange} options={[{ id: "yesterday", label: `1 ${t("day")}` }, ...([["7d", 7], ["30d", 30], ["90d", 90], ["1y", 365]] as const).map(([id, n]) => ({ id, label: `${n} ${t("days")}` }))]} />
       <Loader from={past}>{(d) => {
         const labels = d.points.map((p) => f.date(p.date));

@@ -16,7 +16,7 @@ export function SettingsView({ place }: { place: Place | null }) {
   );
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-xl font-semibold">{t("settings")}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("settings")}</h1>
       <Card title={t("display")}>
         <Field label={t("language")}><select className={inputClass} value={s.lang} onChange={(e) => update({ lang: e.target.value as Settings["lang"] })}>{LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}</select></Field>
         <div className="mt-2 divide-y divide-line">

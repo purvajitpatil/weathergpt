@@ -21,7 +21,7 @@ export function useDark(theme: Settings["theme"]): boolean {
   const dark = theme === "auto" ? system : theme === "dark";
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0b0b0c" : "#f5f5f7"));
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0c1013" : "#f2f2ef"));
   }, [dark]);
   return dark;
 }
@@ -47,4 +47,21 @@ export function useAlertChanges(): number {
     return () => { stopped = true; clearTimeout(timer); socket?.close(); };
   }, []);
   return n;
+}
+
+/** On a phone the bar above the overview continues the sky, and so does the browser's own bar. */
+export function useSkyBar(colour: string): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+    const before = metas.map((m) => m.getAttribute("content") ?? "");
+    root.style.setProperty("--bar", colour);
+    root.dataset.sky = "";
+    metas.forEach((m) => m.setAttribute("content", colour));
+    return () => {
+      root.style.removeProperty("--bar");
+      delete root.dataset.sky;
+      metas.forEach((m, i) => m.setAttribute("content", before[i]));
+    };
+  }, [colour]);
 }

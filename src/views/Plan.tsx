@@ -40,7 +40,7 @@ export function Trip({ place, dark }: { place: Place | null; dark: boolean }) {
   };
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{t("trip")}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("trip")}</h1>
       <Card>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1 text-sm"><span className="text-muted">{t("from")}</span><PlaceSearch value={from?.fullLabel} clearOnPick={false} onPick={setFrom} placeholder={t("from")} /></div>
@@ -85,7 +85,7 @@ export function Farm({ place }: { place: Place }) {
   const a = advice.data?.advisory;
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{t("farm")} · {place.name}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("farm")} · {place.name}</h1>
       <Card><Loader from={crops}>{(list) => { const chosen = list.find((c) => c.id === crop) ?? list[0]; return (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -120,7 +120,7 @@ export function Activities({ place }: { place: Place }) {
   const result = useApi<Outdoor>(`/weather/outdoor?${at(place)}&activity=${activity}`);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-semibold">{t("outdoor")} · {place.name}</h1><Status state={result.data?.dataStatus} savedAt={result.savedAt} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("outdoor")} · {place.name}</h1><Status state={result.data?.dataStatus} savedAt={result.savedAt} /></div>
       <Choice label={t("activity")} value={activity} onChange={setActivity} options={ACTIVITIES.map((id) => ({ id, label: t(`activity_${id}`) }))} />
       <Loader from={result}>{({ assessment: a, sources }) => (
         <Card>
@@ -144,7 +144,7 @@ export function Compare({ places, setPlaces }: { places: Place[]; setPlaces: (p:
   const suggestions = [...s.saved, ...s.recent].filter((p) => !places.some((x) => x.fullLabel === p.fullLabel)).slice(0, 5);
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{t("compare")}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("compare")}</h1>
       <Card>
         <PlaceSearch onPick={add} placeholder={t("addPlace")} />
         <ul className="mt-3 flex flex-wrap gap-2">{places.map((p) => <li key={p.fullLabel} className="flex items-center rounded-full bg-raised pl-4 text-sm">{p.name}<IconButton label={`${t("remove")}: ${p.name}`} onClick={() => setPlaces(places.filter((x) => x !== p))}><X className="size-4" aria-hidden /></IconButton></li>)}</ul>

@@ -17,7 +17,7 @@ export function Alerts({ place, changed }: { place: Place | null; changed: numbe
   useEffect(() => { if (changed > 0) reload(); }, [changed, reload]);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-semibold">{t("alerts")}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("alerts")}</h1>
         {place && <Choice label={t("area")} value={scope} onChange={setScope} options={[{ id: "here", label: place.name }, { id: "all", label: t("allSources") }]} />}</div>
       <Card title={t("officialWarnings")} action={list.savedAt && <Status state="STALE" savedAt={list.savedAt} />}>
         <Loader from={list}>{(d) => { const active = d.alerts.filter(stillActive); return (
