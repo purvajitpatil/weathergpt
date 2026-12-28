@@ -12,7 +12,7 @@ import { loadConfig, type AppConfig } from "../src/server/config";
 import { AnswerGate } from "../src/server/agent/answerGate";
 import { draftFrom, evaluate, news, nextState, readSpec, wantsMonitoring, type TaskSpec } from "../src/server/agent/monitoring";
 import { issueRunToken, verifyRunToken } from "../src/server/agent/runToken";
-import { specialistFor } from "../src/server/agent/specialists";
+import { SPECIALISTS, specialistFor } from "../src/server/agent/specialists";
 import { AgentStore, MAX_TASKS, TooManyTasks } from "../src/server/agent/taskStore";
 import { AGENT_TOOLS, toolSchemas, type AgentToolRun } from "../src/server/agent/tools";
 import { MonitoringWorker } from "../src/server/agent/worker";
@@ -329,6 +329,7 @@ describe("monitoring rules", () => {
     const r = evaluate(rain(), forecast(() => undefined, 2), NOW);
     expect(r.matched).toBe(true);
     expect(r.matches[0].note).toContain("no probability");
+    expect(evaluate(rain(), forecast(() => undefined, 0), NOW).seen[0]).toMatchObject({ metric: "rain_mm_per_hour", value: 0 });
   });
 });
 
@@ -412,4 +413,10 @@ describe("choosing a specialist", () => {
     ["What is the weather in Pune now?", "weather"], ["Should I travel from Mumbai to Goa tomorrow?", "travel"], ["Can I spray my cotton crop today?", "agriculture"], ["How is the air quality in Delhi?", "air_quality"],
     ["Are there any cyclone warnings for Odisha?", "disaster"], ["How sure is this forecast, do the models agree?", "forecast_comparison"], ["Pause my rain monitoring", "personal"], ["What is the risk of a gale tomorrow?", "risk"],
   ])("%s", (q, id) => { expect(specialistFor(understand(q), q, wantsMonitoring(q))).toBe(id); });
+  it("asks the trained model when the question is about rain", () => {
+    const plan = (q: string) => SPECIALISTS[specialistFor(understand(q), q, false)].plan(understand(q), q).map((x) => x.name);
+    expect(plan("Will it rain tomorrow in Mumbai?")).toContain("predict_rain_risk");
+    expect(plan("Will it rain tomorrow in Mumbai, and how sure is the forecast?")).toEqual(["compare_forecast_models", "predict_rain_risk"]);
+    expect(plan("How warm is it tomorrow in Mumbai?")).not.toContain("predict_rain_risk");
+  });
 });

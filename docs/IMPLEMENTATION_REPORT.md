@@ -8,7 +8,7 @@ State of 28 December 2026. The last section says what is **not** done.
 |---|---|---|
 | 1 Audit | Done | [Audit](WEATHERGPT_40_AUDIT.md), [architecture](WEATHERGPT_40_ARCHITECTURE.md), [plan](WEATHERGPT_40_IMPLEMENTATION_PLAN.md), [licences](THIRD_PARTY_LICENSE_AUDIT.md) |
 | 2 Interface | Done | Nine main pages, 8 languages, light and dark, phone and desktop |
-| 3 Language model | Built and tested with a stand-in. **Not yet checked with the real model** | [LLM_INTEGRATION.md](LLM_INTEGRATION.md) |
+| 3 Language model | Done. The real model (gpt-oss-120b on Groq) answers on the public site | [LLM_INTEGRATION.md](LLM_INTEGRATION.md) |
 | 4 LangGraph | Done, state in PostgreSQL | [AGENTIC_WORKFLOWS.md](AGENTIC_WORKFLOWS.md) |
 | 5 Tools and evidence check | Done, 28 tools | `src/server/agent/tools.ts` |
 | 6 Monitoring | Done | As phase 4 |
@@ -17,14 +17,14 @@ State of 28 December 2026. The last section says what is **not** done.
 | 9 Registry and model service | Done | [MODEL_REGISTRY.md](MODEL_REGISTRY.md) |
 | 10 Research on Aurora, GraphCast, GenCast | Done as a study of published forecasts. The models were not run | [research/README.md](../research/README.md) |
 | 11 Knowledge search | Extended and measured. A vector database was not needed: 23 of 24 new questions found by words alone (16 before) | `tests/ai_rag.test.ts` |
-| 12 Deployment | Prepared, not yet live | [DEPLOYMENT_40.md](DEPLOYMENT_40.md) |
+| 12 Deployment | Live since 28 December 2026. The lasting database is not connected yet | [DEPLOYMENT_40.md](DEPLOYMENT_40.md) |
 
 ## Checks
 
 | Command | Result |
 |---|---|
 | `npm run lint` | No errors |
-| `npm test`, with PostgreSQL and Redis | 169 passed (122 before) |
+| `npm test`, with PostgreSQL and Redis | 181 passed (122 before) |
 | `npm run build` | Succeeds |
 | `npm run test:e2e` (Chromium) | 28 passed (21 before), four of them through the real Python AI service with a stand-in model |
 | `npm run test:ml` | 28 passed (8 before) |
@@ -32,6 +32,20 @@ State of 28 December 2026. The last section says what is **not** done.
 | `npm audit --omit=dev` | No known vulnerabilities |
 
 No test was deleted or switched off.
+
+### On the public site, 28 December 2026
+
+| What | Result |
+|---|---|
+| Real language model through the website | Questions in English and Hindi about rain, a walk and a trip were answered with tool data, in about 5 to 15 seconds with all services awake |
+| A watch asked for in a sentence | Proposed with exact terms, started after approval, checked against a fresh forecast. Another session could not touch it |
+| Trained models | All six loaded, predictions from the GFS run of the same day |
+| GitHub schedule | Started by hand, accepted by its signed token, warnings, rules and watches checked |
+| Private endpoints without a key or session | Refused with 401 |
+| Open-Meteo | Refused our server's shared address. MET Norway answered, so the comparison of forecast models was unavailable |
+
+The live test found four mistakes, now fixed: "Pune goes above" was read as a place, trip times were given to the model in
+UTC, a rain amount was shown as a chance of rain, and rain questions did not ask our own rain model.
 
 ## Set up
 

@@ -12,6 +12,7 @@ import type { AlertService } from "../services/alertsService";
 import type { ResolvedLocation } from "../core/models";
 import { ACTIVITIES } from "../services/activity";
 import { agricultureEngine } from "../services/agricultureEngine";
+import { departureTime } from "../services/travel";
 import { getMapLayers } from "../services/mapLayers";
 import type { CacheService } from "../cache";
 import { searchHybrid, type Embed } from "../rag/verifiedCorpus";
@@ -146,11 +147,10 @@ export const TOOLS = {
   }),
 
   analyzeTravelRoute: tool("Weather along a trip at the time of passing. It knows nothing about road closures.", z.object({
-    from: z.string().max(200).optional(), to: z.string().min(1).max(200), mode: z.enum(["driving", "train", "flight"]).default("driving"), departure: z.string().max(40).optional().describe("ISO 8601 time; leave out for now"),
+    from: z.string().max(200).optional(), to: z.string().min(1).max(200), mode: z.enum(["driving", "train", "flight"]).default("driving"), departure: z.string().max(40).optional().describe("Local time at the start, YYYY-MM-DDTHH:mm, or tomorrow. Leave out for now"),
   }), async ({ from, to, mode, departure }, ctx) => {
     const [a, b] = await Promise.all([resolvePlace(ctx, from), resolvePlace(ctx, to)]);
-    const at = departure ? new Date(departure) : new Date();
-    const t = await ctx.intel.travel(a, b, mode, Number.isNaN(at.getTime()) ? new Date() : at);
+    const t = await ctx.intel.travel(a, b, mode, departureTime(departure, a.timezone));
     const { route: { coordinates: _c, ...route }, ...rest } = t;
     return { data: { ...rest, route }, citations: uniq(t.waypoints.filter((w) => w.source).map((w) => ({ kind: "forecast" as const, label: w.source! }))) };
   }),

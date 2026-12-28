@@ -26,7 +26,7 @@ Render deletes the free database on **27 January 2027**. A free [Neon](https://n
 1. Copy the **direct** connection string, without `-pooler` in the host name. Leases need a session that stays the same.
 2. Enter it on `weathergpt-api` as `DURABLE_DATABASE_URL`. At the next start the backend creates the tables there and copies
    what the old database holds, once.
-3. Enter it on `weathergpt-ai` as well, so that agents can continue after a restart.
+3. The blueprint passes it on to `weathergpt-ai`, so that agents can continue after a restart.
 4. Check `/api/v1/ready` and that an old chat is still there. Keep the old database until then.
 
 To go back, remove the variable. What was written in the meantime stays in the new database.
