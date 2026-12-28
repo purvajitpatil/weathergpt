@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Activity, Bell, Bot, CalendarDays, ChartSpline, CloudSun, Ellipsis, History as HistoryIcon, Info, LocateFixed, Map as MapIcon, Route, Scale, Settings as SettingsIcon, Sparkles, Sprout, Star, WifiOff, Wind, X, type LucideIcon } from "lucide-react";
+import { Activity, Bell, Bot, CalendarDays, ChartSpline, CloudSun, History as HistoryIcon, Info, LocateFixed, Map as MapIcon, Route, Scale, Settings as SettingsIcon, Sparkles, Sprout, Star, WifiOff, Wind } from "lucide-react";
 import { DeviceNotice, LocationPrompt } from "./components/LocationHelp";
 import { PlaceSearch } from "./components/PlaceSearch";
-import { Card, IconButton, Spinner, useApp } from "./components/ui";
-import { loadLanguage, type Key } from "./lib/i18n";
+import { MobileNav, type NavPage } from "./components/MobileNav";
+import { IconButton, Spinner, useApp } from "./components/ui";
+import { loadLanguage } from "./lib/i18n";
 import { choosePlace, type Place } from "./lib/store";
 import { useAlertChanges, useDark, useOnline, useRoute } from "./lib/hooks";
 import { useDevicePlace } from "./lib/usePlace";
@@ -20,22 +21,26 @@ const Trip = lazy(() => plan().then((m) => ({ default: m.Trip })));
 const Farm = lazy(() => plan().then((m) => ({ default: m.Farm })));
 const Activities = lazy(() => plan().then((m) => ({ default: m.Activities })));
 const Compare = lazy(() => plan().then((m) => ({ default: m.Compare })));
-const Agents = lazy(() => import("./views/Agents").then((m) => ({ default: m.Agents })));
-const Intelligence = lazy(() => import("./views/Intelligence").then((m) => ({ default: m.Intelligence })));
-const Places = lazy(() => import("./views/Places").then((m) => ({ default: m.Places })));
-const SettingsView = lazy(() => import("./views/SettingsView").then((m) => ({ default: m.SettingsView })));
+const loadAgents = () => import("./views/Agents");
+const Agents = lazy(() => loadAgents().then((m) => ({ default: m.Agents })));
+const loadIntelligence = () => import("./views/Intelligence");
+const Intelligence = lazy(() => loadIntelligence().then((m) => ({ default: m.Intelligence })));
+const loadPlaces = () => import("./views/Places");
+const Places = lazy(() => loadPlaces().then((m) => ({ default: m.Places })));
+const loadSettingsView = () => import("./views/SettingsView");
+const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
 
-interface Page { id: string; label: Key; icon: LucideIcon; needsPlace?: boolean }
+interface Page extends NavPage { needsPlace?: boolean }
 const PAGES: Page[] = [
   { id: "overview", label: "overview", icon: CloudSun, needsPlace: true },
   { id: "assistant", label: "assistant", icon: Sparkles },
   { id: "map", label: "worldMap", icon: MapIcon },
   { id: "forecast", label: "forecast", icon: CalendarDays, needsPlace: true },
-  { id: "intelligence", label: "intelligence", icon: ChartSpline, needsPlace: true },
-  { id: "agents", label: "myAgents", icon: Bot },
+  { id: "intelligence", label: "intelligence", icon: ChartSpline, needsPlace: true, load: loadIntelligence },
+  { id: "agents", label: "myAgents", icon: Bot, load: loadAgents },
   { id: "alerts", label: "alerts", icon: Bell },
-  { id: "places", label: "savedPlaces", icon: Star },
-  { id: "settings", label: "settings", icon: SettingsIcon },
+  { id: "places", label: "savedPlaces", icon: Star, load: loadPlaces },
+  { id: "settings", label: "settings", icon: SettingsIcon, load: loadSettingsView },
 ];
 /** Tools that belong to Intelligence. Each keeps its own address, so old links go on working. */
 const TOOLS: Page[] = [
@@ -61,13 +66,12 @@ export default function App() {
   const device = useDevicePlace();
   const [question, setQuestion] = useState<string | null>(null);
   const [comparing, setComparing] = useState<Place[]>([]);
-  const [sheet, setSheet] = useState(false);
   const page = ALL.find((p) => p.id === route)!;
   const section = sectionOf(route);
   const { place } = s;
 
   useEffect(() => { document.documentElement.lang = s.lang; void loadLanguage(s.lang); }, [s.lang]);
-  useEffect(() => { document.title = `${place && page.needsPlace ? `${place.name} · ` : ""}${t(page.label)} · WeatherGPT`; setSheet(false); });
+  useEffect(() => { document.title = `${place && page.needsPlace ? `${place.name} · ` : ""}${t(page.label)} · WeatherGPT`; });
   const ask = (q: string) => { setQuestion(q); go("assistant"); };
   const compare = (p: Place) => { setComparing((l) => (l.some((x) => x.fullLabel === p.fullLabel) ? l : [...l, p].slice(-5))); go("compare"); };
 
@@ -119,13 +123,7 @@ export default function App() {
         <p className="flex items-start gap-2 pt-2 text-xs text-muted"><Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t("safetyNote")}</p>
       </main>
 
-      <nav aria-label={t("mainMenu")} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {TABS.map((id) => link(PAGES.find((p) => p.id === id)!, `flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] ${id === section ? "font-medium text-accent" : "text-muted"}`))}
-        <button type="button" aria-expanded={sheet} onClick={() => setSheet(!sheet)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${TABS.includes(section) ? "text-muted" : "font-medium text-accent"}`}><Ellipsis className="size-5" aria-hidden />{t("more")}</button>
-      </nav>
-      {sheet && (
-        <div className="fixed inset-x-0 bottom-14 z-40 p-3 lg:hidden"><Card title={t("more")} action={<IconButton label={t("close")} onClick={() => setSheet(false)}><X className="size-5" aria-hidden /></IconButton>} className="shadow-2xl"><nav aria-label={t("more")} className="grid grid-cols-2 gap-1">{PAGES.filter((p) => !TABS.includes(p.id)).map(side)}</nav></Card></div>
-      )}
+      <MobileNav pages={PAGES} tabs={TABS} section={section} route={route} />
     </div>
   );
 }
