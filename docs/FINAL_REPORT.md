@@ -1,6 +1,6 @@
 # WeatherGPT 3.0: final report
 
-2026-12-28, branch `weathergpt-3.0`. The software is built and tested. **It is not deployed, so by its own acceptance
+2026-12-28. Developed on the branch `weathergpt-3.0`. The software is built and tested. **It is not deployed, so by its own acceptance
 criteria version 3.0 is not complete.**
 
 ## Acceptance test
@@ -31,7 +31,7 @@ criteria version 3.0 is not complete.**
 | Suite | Result |
 |---|---|
 | Types (`tsc`, strict) | No errors |
-| Unit and integration, with PostgreSQL 16 and Redis 7 | 111 passed, 0 skipped |
+| Unit and integration, with PostgreSQL 16 and Redis 7 | 115 passed, 0 skipped |
 | Browser (Chromium) | 20 passed |
 | Hazard models | 8 passed |
 | `npm audit` | 0 known vulnerabilities |
@@ -78,7 +78,7 @@ push keys (you create them yourself).
 
 ## Next actions
 
-1. Review and merge the branch. CI then builds and starts the images.
+1. See whether CI passes on `master`. It also builds and starts the images for the first time.
 2. Create PostgreSQL, Redis and the application on a host, with HTTPS, as in DEPLOYMENT.md.
 3. Get a free OpenAQ key and, if wanted, a language model key.
 4. Go through "After each release" in DEPLOYMENT.md on the running address. That settles criterion 18.

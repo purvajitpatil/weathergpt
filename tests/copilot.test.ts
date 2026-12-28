@@ -9,6 +9,7 @@ import { OpenAiCompatibleProvider } from "../src/server/gateway/openAiCompatible
 import { createProviderRegistry, getRegistry } from "../src/server/providers";
 import { AlertService } from "../src/server/services/alertsService";
 import { Intelligence } from "../src/server/services/intelligence";
+import { understand } from "../src/server/services/queryUnderstanding";
 import { LocationService } from "../src/server/services/locationService";
 
 const cfg = loadConfig({ DEMO_MODE: "on" });
@@ -29,6 +30,21 @@ beforeAll(async () => {
     const llm = reply && new LLMGateway({ providers: [{ id: "fake", isAvailable: () => true, generate: async (o) => { seen.push(structuredClone(o)); return reply(o, n++); } }] });
     return new Copilot({ engine, intel, alerts, cache, llm: llm ?? null });
   };
+});
+
+describe("Hindi and Marathi in Latin letters", () => {
+  it.each([
+    ["Kal Nashik mein baarish hogi kya?", "Nashik", "tomorrow"],
+    ["aaj nashik mein mausam kaisa hai", "nashik", "today"],
+    ["Udya Kolhapur madhe paus padel ka?", "Kolhapur", "tomorrow"],
+  ])("%s", (question, place, day) => {
+    const u = understand(question);
+    expect(u.placePhrases[0]).toBe(place);
+    expect(u.timeRange?.bucket).toBe(day);
+  });
+  it("does not take a question word for a place", () => {
+    expect(understand("mein kya karu").placePhrases).toEqual([]);
+  });
 });
 
 describe("assistant without a language model", () => {

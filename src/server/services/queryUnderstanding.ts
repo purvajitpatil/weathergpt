@@ -45,7 +45,7 @@ const T = {
 };
 
 const TIME = {
-  tomorrow: terms("tomorrow|tmrw|udya", "उद्या", "कल", "நாளை", "రేపు", "আগামীকাল", "কাল", "આવતીકાલ", "કાલે", "ನಾಳೆ"),
+  tomorrow: terms("tomorrow|tmrw|udya|kal(?!.*\\b(?:tha|thi|hua|hui)\\b)", "उद्या", "कल", "நாளை", "రేపు", "আগামীকাল", "কাল", "આવતીકાલ", "કાલે", "ನಾಳೆ"),
   tonight: terms("tonight", "आज रात्री", "आज रात", "இன்றிரவு", "இன்று இரவு", "ఈ రాత్రి", "আজ রাত", "આજે રાત", "ಇಂದು ರಾತ್ರಿ"),
   evening: terms("evening", "संध्याकाळ", "सायंकाळ", "शाम", "மாலை", "సాయంత్రం", "সন্ধ্যা", "સાંજ", "ಸಂಜೆ"),
   weekend: terms("weekend|saturday|sunday", "शनिवार", "रविवार", "सप्ताहांत", "வார இறுதி", "వారాంత", "সপ্তাহান্ত", "સપ્તાહાંત", "ವಾರಾಂತ್ಯ"),
@@ -144,6 +144,7 @@ const NOT_PLACES = new Set(("a an the my our your this that these those here the
   "weekend week month year day days hour hours monday tuesday wednesday thursday friday saturday sunday area city town place location region country state field farm crop crops " +
   "go going hot cold warm cool wet dry windy sunny cloudy humid rainy snowy clear raining snowing show tell give check please hi hello hey about more less much many up out " +
   "good bad best better nice great fun safe wise time way chance chances picnic match wedding party walk run ride game outing visit trip " +
+  "kal aaj udya parso abhi kya hai hoga hogi hoti mausam baarish barish paus garmi thand mein kitna kitni kaisa kaisi " +
   "me us him her them it is are was will be going to and or with by on at in for of from vs versus than please thanks general fact case " +
   "spraying sowing harvest harvesting irrigation running cycling hiking walking travel driving outdoor outdoors sleeping kids children people farmers sensitive groups rain snow wind weather " +
   "temperature humidity forecast air quality soybean cotton wheat rice sugarcane maize pulses onion celsius fahrenheit english hindi marathi tamil telugu bengali gujarati kannada " +
@@ -151,6 +152,8 @@ const NOT_PLACES = new Set(("a an the my our your this that these those here the
 
 const PLACE_WORD = "[\\p{L}\\p{M}][\\p{L}\\p{M}'’.-]*";
 const PLACE_RE = new RegExp(`(?:^|\\s)(?:in|at|for|near|around|over|from|to|between|compare|is)\\s+(${PLACE_WORD}(?:[ ,]+(?!(?:in|at|near|around|from|to)\\s)${PLACE_WORD}){0,4})`, "giu");
+
+const AFTER_PLACE_RE = new RegExp(`(${PLACE_WORD}(?: ${PLACE_WORD}){0,2}?)\\s+(?:mein|madhe|madhye)(?=\\s|[?!.,]|$)`, "giu");
 
 /** Cut a captured run of words down to the part that can be a place name. */
 function trimPlace(run: string): string | undefined {
@@ -185,6 +188,8 @@ export function placePhrases(raw: string): string[] {
     out.length = 0;
   }
   for (const m of query.matchAll(PLACE_RE)) add(trimPlace(m[1]));
+  // Hindi and Marathi in Latin letters put the word after the name: "Kal Nashik mein baarish hogi?"
+  for (const m of query.matchAll(AFTER_PLACE_RE)) add(trimPlace(m[1]));
   // "is it hot in Oslo": a name written like a name goes first.
   const isName = (p: string) => /^[^a-z]/.test(p);
   return [...out.filter(isName), ...out.filter((p) => !isName(p))];
@@ -194,7 +199,7 @@ export function placePhrases(raw: string): string[] {
 export function placeHints(raw: string): string[] {
   const named = placePhrases(raw).map((p) => p.toLowerCase());
   return [...normalizeQuery(raw).matchAll(/\p{Lu}[\p{L}\p{M}'’-]+(?: \p{Lu}[\p{L}\p{M}'’-]+)*/gu)]
-    .map((m) => m[0]).filter((p) => !p.toLowerCase().split(" ").every((w) => NOT_PLACES.has(w)) && !named.includes(p.toLowerCase())).slice(0, 2);
+    .map((m) => trimPlace(m[0]) ?? "").filter((p) => p && !p.toLowerCase().split(" ").every((w) => NOT_PLACES.has(w)) && !named.includes(p.toLowerCase())).slice(0, 2);
 }
 
 /** A place we can name without a network call: coordinates or a known city. */
