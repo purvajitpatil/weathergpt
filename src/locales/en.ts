@@ -215,6 +215,7 @@ export const en = {
   aboutLayer: "About this layer",
   globe: "Show as globe",
   flatMap: "Show as flat map",
+  pageFailed: "This page could not be shown.",
   mapFailed: "The map could not be loaded. This device may not support it, or the map service is unreachable.",
   tilesFailed: "Some pictures of this layer could not be loaded.",
   gridNote: "Model values at grid points, not stations",
