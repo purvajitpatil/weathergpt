@@ -1,28 +1,31 @@
-# WeatherGPT 3.0 — Open-Source Research & Technical Verification
+# Open-source research
 
-**Date:** 2026-12-24. Licenses and behaviors below were checked against package metadata / live endpoints where noted. This is an engineering review, not legal advice.
+Checked on 2026-12-28 from package metadata, the npm registry and project pages. `npm audit` reported no known
+vulnerability in any installed package. Engineering notes, not legal advice.
 
-| Project | URL | License | Maintenance | How WeatherGPT uses it | Verified notes / risks |
-|---|---|---|---|---|---|
-| **MapLibre GL JS** | https://github.com/maplibre/maplibre-gl-js | BSD-3-Clause | Very active (package `5.24.2` installed) | `LiveWeatherMap.tsx` lazy-imports it; raster sources for RainViewer radar and NASA GIBS; vector basemap via OpenFreeMap with MapLibre demo fallback | Installed via npm. `antialias` option not accepted by v5 `MapOptions` (removed). Vite produces a separate lazy chunk (1.06 MB, 286 kB gzip). `npm install` of `tz-lookup@2.2.1` failed because its native `time` dependency needs MSVC node-gyp; we replaced it with pure-JS `@photostructure/tz-lookup@11.8.0` (CC0, installed with `--ignore-scripts`). |
-| **OpenFreeMap** | https://openfreemap.org/ | Open data (OSM ODbL), free hosting | Active | Default basemap style `https://tiles.openfreemap.org/styles/liberty` | Live probe returned HTTP 200. No API key. Attribution shown in map control / overlay. |
-| **MapLibre Demo Tiles** | https://demotiles.maplibre.org/style.json | MapLibre demo | Active | Fallback basemap style | Used as fallback URL; not re-probed this pass. |
-| **RainViewer API** | https://www.rainviewer.com/api.html · sample repo `rainviewer/rainviewer-api-example` (MIT) | Public API; attribution required | Operational | `/api/v1/map/layers` fetches `https://api.rainviewer.com/public/weather-maps.json`; client builds tile templates `${host}${path}/256/{z}/{x}/{y}/2/1_1.png` and plays past + nowcast frames | Live probe HTTP 200 (818 bytes metadata with past/nowcast frames at probe time). Public API can rate-limit or change coverage; code returns `UNAVAILABLE` instead of fake frames when metadata fails. Tile template format verified from metadata (`host` + frame `path`). |
-| **NASA GIBS** | https://nasa-gibs.github.io/gibs-api-docs/ · https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs | NASA open data (attribution requested) | Operational | Satellite raster layers: MODIS Terra True Colour, VIIRS SNPP True Colour, MODIS Bands 7-2-1 | Verified against `WMTSCapabilities.xml` (6.4 MB). **Critical finding:** tiles are `.jpeg` (not `.jpg`), and fixed dates can 404 (e.g. yesterday returned 404 during probe). Using the `default` time dimension `.../default/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpeg` returned HTTP 200 for all three layers at probe. Implementation uses `.jpeg` + `default`. |
-| **Open-Meteo** | https://github.com/open-meteo/open-meteo | API data CC-BY 4.0; self-host software AGPL-3.0 | Active | Forecast, air quality, geocoding, archive, marine, flood, elevation | Live probes HTTP 200. `models=ecmwf_ifs025`, `gfs_seamless`, `icon_seamless` all returned 200 on the forecast endpoint. Non-commercial hosted use free; commercial use requires API key. Every response is model output, not station observation — tagged `observationType: "model_grid"`. |
-| **OpenStreetMap Nominatim** | https://nominatim.org/ | ODbL data; software GPL | Active | Reverse geocoding worldwide | Live probe HTTP 200 with `User-Agent`. Usage policy: max 1 req/s, identifying UA, cache results. WeatherGPT caches 24h and sets a UA; production should self-host or throttle outbound calls. |
-| **OSRM** | http://project-osrm.org/ · demo `router.project-osrm.org` | BSD-2-Clause (software); ODbL data | Active | Real driving route geometry/distance/duration for `/travel/route` | Live probe Pune→Mumbai HTTP 200. Demo server is best-effort; self-host for production. |
-| **@photostructure/tz-lookup** | https://www.npmjs.com/package/@photostructure/tz-lookup | CC0-1.0 | Active (v11.8.0) | Coordinate → IANA timezone in reverse geocoding | Pure JS; no native build step. Verified London, New York, Tokyo, Pune mappings in unit tests. |
-| **tz-lookup (rejected)** | https://www.npmjs.com/package/tz-lookup | MIT? | — | Not used | v2.2.1 depends on `time` native addon; `node-gyp` MSVC build failed on Windows in this environment. Avoided. |
-| **GDACS** | https://www.gdacs.org/ | UN/EC JRC data, attribution required | Operational | **Not yet ingested** — planned for global hazard feed | Live probe event list API HTTP 200 (108 KB JSON). Must remain clearly separate from official national warnings. |
-| **OpenAQ v3** | https://docs.openaq.org/ · https://github.com/openaq | Data aggregated from multiple sources; attribution required | Active | Adapter exists (`openAq.ts`); not merged into `/weather/air-quality` yet | No live probe this pass (API key may be required for v3 endpoints). Ground measurements must not be presented as official AQI without normalization. |
-| **XGBoost** | https://github.com/dmlc/xgboost | Apache-2.0 | Active | Existing ML risk model files (`services/ml`, `ml/`); Node calls via `ML_INFERENCE_URL` if configured | Not re-trained/evaluated this pass. Older docs quote metrics; treat as historical until reproduced. |
+## Used
 
-## Key engineering takeaways from this pass
+| Project | Version | Licence | Why | Risk or duty |
+|---|---|---|---|---|
+| [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) | 5.24.2 | BSD-3-Clause | Map, globe, tiles and layers in one library | Version 6 is out (6.23.1). The app stays on 5 until the change is tested. 288 kB compressed, loaded only with a map |
+| [@photostructure/tz-lookup](https://www.npmjs.com/package/@photostructure/tz-lookup) | 11.8.0 | CC0-1.0 | Time zone of a position without a network call | Simplified borders |
+| [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) | 5.12.2 | MIT | Reads CAP warnings and feeds | Input is untrusted, so XML with entity definitions is rejected first |
+| [web-push](https://github.com/web-push-libs/web-push) | 4.0.0 | MPL-2.0 | Encrypted browser push | Changes to its own files would have to be published; it is unchanged |
+| [XGBoost](https://github.com/dmlc/xgboost) | 3.5.0 | Apache-2.0 | Hazard models | Exact version is pinned, because the calibration belongs to it |
+| [Playwright](https://github.com/microsoft/playwright) | 1.66.1 | Apache-2.0 | Browser tests, not shipped | |
+| React, Express, Zod, ws, ioredis, pg, Tailwind CSS, Vite, Vitest | see `package-lock.json` | MIT | Kept from version 2 | |
+| lucide-react, dotenv | see `package-lock.json` | ISC, BSD-2-Clause | Icons, settings | |
 
-1. **MapLibre 5 + lazy import** works cleanly with Vite and produces a dedicated chunk; world map is real and interactive, not an image/SVG mock.
-2. **GIBS format pitfalls**: use `.jpeg` and the `default` time dimension for latest-available daily imagery. Do not compute "yesterday" from the local clock blindly — imagery processing lag and clock skew cause 404 tiles.
-3. **RainViewer** metadata must be fetched server-side (avoids browser CORS/rate surprises) and cached briefly; when unavailable, expose UNAVAILABLE and render no radar layer.
-4. **Native dependencies are risky on Windows dev boxes**; prefer pure-JS packages (`@photostructure/tz-lookup`) over node-gyp builds for server code.
-5. **Demo fallback must be explicit**: comparison and route endpoints refuse to fabricate in DEMO mode (503 + UNAVAILABLE). Open-Meteo overwrites must never zero-fill missing fields.
-6. **Provider abstraction** (`providers/*.ts` + `types.ts`) keeps MapLibre/API swaps isolated; new OSRM and map metadata services follow the same provenance pattern.
+Removed because nothing used them: `@google/genai`, `bullmq`, `pgvector`, `motion`, `autoprefixer`.
+
+## Looked at
+
+| Project | Licence | Decision |
+|---|---|---|
+| [open-meteo/open-meteo](https://github.com/open-meteo/open-meteo) | AGPL-3.0 (code), CC BY 4.0 (data) | The hosted service is used. Running a changed copy for others would oblige you to publish the changes. Worth it only above the free limits |
+| [visgl/deck.gl](https://github.com/visgl/deck.gl) | MIT, version 10.0.0 | Not used. MapLibre draws the few hundred points and outlines here by itself. Useful for animated wind or dense grids |
+| [rainviewer/rainviewer-api-example](https://github.com/rainviewer/rainviewer-api-example) | None stated on the page | Last change in 2019, and it still shows forecast frames that the service no longer has. The current service answers and the official FAQ were followed instead |
+| Izzo047/weatherly-dashboard, gunjit-web/weather-now, emilly-ksalmeida/weather-dashboard | Not checked | GitHub refused our page reader, so these were not reviewed. Nothing was taken from them |
+| [OSRM](https://github.com/Project-OSRM/osrm-backend) | BSD-2-Clause | Used as a service. Run your own for real traffic (`OSRM_URL`) |
+
+No source code was copied from any of these projects.

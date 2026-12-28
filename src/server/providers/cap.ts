@@ -6,7 +6,7 @@ import { XMLParser } from "fast-xml-parser";
 import type { HazardType, Severity } from "../core/models";
 import type { AlertIngestionRecord } from "./types";
 
-// Entity expansion stays off: feeds are untrusted and CAP never needs a DTD.
+// Only the five standard entities: feeds are untrusted, so parseXml rejects any DTD.
 const parser = new XMLParser({
   ignoreAttributes: false, removeNSPrefix: true, parseTagValue: false, trimValues: true, processEntities: true,
   isArray: (name) => ["info", "area", "polygon", "circle", "geocode", "parameter", "item", "entry", "link"].includes(name),

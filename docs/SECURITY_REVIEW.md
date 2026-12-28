@@ -1,38 +1,52 @@
-# WeatherGPT 3.0 — Security Review
+# Security and privacy review
 
-## 1. Verified controls in code
+Reviewed on 2026-12-28. `npm audit` reported no known vulnerabilities on that day. This was a review by the developer,
+not an outside penetration test.
 
-- **Security headers middleware** (`api.ts`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Powered-By` removed.
-- **CORS allowlist**: `CORS_ORIGINS` list; wildcard only when explicitly configured empty (review for production).
-- **Rate limiting**: per-IP fixed-window counter via cache (`RATE_LIMIT_MAX_PER_WINDOW` / `RATE_LIMIT_WINDOW_MS`), fails open on cache failure (availability trade-off); headers `X-RateLimit-Limit` / `X-RateLimit-Remaining`.
-- **Auth & RBAC**: HMAC-SHA256 signed session tokens (`SESSION_SECRET`), `timingSafeEqual` comparison for `ADMIN_API_KEY`, `/api/v1/admin/*` protected by `requireAdmin`; verified in tests (401 without token, 403 with user token, 200 with admin token).
-- **Request validation**: Zod schemas for chat, advisory, feedback, history range/source, coordinates (`lat` ∈ [-90, 90], `lon` ∈ [-180, 180]), travel `from`/`to`, language regex in location search/reverse. Error responses use sanitized codes/messages (no stack traces).
-- **SSRF / injection surface (new endpoints)**:
-  - `/locations/search` and `/travel/route` pass user text to fixed provider base URLs (Open-Meteo / Nominatim / OSRM) — no user-supplied host/URL is fetched.
-  - `/map/layers` fetches only the hard-coded RainViewer metadata URL.
-  - `@photostructure/tz-lookup` is pure JS (no native code execution/build scripts) and operates on validated numeric coordinates.
-- **Prompt safety**: `safetyValidator`, `promptGuard`, evidence wrapping, and deterministic fallback exist from v2.4; the LLM only receives structured evidence and never official-warning authority.
-- **Secrets**: provider keys remain server-side (`.env.example` only holds placeholders). `.env` should not be committed.
+## Fixed in this version
 
-## 2. Privacy & data-state honesty
+| Problem | Fix |
+|---|---|
+| Anyone could read a chat whose id they knew | Chats belong to a session; every read checks it |
+| A client could choose its own session id | The server creates random ids and signs them (HMAC-SHA256) |
+| Production could start with a default signing secret | It refuses to start without 32 characters |
+| `X-Forwarded-For` was always believed, so rate limits could be avoided | `TRUST_PROXY` says how many proxies to believe; the default is none |
+| No content security policy | Scripts only from the app itself; map hosts are listed one by one |
+| Any website could call the API | Other origins need `CORS_ORIGINS` |
 
-- Geolocation is requested only after an explicit user click ("Use my current location"); no background `watchPosition`.
-- Saved location/favorites live in browser `localStorage` only; coordinates are only sent to our own API to resolve weather.
-- External providers receive coordinates as required to return weather/geocoding; attribution and provider URLs are exposed in provenance.
-- Every weather response now carries `dataStatus` and `componentStatus`. Missing measurements are never zero-filled (`OpenMeteoProvider.finite()` guard + frontend mappers). Demo fixtures are always labeled `DEMO`.
-- `/weather/compare`, `/map/layers`, `/travel/route` return explicit `UNAVAILABLE`/503 instead of fabricated results when providers fail or DEMO mode is active.
+## Controls
 
-## 3. Risks & recommended hardening (not yet implemented)
+- **Input.** Every endpoint checks its input with a schema. SQL uses parameters only.
+- **Secrets.** Read from the environment on the server. The only value sent to the browser is the public push key.
+  `.env.example` holds no values.
+- **Cross-site requests.** Sessions travel in a header, not in a cookie, so another site cannot use them.
+- **Rate limits.** Per address for the API, with lower limits for chat and new sessions. If the cache is down, requests
+  are allowed.
+- **Admin.** One endpoint, closed unless `ADMIN_API_KEY` is set, compared in constant time.
+- **Outgoing calls.** Hosts are fixed in the code or by the operator. Links inside a warning feed are followed only on the
+  feed's own host over HTTPS. XML with its own entity definitions is rejected.
+- **Assistant.** Questions and documents are treated as untrusted. A language model can only call read-only tools with
+  checked arguments. Its text is used only if every number in it came from a tool; otherwise fixed sentences are used.
+- **Push.** Subscriptions must point to an HTTPS address of a known push service.
 
-1. **Nominatim rate policy**: public instance requires ≤1 request/second and a valid identifying User-Agent. Current mitigation is 24h cache + global API rate limit; add a dedicated outbound queue/throttle and cache-first lookup for production.
-2. **OSRM public demo server**: best-effort, no SLA and not intended for production load. Self-host OSRM for scale and to avoid dependency on a shared community server.
-3. **MapLibre remote styles/tiles**: the browser fetches third-party tile hosts (OpenFreeMap, MapLibre demo tiles, RainViewer, NASA GIBS). Add a strict Content-Security-Policy for production that allowlists only these hosts (`img-src`, `connect-src`, `style-src` considerations for MapLibre WebGL/blob workers).
-4. **Rate limiter identifies client by `X-Forwarded-For` first hop** — only trust this header behind a controlled reverse proxy; otherwise clients can spoof it. Configure trust proxy explicitly.
-5. **CORS default**: ensure `CORS_ORIGINS` is non-empty in production so only the real frontend origin receives CORS headers.
-6. **Error logging**: warnings log provider error messages and location label; avoid logging secrets or raw tokens. `.env` should be excluded from version control and builds.
-7. **Build warning**: `.env` contained `NODE_ENV=production`; sanitize environment files used at build time.
-8. **No automated security scanning** (dependency audit / SAST / Playwright E2E) was executed in this pass beyond `tsc`, Vitest, and production build.
+## Personal data
 
-## 4. Test coverage related to security/consistency
-- Existing integration/unit tests cover auth/RBAC, rate-limit presence, safety validator, risk engine, query understanding, agriculture engine, and evidence service.
-- New tests (`tests/globalUpgrade.unit.test.ts`, 15 tests) cover: honest data states (LIVE/STALE/PARTIAL/UNAVAILABLE/DEMO), null preservation from provider, model forwarding, geocoding language/count/timezone/postal code, OSRM success/failure without fabrication, and map metadata UNAVAILABLE behavior.
+| Data | Where | How long |
+|---|---|---|
+| Settings, saved and recent places | The browser | Until the person removes them |
+| Saved answers for offline use | The browser | 7 days, or until places are forgotten |
+| Device position | Rounded to about 100 m, sent to load weather, not stored with a session | |
+| Chats, notification rules, push addresses | PostgreSQL, under an anonymous id | `RETENTION_DAYS` (90), or until "Delete all my data" |
+| Request logs | Endpoint, status and duration; no coordinates and no questions | Set by the host |
+
+Weather services receive the coordinates and the server's address, not the visitor's. Map and picture tiles are loaded
+by the browser directly, so those hosts see the visitor's address. Voice input uses the browser's own service, which may
+send audio to the browser's maker; the app says so.
+
+## Left to the operator
+
+- HTTPS with a certificate, database backups, and rotation of keys.
+- The session token is in local storage. Code injected into the page could read it; the content security policy is the
+  main protection.
+- There are no accounts, so a lost browser cannot be signed out from elsewhere. Changing `SESSION_SECRET` ends all sessions.
+- Dependencies should be checked regularly. CI fails on a high-severity problem in production packages.

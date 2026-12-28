@@ -1,159 +1,50 @@
-# WeatherGPT API Reference (v1)
+# API
 
-Base URL: `/api/v1`
+Base path `/api/v1`. Answers are `{ "data": …, "meta": { "mode", "retrievedAt" } }`. Errors are
+`{ "error": { "code", "message", "requestId" } }`.
 
-## Error Format
+A place is given as `?lat=&lon=` or `?location=name`. A name that fits several places gives `409` with the candidates.
+In a request body a place is a name or `{ "latitude", "longitude", "name"? }`.
+Weather answers carry `dataStatus` (LIVE, STALE, PARTIAL, UNAVAILABLE, DEMO) and `sources`. A missing value is absent or
+`null`, never zero. When a source fails and nothing is left to show, the status is `503`.
 
-```json
-{
-  "error": {
-    "code": "location_unresolved",
-    "message": "Could not resolve the requested location.",
-    "requestId": "req-abc123"
-  }
-}
-```
+| Method and path | Purpose |
+|---|---|
+| `GET /locations/search?q=&lang=` | Places by name or coordinates |
+| `GET /locations/reverse-geocode?lat=&lon=`, `GET /location/current?lat=&lon=` | Name, region, time zone and elevation of a position |
+| `GET /weather` (also `/weather/by-coordinates`) | Everything for one place |
+| `GET /weather/current`, `/forecast`, `/hourly`, `/daily` (all under `/weather`) | Parts of it |
+| `GET /weather/air-quality` | Model index and, with a key, nearby stations |
+| `GET /weather/history?range=&source=` | `yesterday`, `7d`, `30d`, `90d`, `1y`; `auto`, `open-meteo`, `nasa-power` |
+| `GET /weather/compare` | ECMWF, GFS and ICON side by side |
+| `GET /weather/marine`, `/weather/flood` | Sea state, river discharge |
+| `GET /weather/nearby?radiusKm=` | Points around a place |
+| `GET /weather/outdoor?activity=` | How suitable the weather is |
+| `GET /weather/global` | Large cities |
+| `POST /weather/compare-locations` | `{ locations: [2 to 5 places] }` |
+| `GET /map/layers`, `GET /map/grid?west=&south=&east=&north=&layer=weather or air` | Radar and satellite pictures, grid values |
+| `GET /alerts`, `/alerts/nearby`, `/alerts/outlines`, `/alerts/stream` | Official warnings; the last is a server-sent event stream |
+| `GET /hazards?radiusKm=` | Disaster events (GDACS). Not local warnings |
+| `GET /risk/analyze` | Rule and model risk with reasons |
+| `POST /travel/analyze` | `{ from, to, mode?, departure? }`, up to six days ahead |
+| `GET /agriculture/crops`, `POST /agriculture/analyze` | `{ crop, stage?, soil?, location, irrigationAvailable? }` |
+| `POST /assistant/chat` | `{ query, location?, language?, conversationId?, units? }` |
+| `GET /health`, `/ready`, `/system/status`, `/providers/health`, `/sources`, `/metrics`, `/metrics/prometheus` | Operation |
 
-## Endpoints
+## With a session
 
-### GET /health
+`POST /auth/session` returns an anonymous token. Send it as `Authorization: Bearer …`. `DELETE /auth/session` deletes
+everything stored under it.
 
-Liveness probe.
+| Method and path | Purpose |
+|---|---|
+| `GET /assistant/conversations`, `/assistant/conversations/:id` | Your earlier chats |
+| `POST /assistant/feedback` | `{ messageId, rating: "up" or "down", comment? }` |
+| `GET /notifications` | Rules, notices, settings |
+| `POST /notifications/rules`, `DELETE /notifications/rules/:id` | Rule types: `rain`, `heat`, `aqi`, `warning`, `trip` |
+| `PUT /notifications/settings` | Quiet hours, time zone, language |
+| `POST /notifications/read`, `POST` and `DELETE /notifications/push` | Mark as read, push subscription |
 
-**Response:** `{ "status": "ok", "timestamp": "..." }`
-
-### GET /ready
-
-Readiness with dependency status.
-
-**Response:**
-```json
-{
-  "ok": true,
-  "mode": "live",
-  "weatherProvider": "open-meteo",
-  "cache": { "ok": true, "backend": "redis" },
-  "llmAvailable": true,
-  "warningsConfigured": false
-}
-```
-
-### GET /meta
-
-System metadata for UI labeling.
-
-### GET /weather?location=Pune
-
-Dashboard bundle: current, forecast, AQI, alerts, risk.
-
-### GET /weather/current?location=Pune
-
-Current conditions and AQI only.
-
-### GET /weather/forecast?location=Pune
-
-Multi-day forecast.
-
-### GET /weather/hourly?location=Pune
-
-Hourly forecast points.
-
-### POST /chat
-
-**Body:**
-```json
-{
-  "query": "Will it rain tomorrow evening in Pune?",
-  "location": "Pune",
-  "language": "mr"
-}
-```
-
-**Response includes:** `understanding`, `location`, weather data, `evidence`, `chat` answer, `sources`, `llmUsed`, `mode`, `dataStatus`, `componentStatus`, `validationIssues`, `timeRange`.
-
-- A place named in `query` takes precedence over the `location` hint (e.g. `"Will it rain tomorrow in Mumbai?"` with `location: "Pune"` answers for Mumbai).
-- Greetings (`"hii"`, `"hello"`) are answered deterministically without weather data or LLM calls.
-- Unresolved places return HTTP 200 with `dataStatus: "UNAVAILABLE"`, `location`/`current`/`forecast`/`aqi`/`risk` omitted, `alerts: []`, `sources: []`, `evidence: []`, `llmUsed: false`, and an explanatory `chat.answer` — never an HTTP 500 or fabricated data.
-- `llmUsed` is `true` only when LLM-generated text actually passed the safety validator. If the LLM is unconfigured, fails upstream, or is rejected, the grounded deterministic fallback is returned with `llmUsed: false` (failure reason recorded in `validationIssues`).
-- `risk.modelVersion` is the ML model version (`xgb-rain-real-20260901`) only when the ML inference service at `ML_INFERENCE_URL` responded; otherwise it is omitted and scoring is deterministic rules only.
-
-### GET /alerts?location=Pune
-
-Active alerts filtered by location. Respects `expiresAt`.
-
-### GET /risk?location=Pune
-
-Risk assessment with contributing factors.
-
-### POST /agriculture/advisory
-
-**Body:**
-```json
-{
-  "crop": "soybean",
-  "stage": "flowering",
-  "location": "Pune",
-  "irrigationAvailable": false
-}
-```
-
-### GET /weather/by-coordinates?lat=18.52&lon=73.85
-
-Global dashboard bundle for arbitrary coordinates: reverse-geocodes, fetches current/forecast/AQI/alerts/risk. Response `data` includes `dataStatus` and `componentStatus: { current, forecast, aqi }` with values `LIVE | STALE | PARTIAL | UNAVAILABLE | DEMO`.
-
-### GET /weather/compare?location=London&models=ecmwf_ifs025,gfs_seamless,icon_seamless
-
-Multi-model forecast comparison (live mode only, max 4 models). Returns per-model 3-day daily summaries, inter-model `agreement` (temperature/precipitation spread), and `dataStatus` (`LIVE`, `PARTIAL`, `UNAVAILABLE`). Returns `503 compare_unavailable_in_demo` in demo mode — never fabricated.
-
-### GET /locations/search?q=pune&lang=mr
-
-Returns up to 8 deduplicated location candidates (`name`, `state`, `district`, `country`, `countryCode`, `timezone`, coordinates). `lang` selects geocoder language. If Open-Meteo returns no matches, falls back to OSM Nominatim forward search (serialized ≤1 req/s, identifying User-Agent); administrative suffixes are progressively simplified (e.g. `"Pen Taluka, Maharashtra"` → `"Pen, Maharashtra"` → `"Pen"`).
-
-### GET /locations/reverse-geocode?lat=51.5074&lon=-0.1278&lang=en
-
-Worldwide reverse geocoding via Nominatim + IANA timezone (cached 24h).
-
-### GET /map/layers
-
-Real map layer metadata:
-- `basemaps[]` — OpenFreeMap Liberty + MapLibre demo fallback style URLs with attribution
-- `radar` — RainViewer frames (`tileUrlTemplate`, `time`, `kind: past|nowcast`), `available`, `dataStatus`, `latestFrameTime`; when unreachable `available=false`, `dataStatus=UNAVAILABLE`, frames empty
-- `satellite[]` — NASA GIBS WMTS templates (`.jpeg`, `default` time) for MODIS Terra True Colour, VIIRS SNPP True Colour, MODIS 7-2-1
-
-### GET /travel/route?from=Pune&to=Mumbai
-
-Live mode only. OSRM driving route (`distanceMeters`, `durationSeconds`, GeoJSON geometry), origin/destination weather + alerts, and deterministic advisories derived from available observations. DEMO mode or OSRM failure returns `503` with `dataStatus: UNAVAILABLE` (no fabricated route).
-
-### GET /risk/analyze?location=Pune
-
-Multi-hazard risk analysis (heavy rain, outdoor, wind, agriculture, travel) with `dataStatus`/`componentStatus`.
-
-### POST /assistant/feedback · POST /auth/session · GET /assistant/conversations · GET /admin/overview
-
-Feedback capture, session token issuance, conversation history, and admin-protected overview (requires admin token or `ADMIN_API_KEY`).
-
-### Response data states
-
-All weather-bearing endpoints expose explicit states: `LIVE` (fresh live data), `STALE` (validity window passed), `PARTIAL` (some requested fields missing — missing values are `null`/`undefined`, never zero-filled), `UNAVAILABLE` (no data; no estimate fabricated), `DEMO` (deterministic fixture data, clearly labeled).
-
-### GET /sources
-
-Data source transparency registry.
-
-### GET /metrics
-
-Basic system metrics (uptime, mode, cache, database status).
-
-### POST /voice/transcribe
-
-Returns 501 — server-side ASR not implemented. Use browser Web Speech API.
-
-## Rate Limiting
-
-- Default: 60 requests/minute per IP (configurable via `RATE_LIMIT_MAX_REQUESTS`)
-- Headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`
-- 429 on exceed
-
-## Authentication
-
-Public weather/chat endpoints are anonymous but rate-limited. Admin endpoints (`/api/v1/admin/*`) require an admin Bearer token (issued with `ADMIN_API_KEY` or role-based session token); session tokens are HMAC-SHA256 signed (`SESSION_SECRET`).
+`GET /admin/overview` needs `ADMIN_API_KEY`. `WebSocket /api/v1/realtime` sends `alerts_update` when warnings change.
+Limits: 180 requests a minute per address, 20 for chat and new sessions; `X-RateLimit-*` headers show what is left.
+Older paths (`/chat`, `/agriculture/advisory`, `/location/search`, `GET /travel/route`) still work.

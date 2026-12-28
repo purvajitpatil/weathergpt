@@ -1,212 +1,76 @@
-# WeatherGPT — Deployment Guide
+# Deployment
 
-## Prerequisites
+Nothing in this repository is known to be deployed. The images have not been built yet either: the development machine
+had no Docker. What was checked is the same file layout with production packages and settings, started with PostgreSQL and
+Redis. CI builds and starts the images for every pull request and on `master`.
 
-- Docker 24+ and Docker Compose v2
-- Node.js 20+ (for local development)
-- Python 3.11+ (for ML service)
-- PostgreSQL 16+ (or Docker)
-- Redis 7+ (or Docker)
+## What you need
 
-## Quick Start (Docker Compose)
+- PostgreSQL 16, Redis 7 and HTTPS. Browsers share a location only over HTTPS.
+- A host that keeps a process running. WebSockets, warnings and notifications do not work on a host that starts a
+  function per request.
+- Outgoing HTTPS to the hosts in API_PROVIDER_MATRIX.md.
+
+## One server with Docker
 
 ```bash
-# 1. Clone and configure
-git clone <repo-url> && cd weathergpt
-cp .env.example .env
-# Edit .env with your values (GEMINI_API_KEY at minimum)
-
-# 2. Build and start
-docker compose up -d
-
-# 3. Verify
-curl http://localhost:3000/api/v1/health
+cp .env.production.example .env      # fill in SESSION_SECRET, POSTGRES_PASSWORD and OUTBOUND_USER_AGENT
+docker compose up -d --build --wait
 curl http://localhost:3000/api/v1/ready
-
-# 4. Open browser
-open http://localhost:3000
 ```
 
-## Production Deployment
+Compose sets the database and Redis addresses itself. The application listens on 127.0.0.1 only; put a reverse proxy
+with a certificate in front, pass WebSocket upgrades, and keep `TRUST_PROXY=1`.
 
-### Environment Variables
+## A hosting service
 
-Required for production:
+Create a managed PostgreSQL and Redis, one service from `Dockerfile` and, if wanted, a private one from
+`ml/Dockerfile.ml`. Enter the values from `.env.production.example`. Health check: `/api/v1/ready`. `railway.json` holds
+this for Railway.
+
+Interface on another host: serve `dist/` there, send `/api/` to the application, and pass WebSockets if you can; without
+them warnings refresh every few minutes. `vercel.json` does this, but the backend address in it has not been verified.
+**Check it before you use it.**
+
+## Database
+
+Migrations run at start-up. To run them before a release: `npm run migrate`, or `node dist/migrate.cjs` in the image.
+They only add tables and columns. Files that were applied are listed in `schema_migrations`.
+
+Daily backup and restore test:
 
 ```bash
-NODE_ENV=production
-WEATHERGPT_DEMO_MODE=off
-DATABASE_URL=postgresql://user:password@host:5432/weathergpt
-REDIS_URL=redis://host:6379
-GEMINI_API_KEY=your_key
-CORS_ORIGINS=https://app.yourdomain.com
-POSTGRES_PASSWORD=your_secure_password
+pg_dump --format=custom "$DATABASE_URL" > weathergpt-$(date +%F).dump
+pg_restore --clean --if-exists --dbname "$TEST_RESTORE_URL" weathergpt-YYYY-MM-DD.dump
 ```
 
-### Docker Compose (Production)
+Redis holds only a cache and needs no backup.
 
-```bash
-# Production deployment
-WEATHERGPT_DEMO_MODE=off \
-POSTGRES_PASSWORD=$(openssl rand -base64 32) \
-CORS_ORIGINS=https://app.yourdomain.com \
-docker compose -f docker-compose.yml up -d
+## After each release
 
-# Check status
-docker compose ps
-docker compose logs -f app
-```
-
-### Manual Build
-
-```bash
-# Install
-npm ci
-
-# Build frontend + backend
-NODE_ENV=production npm run build
-
-# Start
-NODE_ENV=production node dist/server.cjs
-```
-
-## Database Setup
-
-### Initial Schema
-
-The schema is applied automatically on first startup via:
-- Docker: `db/schema.sql` mounted as init script
-- Application: `db/migrations/001_initial.sql` via migration runner
-
-### Manual Migration
-
-```bash
-psql $DATABASE_URL -f db/schema.sql
-```
-
-### Backup
-
-```bash
-# Backup
-pg_dump $DATABASE_URL > backup_$(date +%Y%m%d_%H%M%S).sql
-
-# Restore
-psql $DATABASE_URL < backup.sql
-```
-
-## ML Model Setup
-
-```bash
-# Train model (generates ml/models/rain_risk_model.pkl)
-cd ml && python train.py
-
-# Evaluate
-python evaluate.py
-
-# Start ML service
-uvicorn serve:app --host 0.0.0.0 --port 8001
-```
-
-## Health Checks
-
-```bash
-# Application health
-curl http://localhost:3000/api/v1/health
-
-# Readiness (checks all dependencies)
-curl http://localhost:3000/api/v1/ready
-
-# System metrics
-curl http://localhost:3000/api/v1/metrics
-
-# ML service
-curl http://localhost:8001/health
-```
-
-## Reverse Proxy (Nginx)
-
-```nginx
-server {
-    listen 80;
-    server_name app.yourdomain.com;
-    return 301 https://$server_name$request_uri;
-}
-
-server {
-    listen 443 ssl http2;
-    server_name app.yourdomain.com;
-
-    ssl_certificate /etc/letsencrypt/live/app.yourdomain.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/app.yourdomain.com/privkey.pem;
-
-    location / {
-        proxy_pass http://localhost:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_cache_bypass $http_upgrade;
-    }
-
-    # SSE/WebSocket for alerts
-    location /api/v1/alerts/stream {
-        proxy_pass http://localhost:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Connection '';
-        proxy_buffering off;
-        proxy_cache off;
-    }
-}
-```
-
-## Monitoring
-
-### Logs
-
-All logs are structured JSON:
-
-```json
-{
-  "ts": "2026-08-31T10:00:00.000Z",
-  "level": "info",
-  "msg": "http",
-  "requestId": "uuid",
-  "endpoint": "GET /api/v1/weather",
-  "status": 200,
-  "durationMs": 145
-}
-```
-
-### Key Metrics
-
-| Metric | Endpoint | Description |
-|--------|----------|-------------|
-| Uptime | `/api/v1/metrics` | Server uptime |
-| Cache backend | `/api/v1/metrics` | Redis or memory |
-| Database | `/api/v1/metrics` | Connection status |
-| LLM | `/api/v1/metrics` | Availability |
-| Alert sources | `/api/v1/metrics` | Configured sources |
+1. `/api/v1/ready` answers 200 with `"mode":"live"`.
+2. The settings page lists the sources as answering.
+3. A place shows "Live", the map shows values, and the radar shows a time from the last half hour.
+4. Alerts for a place in India say when they were checked.
+5. On a phone: allow the location, then switch to flight mode and reload. The page must say "Saved copy".
 
 ## Rollback
 
-```bash
-# Docker Compose rollback
-git checkout <previous-tag>
-docker compose up -d --build
+1. Start the previous image again. Migrations only add, so it runs on the newer database.
+2. Restore the database only if data was damaged; everything since the backup is lost.
+3. Browsers fetch the page fresh when online, so no action is needed for the interface.
 
-# Database rollback (if migration is reversible)
-psql $DATABASE_URL -f db/migrations/<rollback>.sql
-```
+If a source misbehaves, a setting is quicker: `GDACS_ENABLED=false`, `NDMA_SACHET_ENABLED=false`, `LLM_PROVIDER=none`.
 
-## Troubleshooting
+## Monitoring
 
-| Symptom | Check | Fix |
-|---------|-------|-----|
-| Weather data unavailable | `/api/v1/ready` | Verify Open-Meteo connectivity |
-| ML predictions failing | `curl ml:8001/health` | Retrain model or check logs |
-| Cache misses | Redis ping | Check REDIS_URL |
-| DB errors | `/api/v1/ready` | Check DATABASE_URL, run migrations |
-| CORS errors | Browser console | Update CORS_ORIGINS |
+Prometheus reads `/api/v1/metrics/prometheus`. Logs are one JSON object per line.
+
+| Watch | Alarm when |
+|---|---|
+| `/api/v1/ready` | Not 200 for 2 minutes |
+| `weathergpt_dependency_up` | 0 for `database` or `cache` |
+| `weathergpt_http_errors_total` | More than 1% of requests for 10 minutes |
+| `weathergpt_http_latency_ms{quantile="0.95"}` | Above 5000 |
+| Log message `Alert ingestion failed` | More than 6 in 30 minutes: warnings are now shown as not checked |
+| Log message `Provider host rested` | Often for one host: a limit is reached |

@@ -1,58 +1,28 @@
-# WeatherGPT Testing
-
-## Commands
+# Testing
 
 ```bash
-npm test           # Run all tests (Vitest) — 8 files, 85 tests as of 2026-12-24
-npm run test:watch # Watch mode
-npm run lint       # TypeScript typecheck (tsc --noEmit)
-npm run build      # Vite build + esbuild server bundle
+npm run lint          # types
+npm test              # unit and integration
+npm run build && npx playwright install chromium && npm run test:e2e
+npm run test:ml       # needs ml/requirements-train.txt
 ```
 
-## Test Suites
+The six tests that use PostgreSQL and Redis are skipped unless `TEST_DATABASE_URL` and `TEST_REDIS_URL` are set. Use an
+empty database: the tests write to it.
 
-| File | Focus |
+| File | What it covers |
 |---|---|
-| `backend.unit.test.ts` | Query understanding, risk scoring, safety validator, agriculture engine, evidence chain |
-| `integration.test.ts` | Engine pipeline in DEMO mode: greeting without weather data, deterministic heavy-rain answer, demo mislabel rejection, agriculture advisory |
-| `globalUpgrade.unit.test.ts` | Data-state logic (`LIVE/STALE/PARTIAL/UNAVAILABLE/DEMO`), Open-Meteo null preservation + model forwarding, Nominatim fallback + `placeQueryVariants`, timezone lookup, OSRM, map layers, defensive `mapChatToStructured`, `mapAqi` location |
-| `outage.test.ts` | Outage honesty: provider 500/malformed JSON, missing-input multi-hazard risk, LLM failure fallback, API error paths |
-| `ai_rag.test.ts`, `imd.severity.test.ts`, `realtime.test.ts`, `validatorV2.test.ts` | RAG, IMD severity mapping, realtime hub, safety validator v2 |
+| `backend.unit`, `globalUpgrade.unit` | Adapters, missing values, states, times, places, warnings, risk, farming |
+| `copilot`, `ai_rag` | Tools, clarifying questions, invented numbers, prompt injection, reference search, 8 languages |
+| `imd.severity`, `outage`, `realtime` | Warning colours, failing sources, live updates |
+| `integration`, `services.integration`, `notifications` | API over HTTP, sessions and ownership, PostgreSQL, Redis, quiet hours, push |
+| `frontend.unit` | Units, times, colours, translations, places in the browser |
+| `e2e/journey` | The twelve steps from first visit to a remembered favourite, in Chromium |
+| `e2e/states` | Location refused, unavailable, timed out, rough; every source down; offline; names of controls and overflow on 13 pages at phone width in Tamil |
+| `ml/test_hazards.py` | Model answers, missing inputs, withheld numbers, key check |
 
-## Environment
+The browser tests use the production build with fixed provider answers (`tests/e2e/fixture-providers.cjs`), so they
+give the same result every day and call no outside service. Live services were checked by hand; see
+API_PROVIDER_MATRIX.md.
 
-Unit/integration tests run with `DEMO_MODE=on`/mocked fetch for deterministic results. No network, Redis, or PostgreSQL required.
-
-## CI
-
-GitHub Actions workflow (`.github/workflows/ci.yml`):
-1. `npm ci`
-2. `npm run lint`
-3. `npm test` (DEMO_MODE=on)
-4. `npm run build`
-
-## Not Automatically Tested
-
-- Live provider network calls (verified manually via HTTP probes; see `API_PROVIDER_MATRIX.md`)
-- Redis/PostgreSQL persistence (not available in this environment; in-memory fallback in use)
-- Live ML service round-trip (`ml/serve.py` verified manually: `/health`, `/risk/predict`, and `/api/v1/risk?location=…` reporting `modelVersion: xgb-rain-real-20260901`)
-- Frontend component/browser tests (verified manually via headless Chrome against the built bundle)
-
-## Manual Verification
-
-```bash
-# Start server
-DEMO_MODE=on npm run dev
-
-# Health
-curl http://localhost:3000/api/v1/health
-curl http://localhost:3000/api/v1/ready
-
-# Weather
-curl "http://localhost:3000/api/v1/weather?location=Pune"
-
-# Chat
-curl -X POST http://localhost:3000/api/v1/chat \
-  -H "Content-Type: application/json" \
-  -d '{"query":"Will it rain in Pune tomorrow?","location":"Pune"}'
-```
+Not tested: other browsers than Chromium, screen readers with real users, load.

@@ -1,88 +1,55 @@
-# WeatherGPT 3.0 — Global Weather Architecture
+# Architecture
 
 ```mermaid
-flowchart TB
-    Client["React 19 PWA<br/>LocationBar (Geolocation consent) · MapLibre GL JS map"] -->|"REST /api/v1 + WS + SSE"| Gateway["Express 4 API Gateway<br/>security headers · CORS · rate limit · requestId"]
-
-    subgraph LocationEngine["Global Location Intelligence"]
-        Geo["Browser Geolocation API<br/>(explicit user click only)"]
-        Search["Open-Meteo Geocoding<br/>(multi-result disambiguation, lang)"]
-        RevGeo["Nominatim reverse + tz-lookup<br/>+ known-city fallback"]
-    end
-
-    subgraph WeatherEngine["Global Weather & Map Data"]
-        OM["Open-Meteo Forecast / AQI / Archive<br/>models: best_match · ecmwf_ifs025 · gfs_seamless · icon_seamless"]
-        Other["Open-Meteo Marine · Flood (GloFAS) · Elevation"]
-        NASA["NASA POWER (history) · NASA GIBS (satellite tiles)"]
-        RV["RainViewer weather-maps.json<br/>(radar observed + nowcast frames)"]
-        OSRM["OSRM public demo<br/>(real driving routes)"]
-        OpenAQ["OpenAQ v3 adapter<br/>(ground stations, not yet merged)"]
-    end
-
-    subgraph Intelligence["Orchestration & AI"]
-        Engine["WeatherGPTEngine.gatherData<br/>routed fetch · cache · dataStatus"]
-        Risk["Rule risk engine + optional ML service"]
-        Evidence["Evidence chain + Safety validator"]
-        LLM["Optional Gemini gateway<br/>(strictly evidence-grounded)"]
-    end
-
-    Client --> Gateway
-    Gateway --> LocationEngine
-    Gateway --> Engine
-    Engine --> OM
-    Engine --> Other
-    Engine --> NASA
-    Gateway --> RV
-    Gateway --> OSRM
-    Engine --> Risk
-    Risk --> Evidence
-    Evidence --> LLM
+flowchart LR
+  B[Browser<br/>React, MapLibre, service worker] -->|/api/v1, WebSocket| A[Application<br/>Node, Express]
+  B -->|map and picture tiles| T[OpenFreeMap, RainViewer, NASA GIBS]
+  A --> R[(Redis<br/>shared cache)]
+  A --> P[(PostgreSQL<br/>chats, rules, warnings)]
+  A --> M[Hazard models<br/>FastAPI, XGBoost]
+  A --> W[Weather: Open-Meteo, then MET Norway]
+  A --> O[Warnings: NDMA SACHET, other CAP feeds<br/>Events: GDACS]
+  A --> G[Places: Open-Meteo, Nominatim<br/>Routes: OSRM]
+  A -.optional.-> L[Language model]
 ```
 
-## Request flow (weather dashboard)
+Redis, PostgreSQL, the hazard models and the language model are optional in development. Without them the app uses
+memory, rules and fixed sentences, and says so.
 
-1. Client resolves coordinates (browser geolocation or manual/global search) and calls `GET /api/v1/weather/by-coordinates?lat=&lon=` or `GET /api/v1/weather?location=`.
-2. Backend resolves/reverse-geocodes the location (cached 24h), then `engine.gatherData()` fetches:
-   - current observation (Open-Meteo, `timezone=auto`)
-   - 3-day hourly/daily forecast
-   - air quality (Open-Meteo CAMS)
-   - flood + elevation (live mode, supplementary)
-   - active alerts for the location
-3. `services/dataStatus.ts` derives `componentStatus { current, forecast, aqi }` and an overall `dataStatus`:
-   - `LIVE` — fresh provider data, all core fields present
-   - `STALE` — `validUntil` passed
-   - `PARTIAL` — data present but a core field missing (missing fields stay `null`/`undefined`)
-   - `UNAVAILABLE` — no data obtained
-   - `DEMO` — deterministic fixture data (never presented as real)
-4. Risk engine combines weather + alerts + optional ML probability; if ML is not reachable, `modelVersion` accurately reports rule-based scoring.
-5. Response includes provenance blocks per source plus `dataStatus`/`componentStatus`.
+## Where things are
 
-## Map data flow (`GET /api/v1/map/layers` + `LiveWeatherMap`)
+| Path | Content |
+|---|---|
+| `server.ts`, `src/server/app.ts` | Start-up, shutdown, security headers |
+| `src/server/routes/` | Endpoints |
+| `src/server/engine.ts` | Collects the data for one place |
+| `src/server/providers/` | One adapter per outside service |
+| `src/server/services/` | Places, warnings, map, trips, farming, notifications, data states |
+| `src/server/assistant/` | Question understanding, tools, answer writing |
+| `src/server/utils/http.ts` | Retries, circuit breaker and health for every outgoing call |
+| `src/server/jobs.ts` | Warnings every 5 minutes, notifications, deletion of old data |
+| `src/views/`, `src/components/`, `src/lib/` | Interface |
+| `src/locales/` | Interface texts |
+| `ml/` | Training, model files and the model service |
 
-- Server fetches RainViewer `public/weather-maps.json` (cached 120s) and builds tile templates for every observed/nowcast frame.
-- Server returns NASA GIBS WMTS templates verified against GIBS capabilities: `.jpeg` tiles with `default` time dimension (`.../default/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpeg`) for MODIS Terra True Colour, VIIRS SNPP True Colour, MODIS 7-2-1.
-- If RainViewer is unreachable, `radar.available=false`, `dataStatus=UNAVAILABLE`; the UI shows a message and renders only the basemap (no fake radar).
-- Client lazy-loads MapLibre GL JS, adds only the selected real layer as a raster source, shows attribution and valid/imaged time, and supports frame scrubbing/playback for radar.
+## Rules the code keeps
 
-## Travel flow (`GET /api/v1/travel/route`)
+1. A missing value stays missing. It is never replaced by zero.
+2. Every answer has a state: LIVE, STALE, PARTIAL, UNAVAILABLE or DEMO. DEMO appears only with `WEATHERGPT_DEMO_MODE=on`.
+3. Weather from a model is called a model estimate, never a measurement.
+4. "No warnings" is said only when every source for the place was checked in the last 30 minutes.
+5. A disaster event, a hazard score and an official warning are three different things and look different.
+6. Expired warnings are dropped on the server and again in the browser, because a saved copy can outlive one.
+7. The place comes from the person or from their device after they agreed. Never from the internet address.
 
-1. Resolve `from`/`to` via `LocationService`.
-2. DEMO mode → `503 route_unavailable_in_demo` with `dataStatus: UNAVAILABLE` (no fabricated route).
-3. Live mode → OSRM route (GeoJSON geometry, distance, duration) in parallel with weather/alerts for both endpoints.
-4. Deterministic advisories are generated only from present observation fields (gusts, visibility, heat, UV, precipitation, destination rain probability).
-5. OSRM failure → `503 route_unavailable` with `dataStatus: UNAVAILABLE`.
+## One request
 
-## Core invariants
+`GET /api/v1/weather?lat=…&lon=…` resolves the place (cached 24 hours), then loads current weather, forecast and air
+quality side by side. Identical requests in flight are shared. Cache keys contain the provider, coordinates, variables
+and range. A failed part makes the answer PARTIAL; the rest is still sent. Active warnings are matched by their official
+outline where there is one, otherwise by district and state names.
 
-1. **Never assume location silently** — first visit asks permission; manual search is always available.
-2. **Never fabricate missing values** — missing stays `null`/`undefined`; UI renders "—"; AQI missing shows "Unavailable".
-3. **Never label model output as observation** — Open-Meteo is tagged `observationType: "model_grid"`; GIBS/RainViewer attribution shown.
-4. **Never substitute DEMO silently** — responses carry `mode` + `dataStatus`; MAP/route endpoints refuse to fabricate in demo mode.
-5. **Never equate hazards/ML with official warnings** — official warning source status is tracked separately (`warningsInfo`).
+## Several server processes
 
-## Known limitations
-
-- Open-Meteo hosted API is CC-BY 4.0 for non-commercial use; commercial deployment needs an API key/plan.
-- Nominatim public endpoint: ≤1 request/second, cached server-side 24h; production should use a self-hosted instance or commercial geocoder.
-- OSRM public demo server is best-effort without SLA; production should self-host OSRM.
-- RainViewer public metadata API availability/coverage can vary; the UI handles unavailability explicitly.
+Warnings are kept per process. Notifications and data deletion use PostgreSQL locks so that only one process does them.
+Rate limits are shared through Redis.
