@@ -124,7 +124,7 @@ function Privacy() {
   };
   return (
     <Card title={t("privacy")}>
-      <ul className="list-disc space-y-1 pl-5 text-sm">{(["privacy1", "privacy2", "privacy3", "privacy4"] as const).map((k) => <li key={k}>{t(k)}</li>)}</ul>
+      <ul className="list-disc space-y-1 pl-5 text-sm">{(["privacy1", "privacy2", "privacy3", "privacy4", "privacy5"] as const).map((k) => <li key={k}>{t(k)}</li>)}</ul>
       <div className="mt-4 flex flex-wrap gap-2"><Button onClick={() => { forgetPlaces(); setDone(t("deleted")); }}><MapPin className="size-4" aria-hidden />{t("forgetPlaces")}</Button><Button onClick={() => void wipe()}><Trash2 className="size-4" aria-hidden />{t("deleteAll")}</Button></div>
       {done && <p role="status" className="mt-3 text-sm">{done}</p>}
     </Card>

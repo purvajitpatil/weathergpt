@@ -12,6 +12,10 @@ services:
       DATABASE_URL: postgresql://weathergpt:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/weathergpt
       REDIS_URL: redis://redis:6379
       ML_INFERENCE_URL: http://ml:8001
+      AI_SERVICE_URL: http://ai:8002
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY:?set AI_SERVICE_KEY in .env}
+      # The worker below does the recurring work.
+      EMBEDDED_WORKER: "false"
       TRUST_PROXY: ${TRUST_PROXY:-1}
     depends_on:
       postgres: { condition: service_healthy }
@@ -20,12 +24,56 @@ services:
     restart: unless-stopped
     mem_limit: 512m
 
+  # Warnings, notifications and monitoring. A second one is harmless: a lease in PostgreSQL decides who does the work.
+  worker:
+    build: .
+    command: ["node", "dist/worker.cjs"]
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://weathergpt:${POSTGRES_PASSWORD}@postgres:5432/weathergpt
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY}
+    healthcheck: { disable: true }
+    depends_on:
+      app: { condition: service_healthy }
+    restart: unless-stopped
+    mem_limit: 384m
+
+  # The language model side: LangGraph and the connection to the model host. Not reachable from outside.
+  ai:
+    build: ./ai
+    environment:
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY}
+      AGENT_API_URL: http://app:3000/api/v1/internal
+      DATABASE_URL: postgresql://weathergpt:${POSTGRES_PASSWORD}@postgres:5432/weathergpt
+      LLM_PROVIDER: ${AI_LLM_PROVIDER:-}
+      LLM_FALLBACK_PROVIDERS: ${LLM_FALLBACK_PROVIDERS:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OLLAMA_BASE_URL: ${AI_OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      CUSTOM_LLM_BASE_URL: ${CUSTOM_LLM_BASE_URL:-}
+      CUSTOM_LLM_API_KEY: ${CUSTOM_LLM_API_KEY:-}
+      CUSTOM_LLM_MODEL: ${CUSTOM_LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-45}
+      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-900}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+    mem_limit: 384m
+
   ml:
     build: { context: ./ml, dockerfile: Dockerfile.ml }
     environment:
       ML_API_KEY: ${ML_API_KEY:-}
+    volumes: ["gfs:/data"]
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 768m
 
   # Neither store is reachable from outside.
   postgres:
@@ -45,4 +93,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  gfs:
   pgdata:

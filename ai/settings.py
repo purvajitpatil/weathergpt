@@ -86,7 +86,7 @@ def load(env=os.environ) -> Settings:
             error = str(e)
     number = lambda name: float(env[name]) if env.get(name) else None
     return Settings(
-        service_key=env.get("AI_SERVICE_KEY", ""), api_url=(env.get("AGENT_API_URL") or "http://127.0.0.1:3000/api/v1/internal").rstrip("/"),
+        service_key=env.get("AI_SERVICE_KEY", ""), api_url=(env.get("AGENT_API_URL") or f"{(env.get('API_EXTERNAL_URL') or 'http://127.0.0.1:3000').rstrip('/')}/api/v1/internal").rstrip("/"),
         database_url=env.get("DURABLE_DATABASE_URL") or env.get("DATABASE_URL") or None, providers=[] if error else providers, config_error=error,
         timeout_s=float(env.get("LLM_TIMEOUT_SECONDS") or 45), max_output_tokens=int(env.get("LLM_MAX_OUTPUT_TOKENS") or 900), price_in=number("LLM_PRICE_INPUT_PER_MILLION"), price_out=number("LLM_PRICE_OUTPUT_PER_MILLION"),
     )

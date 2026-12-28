@@ -1,0 +1,65 @@
+# WeatherGPT 4.0: implementation report
+
+State of 28 December 2026. The last section says what is **not** done.
+
+## Result by phase
+
+| Phase | State | Evidence |
+|---|---|---|
+| 1 Audit | Done | [Audit](WEATHERGPT_40_AUDIT.md), [architecture](WEATHERGPT_40_ARCHITECTURE.md), [plan](WEATHERGPT_40_IMPLEMENTATION_PLAN.md), [licences](THIRD_PARTY_LICENSE_AUDIT.md) |
+| 2 Interface | Done | Nine main pages, 8 languages, light and dark, phone and desktop |
+| 3 Language model | Built and tested with a stand-in. **Not yet checked with the real model** | [LLM_INTEGRATION.md](LLM_INTEGRATION.md) |
+| 4 LangGraph | Done, state in PostgreSQL | [AGENTIC_WORKFLOWS.md](AGENTIC_WORKFLOWS.md) |
+| 5 Tools and evidence check | Done, 28 tools | `src/server/agent/tools.ts` |
+| 6 Monitoring | Done | As phase 4 |
+| 7 Training data | Done, real forecasts and measurements | [ML_DATA_PIPELINE.md](ML_DATA_PIPELINE.md) |
+| 8 Trained models | Six models, all passed their gate | [ML_MODEL_EVALUATION.md](ML_MODEL_EVALUATION.md) |
+| 9 Registry and model service | Done | [MODEL_REGISTRY.md](MODEL_REGISTRY.md) |
+| 10 Research on Aurora, GraphCast, GenCast | Done as a study of published forecasts. The models were not run | [research/README.md](../research/README.md) |
+| 11 Knowledge search | Extended and measured. A vector database was not needed: 23 of 24 new questions found by words alone (16 before) | `tests/ai_rag.test.ts` |
+| 12 Deployment | Prepared, not yet live | [DEPLOYMENT_40.md](DEPLOYMENT_40.md) |
+
+## Checks
+
+| Command | Result |
+|---|---|
+| `npm run lint` | No errors |
+| `npm test`, with PostgreSQL and Redis | 169 passed (122 before) |
+| `npm run build` | Succeeds |
+| `npm run test:e2e` (Chromium) | 28 passed (21 before), four of them through the real Python AI service with a stand-in model |
+| `npm run test:ml` | 28 passed (8 before) |
+| `npm run test:ai` | 30 passed (new) |
+| `npm audit --omit=dev` | No known vulnerabilities |
+
+No test was deleted or switched off.
+
+## Set up
+
+```bash
+npm ci && npm run dev                                                        # website and backend, port 3000
+pip install -r ml/requirements.txt && cd ml && uvicorn service:app --port 8001
+pip install -r ai/requirements.txt && cd ai && uvicorn service:app --port 8002
+```
+
+| Backend | AI service |
+|---|---|
+| `ML_INFERENCE_URL=http://localhost:8001` | `AGENT_API_URL=http://localhost:3000/api/v1/internal` |
+| `AI_SERVICE_URL=http://localhost:8002`, `AI_SERVICE_KEY` | The same `AI_SERVICE_KEY`, and `GROQ_API_KEY` or another provider |
+
+Every variable is explained in `.env.example`. Migrations run at start (`npm run migrate` runs them alone); 4.0 adds
+`006_agents.sql`, which only creates tables. Everything at once: `docker compose up -d --build --wait`.
+
+## Known limits
+
+- **Free hosting.** Services sleep after 15 minutes; the first question after a pause can take a minute or more. Checks of
+  watches depend on GitHub's schedule, which may be late. Do not rely on it for safety.
+- **Language model.** The free plan allows about 100 requests a day for all visitors together. After that the rule-based
+  assistant answers and says so.
+- **Database.** Render deletes the free database on 27 January 2027. The code can move to a lasting one with one setting, but that database is not connected yet. Until then agents and chats are not permanent.
+- **Models.** They cover 6 to 60 hours. The heavy rain model is only slightly better than the forecast and gives many false
+  alarms. The 2025 test set was looked at several times; 2022 is the untouched check.
+- **Rules, not models:** heat, travel, outdoor and farm assessments. There is no data on outcomes.
+- Official warnings are connected for India only.
+- The translations were not checked by native speakers.
+- Browser tests ran in Chromium only. No load test and no outside penetration test were made.
+- Non-commercial use only, because of Open-Meteo's free plan, RainViewer and Vercel Hobby. The repository has no licence file.

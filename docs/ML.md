@@ -1,4 +1,6 @@
-# Hazard models
+# Hazard models of version 3.0
+
+Replaced in 4.0 by [forecast-based models](ML_MODEL_EVALUATION.md) and still served for comparison.
 
 Three separate XGBoost classifiers with Platt calibration. The full record, with confusion matrices and calibration
 tables, is `ml/hazards/model_card.json`; the service returns it at `GET /model-card`.

@@ -374,6 +374,7 @@ export const en = {
   privacy2: "The server receives a rounded position to load the weather, and never guesses it from your internet address.",
   privacy3: "Chats and notification rules are kept under an anonymous id and deleted after a while.",
   privacy4: "Speech is turned into text by your browser, which may use its maker's servers.",
+  privacy5: "The assistant sends your question, the place and the weather data to the service that runs the AI model. Do not write anything secret there.",
   forgetPlaces: "Forget all places",
   deleteAll: "Delete all my data",
   deleted: "Deleted.",

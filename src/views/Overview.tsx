@@ -113,7 +113,7 @@ export function Overview({ place, dark, changed, ask, go }: { place: Place; dark
           {alerts.map((a) => <WarningCard key={a.id} alert={a} />)}
           <WarningsState info={d.warningsInfo} count={alerts.length} />
 
-          <div className="grid items-start gap-4 lg:grid-cols-2"><Briefing place={place} ask={ask} /><Recommendations d={d} hours={hours} /></div>
+          <div className="grid items-start gap-4 lg:grid-cols-2"><Briefing place={place} /><Recommendations d={d} hours={hours} /></div>
           <Card title={t("next24")} action={<Button kind="quiet" onClick={() => go("forecast")}>{t("openForecast")}</Button>}>
             {hours.length > 0 ? <HourStrip hours={hours} days={forecast!.daily} offset={offset} /> : <p className="text-sm text-muted">{t("noData")}</p>}
           </Card>
@@ -164,7 +164,7 @@ export function WorldNow() {
 
 /** Written only when the person asks, because the free model answers a limited number of questions a day. */
 const briefings = new Map<string, Outcome>();
-function Briefing({ place, ask }: { place: Place; ask: (q: string) => void }) {
+function Briefing({ place }: { place: Place }) {
   const { t, s } = useApp();
   const id = `${place.fullLabel}|${s.lang}|${new Date().toISOString().slice(0, 13)}`;
   const [state, setState] = useState<{ progress?: Progress; done?: Outcome; error?: string }>({ done: briefings.get(id) });
@@ -180,7 +180,7 @@ function Briefing({ place, ask }: { place: Place; ask: (q: string) => void }) {
     <Card title={t("briefing")}>
       {state.done?.answer ? <AnswerText answer={state.done.answer} /> : state.progress ? <Writing progress={state.progress} /> : (
         <div className="space-y-3"><p className="text-sm text-muted">{state.error ?? t("briefingHint")}</p>
-          <div className="flex flex-wrap gap-2"><Button kind="primary" onClick={() => void write()}><Sparkles className="size-4" aria-hidden />{t(state.error ? "tryAgain" : "writeBriefing")}</Button><Button onClick={() => ask(t("q_rain"))}>{t("q_rain")}</Button></div></div>
+          <div className="flex flex-wrap gap-2"><Button kind="primary" onClick={() => void write()}><Sparkles className="size-4" aria-hidden />{t(state.error ? "tryAgain" : "writeBriefing")}</Button></div></div>
       )}
     </Card>
   );
@@ -190,7 +190,7 @@ function Briefing({ place, ask }: { place: Place; ask: (q: string) => void }) {
 function Recommendations({ d, hours }: { d: WeatherPayload; hours: HourlyForecastPoint[] }) {
   const { t, f } = useApp();
   const list = advice(d, hours);
-  const show = { chance: f.percent, uv: (v: number) => f.num(v), temp: f.temp, aqi: (v: number) => `US AQI ${f.num(v)}`, wind: f.wind, rain: f.rain };
+  const show = { chance: f.percent, uv: (v: number) => `UV ${f.num(v)}`, temp: f.temp, aqi: (v: number) => `US AQI ${f.num(v)}`, wind: f.wind, rain: f.rain };
   return (
     <Card title={t("recommendations")}>
       {hours.length === 0 ? <p className="text-sm text-muted">{t("noData")}</p> : <ul className="space-y-2.5 text-sm" data-testid="recommendations">

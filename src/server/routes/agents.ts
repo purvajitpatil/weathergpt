@@ -73,7 +73,9 @@ export function agentRoutes({ cfg, cache, engine, conversations, store, agents, 
   };
 
   // ── asking ───────────────────────────────────────────────────────────────
-  r.post("/assistant/stream", rateLimit(cache, "chat", Math.min(20, cfg.rateLimitMaxPerWindow), 60_000), handler(async (req, res) => {
+  // New sessions are free, so the limit for one session does not stop one address from using up everybody's free requests.
+  const perAddressAndDay = rateLimit(cache, "llm-day", Math.ceil(cfg.llmDailyRequests / 2), 86_400_000);
+  r.post("/assistant/stream", perAddressAndDay, rateLimit(cache, "chat", Math.min(20, cfg.rateLimitMaxPerWindow), 60_000), handler(async (req, res) => {
     const body = parse(askBody, req.body, "invalid_chat_body");
     const sessionId = needSession(req);
     const earlier = body.conversationId ? await conversations.getConversation(body.conversationId, sessionId) : null;
