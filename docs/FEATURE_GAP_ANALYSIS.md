@@ -29,4 +29,4 @@ where the main part is done.
 | 8 languages, voice | Done | Translations were not checked by native speakers. Some notes from the server stay in English |
 | Notifications, push, quiet hours | Done | Push was tested up to the call to the push service |
 | Offline use | Done | |
-| Deployment files | Done | Images have not been built, and nothing is deployed |
+| Deployment files | Done | Online on Vercel and Render, on free plans with limits |

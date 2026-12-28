@@ -17,7 +17,7 @@ async function main(): Promise<void> {
   for (const detail of validateConfig(cfg)) logger.warn("config_warning", { detail });
 
   db.init(cfg.databaseUrl);
-  await db.runMigrations();
+  await db.start();
 
   const { app, api, alerts, cache, engine } = await buildApp(cfg);
   if (cfg.nodeEnv === "production") serveClient(app, path.join(process.cwd(), "dist", "web"), true);

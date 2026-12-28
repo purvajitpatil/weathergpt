@@ -94,6 +94,22 @@ class Database {
     }
   }
 
+  /**
+   * Brings the schema up to date. A database that cannot be reached must not take the weather down with it: after a few
+   * tries the app starts without one and says that nothing is kept. A migration that fails still stops the start.
+   */
+  async start(tries = 4, waitMs = 5_000): Promise<void> {
+    for (let left = tries; this.pool && !(await this.health()).ok; ) {
+      if (--left > 0) {
+        await new Promise((r) => setTimeout(r, waitMs));
+        continue;
+      }
+      logger.error("Database unreachable: starting without it, nothing will be kept", { error: (await this.health()).detail });
+      await this.close();
+    }
+    await this.runMigrations();
+  }
+
   async runMigrations(): Promise<string[]> {
     if (!this.pool) return [];
     const applied: string[] = [];

@@ -15,11 +15,11 @@ export function systemRoutes({ cfg, alerts, cache, llm, notifications }: RouteDe
   const llmAvailable = () => llm?.isAvailable() ?? false;
 
   r.get("/health", (_req, res) => { res.json({ status: "ok", timestamp: new Date().toISOString() }); });
-  // Not ready when a dependency that was configured does not answer.
+  // Not ready when the database stops answering. If it was already gone at the start, the app runs without it and says so.
   r.get("/ready", handler(async (_req, res) => {
     const reg = getRegistry();
     const [cacheHealth, dbHealth] = await Promise.all([cache.ping(), db.health()]);
-    const databaseOk = !cfg.databaseUrl || dbHealth.ok;
+    const databaseOk = !db.isConnected() || dbHealth.ok;
     res.status(databaseOk ? 200 : 503).json({
       ok: databaseOk, mode: reg.mode, weatherProvider: reg.weather.id, cache: cacheHealth, database: cfg.databaseUrl ? (dbHealth.ok ? "ok" : "down") : "not_configured",
       warningsConfigured: alerts.officialWarningsConfigured, llmAvailable: llmAvailable(),

@@ -17,6 +17,8 @@
 [Project structure](#project-structure) · [Testing](#testing) · [Deployment](#deployment) ·
 [Security and privacy](#security-and-privacy) · [Limits](#known-limits) · [Documents](#documents) · [Licence](#licence-and-credits)
 
+**Open the app: https://weathergpt-azure-mu.vercel.app**
+
 ## Screens
 
 | World map | Rain radar |
@@ -260,7 +262,9 @@ This starts the app, the hazard models, PostgreSQL and Redis. Put a proxy with H
 location only over HTTPS. The host must keep a process running. Other hosts, migrations, backups, rollback and
 monitoring: [Deployment](docs/DEPLOYMENT.md).
 
-There is no public address of this app yet.
+The public app runs on free plans of Vercel (website) and Render (server, database, cache, hazard models). After a quiet
+period the first visit takes about a minute. The free database ends on 27 January 2027; the app then goes on without
+keeping chats and notification rules. The app may not be used commercially on these plans.
 
 ## Security and privacy
 

@@ -14,6 +14,6 @@ State on 2026-12-28, branch `weathergpt-3.0`.
 | 7 Hazard models | Three models with held-out tests, drivers and limits | Retrain yearly |
 | 8 Trips and farming | Both, plus outdoor advice | Review by an agronomist |
 | 9 Notifications and languages | Rules, quiet hours, push, 8 languages, voice | Review by native speakers |
-| 10 Security, tests, deployment | Security review, tests, images, CI, guides | Build the images, deploy, check the running system |
+| 10 Security, tests, deployment | Security review, tests, images, CI, guides | Replace the free database before 27 January 2027 |
 
 The last item is why version 3.0 is not finished by its own acceptance criteria. See FINAL_REPORT.md.

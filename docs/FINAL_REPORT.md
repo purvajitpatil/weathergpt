@@ -1,7 +1,8 @@
 # WeatherGPT 3.0: final report
 
-2026-12-28. Developed on the branch `weathergpt-3.0`. The software is built and tested. **It is not deployed, so by its own acceptance
-criteria version 3.0 is not complete.**
+2026-12-28. Developed on the branch `weathergpt-3.0`. The software is built, tested and online:
+https://weathergpt-azure-mu.vercel.app. **One criterion is only partly met: air quality from measuring stations needs an
+OpenAQ key.**
 
 ## Acceptance test
 
@@ -24,7 +25,7 @@ criteria version 3.0 is not complete.**
 | 15 | Tests pass | Pass | Below |
 | 16 | Production build | Pass | `npm run build` |
 | 17 | Security review documented | Pass | SECURITY_REVIEW.md |
-| 18 | Deployment verified | **Not met** | Nothing is deployed and the images have not been built |
+| 18 | Deployment verified | Pass | Checked on 28 December 2026 on the public address: location, live weather, map, radar, warnings, history, assistant, offline copy, security headers. Free plans have limits, see DEPLOYMENT.md |
 
 ## Tests run
 
@@ -78,8 +79,7 @@ push keys (you create them yourself).
 
 ## Next actions
 
-1. See whether CI passes on `master`. It also builds and starts the images for the first time.
-2. Create PostgreSQL, Redis and the application on a host, with HTTPS, as in DEPLOYMENT.md.
-3. Get a free OpenAQ key and, if wanted, a language model key.
-4. Go through "After each release" in DEPLOYMENT.md on the running address. That settles criterion 18.
-5. Check or remove the backend address in `vercel.json`, and choose a licence.
+1. Get a free OpenAQ key and enter it on Render as `OPENAQ_API_KEY`. That settles criterion 7.
+2. Before 27 January 2027: replace the free database, or accept that chats and notification rules are no longer kept.
+3. If wanted: a language model key, and push keys (you create them yourself).
+4. Choose a licence. Without one, others may not reuse the code.

@@ -43,6 +43,16 @@ Weather services receive the coordinates and the server's address, not the visit
 by the browser directly, so those hosts see the visitor's address. Voice input uses the browser's own service, which may
 send audio to the browser's maker; the app says so.
 
+## Checked on the public site, 28 December 2026
+
+- HTTPS only, with the security headers above on pages and answers. Server files, source maps and settings are not
+  published. Admin and private endpoints answer 401 without a key or session.
+- An invented `X-Forwarded-For` sent through the website does not change who is counted. Somebody who calls the server's own
+  address could invent one, so the address that connects has a second limit of 1,800 requests a minute.
+- Security problems can be reported privately, see `/.well-known/security.txt`.
+- The hosts, Vercel and Render, see visitors' internet addresses, as every web host does.
+- Free plans have no protection by us against a large flood of requests beyond what the hosts provide.
+
 ## Left to the operator
 
 - HTTPS with a certificate, database backups, and rotation of keys.

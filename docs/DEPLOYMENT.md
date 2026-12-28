@@ -1,8 +1,28 @@
 # Deployment
 
-Nothing in this repository is known to be deployed. The images have not been built yet either: the development machine
-had no Docker. What was checked is the same file layout with production packages and settings, started with PostgreSQL and
-Redis. CI builds and starts the images for every pull request and on `master`.
+**The app is online since 28 December 2026: https://weathergpt-azure-mu.vercel.app**
+
+| Part | Host | Set up by |
+|---|---|---|
+| Website | Vercel, Hobby plan | `vercel.json` |
+| Server | Render, free, Singapore: https://weathergpt-api-wrcm.onrender.com | `render.yaml` |
+| Hazard models | Render, free: https://weathergpt-hazards-wrcm.onrender.com, answers only with a key | `render.yaml` |
+| PostgreSQL 16 and cache | Render, free, not reachable from outside | `render.yaml` |
+
+A push to `master` updates everything: Vercel at once, Render after the checks have passed. Render created the secrets
+itself; they are not in the repository.
+
+## Limits of the free plans
+
+- **Sleep.** Render stops a free server after 15 minutes without visitors. The next visitor waits about a minute, and the
+  page says so. While it sleeps, warnings are not checked and no notifications are sent.
+- **The database is deleted.** Render ends a free database after 30 days; this one on **27 January 2027**. Weather,
+  maps and warnings go on without it, but chats and notification rules are lost and new ones are not kept. To go on
+  keeping them, create a new free database, delete the old one and sync the blueprint, or choose a paid plan.
+- **Hours.** Render gives 750 free hours a month for all free services of the account together.
+- **Weather source.** Open-Meteo counts calls per address, and free Render servers share theirs with strangers. It often
+  refuses, and then MET Norway answers. That source gives no chance of rain for most of the world.
+- **Not for business.** Vercel's Hobby plan, RainViewer and the free Open-Meteo service exclude commercial use.
 
 ## What you need
 
@@ -28,9 +48,10 @@ Create a managed PostgreSQL and Redis, one service from `Dockerfile` and, if wan
 `ml/Dockerfile.ml`. Enter the values from `.env.production.example`. Health check: `/api/v1/ready`. `railway.json` holds
 this for Railway.
 
-Interface on another host: serve `dist/` there, send `/api/` to the application, and pass WebSockets if you can; without
-them warnings refresh every few minutes. `vercel.json` does this, but the backend address in it has not been verified.
-**Check it before you use it.**
+Website on another host, as now: publish `dist/web/`, send `/api/` to the server, and name the server's WebSocket address
+in `VITE_REALTIME_URL` when building. `TRUST_PROXY` must be the number of addresses that arrive with a visitor's request;
+the request log shows it as `forwards`. It is 4 for Vercel in front of Render. A test keeps the security headers in
+`vercel.json` equal to the server's.
 
 ## Database
 

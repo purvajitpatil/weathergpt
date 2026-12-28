@@ -1,3 +1,4 @@
+import { db } from "../src/server/db";
 import { describe, it, expect } from "vitest";
 import type { Request } from "express";
 import { connectingAddress } from "../src/server/middleware/http";
@@ -224,5 +225,13 @@ describe("the address behind a second proxy", () => {
     // called directly, honestly and with invented addresses
     expect(from("9.9.9.9, 3.3.3.3, 4.4.4.4", 4)).toBe("9.9.9.9");
     expect(from("1.1.1.1, 1.1.1.2, 9.9.9.9, 3.3.3.3, 4.4.4.4", 4)).toBe("9.9.9.9");
+  });
+});
+
+describe("a database that is gone", () => {
+  it("does not stop the app from starting", async () => {
+    db.init("postgresql://nobody:x@127.0.0.1:1/none");
+    await db.start(2, 1);
+    expect(db.isConnected()).toBe(false);
   });
 });
