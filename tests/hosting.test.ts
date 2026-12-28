@@ -17,6 +17,11 @@ describe("hosting settings", () => {
     expect(protocol).toBe("https:");
     expect(vercel.buildCommand).toContain(`wss://${host}/api/v1/realtime`);
   });
+  it("can start each sleeping service from outside the host, and reaches nothing but its health check", () => {
+    const wake = vercel.rewrites.filter((r: { source: string }) => r.source.startsWith("/wake/"));
+    expect(wake.map((r: { source: string }) => r.source)).toEqual(["/wake/ai", "/wake/models"]);
+    for (const r of wake) expect(r.destination).toMatch(/^https:\/\/weathergpt-[a-z-]+\.onrender\.com\/health$/);
+  });
   it("publishes the website's own folder, not the server's files", () => {
     expect(vercel.outputDirectory).toBe("dist/web");
   });

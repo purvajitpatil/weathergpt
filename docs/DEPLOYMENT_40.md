@@ -21,7 +21,8 @@ once, Render after the checks have passed. Everything runs on free plans.
 
 ## A database that lasts
 
-Render deletes the free database on **27 January 2027**. A free [Neon](https://neon.com/pricing) project does not expire:
+**Connected since 28 December 2026.** Render deletes its own free database on 27 January 2027, which no longer matters. A free
+[Neon](https://neon.com/pricing) project does not expire. How it was done, for a new setup:
 
 1. Copy the **direct** connection string, without `-pooler` in the host name. Leases need a session that stays the same.
 2. Enter it on `weathergpt-api` as `DURABLE_DATABASE_URL`. At the next start the backend creates the tables there and copies
@@ -30,6 +31,15 @@ Render deletes the free database on **27 January 2027**. A free [Neon](https://n
 4. Check `/api/v1/ready` and that an old chat is still there. Keep the old database until then.
 
 To go back, remove the variable. What was written in the meantime stays in the new database.
+
+## Services that sleep
+
+A free service stops after 15 quiet minutes. A request from a browser, Vercel or GitHub starts it again in about half a
+minute. A request from **another Render service does not**: Render answers it with 502 at once. So the backend cannot wake the
+AI and model services. The website does it: `/wake/ai` and `/wake/models` in `vercel.json` lead to their health checks, and
+`src/lib/wake.ts` asks them only when an answer was missing. Change these addresses together with the service names.
+
+Another client of the API has to do the same, or gets `ai_service_unavailable` and predictions marked as unavailable.
 
 ## Free hours
 
@@ -41,6 +51,8 @@ awake**, or the account runs out of hours and everything stops until the next mo
 
 ```bash
 API=https://weathergpt-api-wrcm.onrender.com/api/v1
+curl https://weathergpt-azure-mu.vercel.app/wake/ai       # starts the AI service, up to a minute
+curl https://weathergpt-azure-mu.vercel.app/wake/models   # starts the model service
 curl $API/ready                 # database and cache answer
 curl $API/agents/status         # "configured": true, the model, the last monitoring pass
 curl $API/ml/health             # loaded versions and the forecast run

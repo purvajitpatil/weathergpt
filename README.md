@@ -283,9 +283,8 @@ This starts the app, a worker, the AI service, the model service, PostgreSQL and
 location only over HTTPS. The host must keep a process running. Other hosts, migrations, backups, rollback and
 monitoring: [Deployment](docs/DEPLOYMENT.md) and [what is new in 4.0](docs/DEPLOYMENT_40.md).
 
-The public app runs on free plans of Vercel (website) and Render (server, AI service, models, database, cache). After a quiet
-period the first visit takes about a minute. The free database ends on 27 January 2027; the app then goes on without
-keeping chats and notification rules. The app may not be used commercially on these plans.
+The public app runs on free plans of Vercel (website), Render (server, AI service, models, cache) and Neon (database). After
+a quiet period the first visit takes about a minute. The app may not be used commercially on these plans.
 
 ## Security and privacy
 

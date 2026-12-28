@@ -22,7 +22,7 @@ import { logger } from "../logger";
 import { metricsCollector } from "../metrics";
 import { inspectForPromptInjection } from "../safety/promptGuard";
 import { understand } from "../services/queryUnderstanding";
-import { toLocalIso } from "../utils/localTime";
+import { addDays, toLocalIso } from "../utils/localTime";
 import { AnswerGate, type Issue } from "./answerGate";
 import { describeSpec, draftFrom, wantsMonitoring, type TaskSpec } from "./monitoring";
 import { issueRunToken, type RunClaims } from "./runToken";
@@ -83,6 +83,13 @@ export class RunError extends Error {
 export interface AiStatus { reachable: boolean; configured: boolean; provider?: string; model?: string; durable?: boolean; reason?: string }
 
 const DAY_S = 86_400;
+/** "tomorrow (2026-12-30)": after midnight a model takes the first day in a forecast for tomorrow. */
+export function datedRange(range: QueryUnderstanding["timeRange"], now: number, tz?: string): string | undefined {
+  if (!range) return undefined;
+  const today = toLocalIso(now, tz).slice(0, 10);
+  const day = ["tomorrow", "tomorrow_evening"].includes(range.bucket) ? addDays(today, 1) : ["today", "tonight", "evening"].includes(range.bucket) ? today : undefined;
+  return day ? `${range.label} (${day})` : range.label;
+}
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const untilMidnight = () => Math.ceil((Date.parse(`${utcDay()}T00:00:00Z`) + DAY_S * 1000 - Date.now()) / 1000);
 
@@ -198,6 +205,8 @@ export class AgentRuns {
     }
     if (!res.ok || !res.body) {
       const e = ((await res.json().catch(() => ({}))) as { detail?: { code?: string; message?: string } }).detail;
+      // The free host itself answers 502 or 503 for a service that sleeps. Our service always says why.
+      if (!e && [502, 503, 504].includes(res.status)) return fail("ai_service_unavailable", "The AI service is asleep and has to be started first. Please try again in a minute.");
       return fail(e?.code ?? "ai_service_error", e?.message ?? "The AI service refused the request.");
     }
     try {
@@ -312,7 +321,7 @@ export class AgentRuns {
     const draft = monitoring ? draftFrom(run.query, tz, now) : undefined;
     const names = spec.tools.filter((t) => run.scopes.includes("tasks:write") || !t.includes("monitoring"));
     return {
-      status: "ok", language: lang, specialist, specialist_label: spec.label, instructions: spec.instructions, intent: u.intent, time_range: u.timeRange?.label,
+      status: "ok", language: lang, specialist, specialist_label: spec.label, instructions: spec.instructions, intent: u.intent, time_range: datedRange(u.timeRange, now, tz),
       place: run.place && { name: run.place.name, state: run.place.state, country: run.place.country, timezone: tz }, local_time: toLocalIso(now, tz), utc_time: new Date(now).toISOString(),
       units: { temperature: run.units?.temperature ?? "C", wind: run.units?.wind ?? "kmh" }, interests: profile?.activities?.slice(0, 5) ?? [],
       tools: toolSchemas(names), plan: monitoring ? [] : spec.plan(u, run.query),

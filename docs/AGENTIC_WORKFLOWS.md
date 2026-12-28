@@ -51,7 +51,7 @@ Conditions: chance of rain, rain per hour, temperature, feels-like temperature, 
 | Setup | Who checks |
 |---|---|
 | Docker Compose | The `worker` container, all the time |
-| Free hosting | `.github/workflows/schedule.yml` wakes the server at 7 and 37 minutes past the hour and calls the tick. It proves itself with a token signed by GitHub, so no secret is stored |
+| Free hosting | `.github/workflows/schedule.yml` wakes the server at 13 and 43 minutes past the hour and calls the tick. It proves itself with a token signed by GitHub, so no secret is stored |
 
 GitHub may start a schedule late and switches it off after 60 days without activity in the repository. On free hosting this
 is a convenience and **not a service for safety decisions**. It keeps its state only as long as its database exists.

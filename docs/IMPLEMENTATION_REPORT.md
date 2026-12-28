@@ -17,16 +17,16 @@ State of 28 December 2026. The last section says what is **not** done.
 | 9 Registry and model service | Done | [MODEL_REGISTRY.md](MODEL_REGISTRY.md) |
 | 10 Research on Aurora, GraphCast, GenCast | Done as a study of published forecasts. The models were not run | [research/README.md](../research/README.md) |
 | 11 Knowledge search | Extended and measured. A vector database was not needed: 23 of 24 new questions found by words alone (16 before) | `tests/ai_rag.test.ts` |
-| 12 Deployment | Live since 28 December 2026. The lasting database is not connected yet | [DEPLOYMENT_40.md](DEPLOYMENT_40.md) |
+| 12 Deployment | Live since 28 December 2026, with a database that does not expire (Neon) | [DEPLOYMENT_40.md](DEPLOYMENT_40.md) |
 
 ## Checks
 
 | Command | Result |
 |---|---|
 | `npm run lint` | No errors |
-| `npm test`, with PostgreSQL and Redis | 181 passed (122 before) |
+| `npm test`, with PostgreSQL and Redis | 188 passed (122 before) |
 | `npm run build` | Succeeds |
-| `npm run test:e2e` (Chromium) | 28 passed (21 before), four of them through the real Python AI service with a stand-in model |
+| `npm run test:e2e` (Chromium) | 33 passed (21 before), four of them through the real Python AI service with a stand-in model |
 | `npm run test:ml` | 28 passed (8 before) |
 | `npm run test:ai` | 30 passed (new) |
 | `npm audit --omit=dev` | No known vulnerabilities |
@@ -41,11 +41,17 @@ No test was deleted or switched off.
 | A watch asked for in a sentence | Proposed with exact terms, started after approval, checked against a fresh forecast. Another session could not touch it |
 | Trained models | All six loaded, predictions from the GFS run of the same day |
 | GitHub schedule | Started by hand, accepted by its signed token, warnings, rules and watches checked |
+| Move to Neon | Tables created on PostgreSQL 18 and the old chats, runs and watches copied; an earlier chat and a running watch were still there |
 | Private endpoints without a key or session | Refused with 401 |
 | Open-Meteo | Refused our server's shared address. MET Norway answered, so the comparison of forecast models was unavailable |
 
-The live test found four mistakes, now fixed: "Pune goes above" was read as a place, trip times were given to the model in
-UTC, a rain amount was shown as a chance of rain, and rain questions did not ask our own rain model.
+The live test found mistakes, now fixed:
+
+- "Pune goes above" was read as a place, and trip times were given to the model in UTC.
+- A rain amount was shown as a chance of rain, and rain questions did not ask our own rain model.
+- Shortly after midnight in India the model could give the wrong date for "tomorrow".
+- After 15 quiet minutes the assistant and the trained models did not wake up. Render does not start a sleeping free service
+  for a request from another Render service. The website now starts them from outside ([how](DEPLOYMENT_40.md#services-that-sleep)).
 
 ## Set up
 
@@ -66,10 +72,11 @@ Every variable is explained in `.env.example`. Migrations run at start (`npm run
 ## Known limits
 
 - **Free hosting.** Services sleep after 15 minutes; the first question after a pause can take a minute or more. Checks of
-  watches depend on GitHub's schedule, which may be late. Do not rely on it for safety.
+  watches depend on GitHub's schedule. **In its first three hours GitHub did not start it once**, so a watch was checked on
+  time while somebody was on the site, and not at all while nobody was. Do not rely on it for safety.
 - **Language model.** The free plan allows about 100 requests a day for all visitors together. After that the rule-based
   assistant answers and says so.
-- **Database.** Render deletes the free database on 27 January 2027. The code can move to a lasting one with one setting, but that database is not connected yet. Until then agents and chats are not permanent.
+- **Database.** Neon's free plan holds 1 GB and makes no backups of its own beyond a short history. Export what must not be lost.
 - **Models.** They cover 6 to 60 hours. The heavy rain model is only slightly better than the forecast and gives many false
   alarms. The 2025 test set was looked at several times; 2022 is the untouched check.
 - **Rules, not models:** heat, travel, outdoor and farm assessments. There is no data on outcomes.

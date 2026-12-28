@@ -13,6 +13,7 @@ import { AnswerGate } from "../src/server/agent/answerGate";
 import { draftFrom, evaluate, news, nextState, readSpec, wantsMonitoring, type TaskSpec } from "../src/server/agent/monitoring";
 import { issueRunToken, verifyRunToken } from "../src/server/agent/runToken";
 import { SPECIALISTS, specialistFor } from "../src/server/agent/specialists";
+import { datedRange } from "../src/server/agent/runs";
 import { AgentStore, MAX_TASKS, TooManyTasks } from "../src/server/agent/taskStore";
 import { AGENT_TOOLS, toolSchemas, type AgentToolRun } from "../src/server/agent/tools";
 import { MonitoringWorker } from "../src/server/agent/worker";
@@ -29,8 +30,11 @@ const HOUR = 3_600_000;
 type Script = (call: (path: string, body?: unknown) => Promise<any>, send: (e: unknown) => void, body: any) => Promise<void>;
 let script: Script;
 let resumed: any[] = [];
+let asleep = false;
 const readBody = (req: IncomingMessage) => new Promise<any>((ok) => { let s = ""; req.on("data", (c) => (s += c)); req.on("end", () => ok(s ? JSON.parse(s) : null)); });
 const ai: Server = createServer(async (req, res) => {
+  // What the free host answers for a service that sleeps.
+  if (asleep) return void res.writeHead(502, { "Content-Type": "text/html" }).end("<html>Bad Gateway</html>");
   if (req.url === "/health") return void res.end(JSON.stringify({ llm: { configured: true, provider: "groq", model: "openai/gpt-oss-120b" }, checkpoints: "postgres" }));
   const body = await readBody(req);
   if (req.headers["x-service-key"] !== KEY) return void res.writeHead(401).end("{}");
@@ -242,6 +246,14 @@ describe("tasks made by hand", () => {
     expect((await request("DELETE", `/agents/tasks/${id}`, undefined, token)).status).toBe(200);
   });
 
+  it("tells a sleeping AI service from one that refuses", async () => {
+    asleep = true;
+    try {
+      const r = await ask("Will it rain today?");
+      expect(r.events.at(-1)).toMatchObject({ type: "error", code: "ai_service_unavailable" });
+    } finally { asleep = false; }
+  });
+
   it("refuses impossible tasks", async () => {
     for (const bad of [spec({ conditions: [] }), spec({ conditions: [{ metric: "rain_probability", comparison: "at_least", value: 140 }] }), spec({ window: { type: "between", from: "2020-01-01T00:00", to: "2020-01-02T00:00" } }), { ...spec(), intervalMinutes: 1 }]) {
       expect((await request("POST", "/agents/tasks", { spec: bad }, token)).status).toBe(400);
@@ -400,6 +412,15 @@ describe("the answer gate", () => {
     expect(pass("Expect 41 degrees. Chance of rain is 90 percent. कल 41 डिग्री। It is 24 degrees.", [weather]).out.trim()).toBe("It is 24 degrees.");
     expect(pass("It is completely safe to swim. It is 24 °C.", [weather]).types).toEqual(["fabricated_certainty"]);
     expect(pass("An official red warning has been issued for the city.", [weather]).types).toEqual(["invented_warning"]);
+  });
+  it("leaves out our own names of codes", () => {
+    expect(pass("The rain model (ml_derived_risk) says it is 24.3 °C (warm).", [weather]).out).toBe("The rain model says it is 24.3 °C (warm).");
+  });
+  it("names the date that is meant, by the clock of the place", () => {
+    const afterMidnight = Date.parse("2026-12-28T20:49:00Z"); // 02:19 on the 29th in India
+    expect(datedRange({ bucket: "tomorrow", label: "tomorrow" }, afterMidnight, "Asia/Kolkata")).toBe("tomorrow (2026-12-30)");
+    expect(datedRange({ bucket: "tonight", label: "tonight" }, afterMidnight, "Asia/Kolkata")).toBe("tonight (2026-12-29)");
+    expect(datedRange({ bucket: "week", label: "over the next days" }, afterMidnight, "Asia/Kolkata")).toBe("over the next days");
   });
   it("adds an active severe warning that the model left out", () => {
     const { out, types } = pass("It is 24.3 °C.", [weather, run("get_weather_warnings", { alerts: [{ title: "Cyclone warning for the coast", severity: "red", authority: "IMD" }] })]);

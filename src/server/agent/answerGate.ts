@@ -13,6 +13,8 @@ type Warning = { title: string; severity: string; authority?: string; source?: s
 
 /** The marks after the full stop belong to the sentence: "**Take care.** Next one." */
 const END = /[.!?।॥][*_"'”’)\]]*(?=\s)|\n/g;
+/** Our own names of fields and codes, such as "(ml_derived_risk)", mean nothing to a reader. */
+const CODE_IN_BRACKETS = /\s*\(\s*[`"“]?[a-z]+(?:_[a-z]+)+[`"”]?\s*\)/g;
 const MAX_CHARS = 4_000;
 
 export class AnswerGate {
@@ -41,7 +43,8 @@ export class AnswerGate {
     return out;
   }
 
-  private check(sentence: string): string {
+  private check(raw: string): string {
+    const sentence = raw.replace(CODE_IN_BRACKETS, "");
     if (!sentence.trim()) { if (this.text) this.text += sentence; return this.text ? sentence : ""; }
     if (this.text.length + sentence.length > MAX_CHARS) { this.issue("too_long", "The answer was cut."); return ""; }
     const bad = ungroundedNumbers(sentence, this.evidence(), this.query);

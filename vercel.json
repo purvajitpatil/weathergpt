@@ -8,6 +8,14 @@
     {
       "source": "/api/:path*",
       "destination": "https://weathergpt-api-wrcm.onrender.com/api/:path*"
+    },
+    {
+      "source": "/wake/ai",
+      "destination": "https://weathergpt-ai-wrcm.onrender.com/health"
+    },
+    {
+      "source": "/wake/models",
+      "destination": "https://weathergpt-hazards-wrcm.onrender.com/health"
     }
   ],
   "headers": [
@@ -50,7 +58,7 @@
       ]
     },
     {
-      "source": "/api/(.*)",
+      "source": "/(api|wake)/(.*)",
       "headers": [
         {
           "key": "x-vercel-enable-rewrite-caching",
