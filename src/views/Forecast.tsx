@@ -14,7 +14,7 @@ export function Forecast({ place }: { place: Place }) {
   const [span, setSpan] = useState<"24" | "48" | "168">("48");
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-xl font-semibold">{t("forecast")} · {place.name}</h1><Status state={weather.data?.componentStatus.forecast} savedAt={weather.savedAt} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("forecast")} · {place.name}</h1><Status state={weather.data?.componentStatus.forecast} savedAt={weather.savedAt} /></div>
       <Loader from={weather}>{(d) => {
         const fc = d.forecast;
         const hours = upcoming(d).slice(0, Number(span));

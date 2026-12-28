@@ -1,25 +1,39 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
+@import "@fontsource-variable/figtree";
 
 :root {
   color-scheme: light;
-  --page: #f5f5f7; --surface: #ffffff; --raised: #f0f1f4; --ink: #191919; --muted: #5f6168; --line: rgba(11, 11, 11, 0.1);
-  --accent: #1b64be; --accent-soft: #e6f0fd; --on-accent: #ffffff;
-  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --grid: #e7e7e7; --axis: #c2c2c2;
-  --cool: #519ced; --warm: #f47230;
-  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --critical-soft: #fdecec; --warning-soft: #fff6e0;
+  --page: #f2f2ef; --surface: #ffffff; --raised: #e9e9e4; --ink: #14191d; --muted: #596066; --line: rgba(20, 25, 29, 0.12);
+  --accent: #1a4fd6; --accent-soft: #e4ebfd; --on-accent: #ffffff;
+  --series-1: #1f6fe0; --series-2: #ee6a26; --series-3: #00a583; --series-4: #e09a00; --grid: #e6e6e2; --axis: #bfc1c1;
+  --sun: #ffb81f; --moon: #8a93b8; --cloud: #b4c0ca; --cloud-2: #8f9eab; --drop: #2b7de9; --flake: #6fb4ea;
+  --good: #0a9a35; --warning: #f2ab0c; --serious: #ee7a3c; --critical: #d6333a; --critical-soft: #fdeaea; --warning-soft: #fff3d6;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0b0b0c; --surface: #191919; --raised: #242426; --ink: #efefef; --muted: #a3a5ab; --line: rgba(255, 255, 255, 0.1);
-  --accent: #6aabf1; --accent-soft: #16283d; --on-accent: #0b0b0b;
-  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --grid: #303030; --axis: #474747;
-  --cool: #338ced; --warm: #e76624;
-  --critical-soft: #3a1c1c; --warning-soft: #352a12;
+  --page: #0c1013; --surface: #171d21; --raised: #232b30; --ink: #eef2f3; --muted: #a2acb2; --line: rgba(255, 255, 255, 0.12);
+  --accent: #86b0ff; --accent-soft: #1b2c4f; --on-accent: #0a1020;
+  --series-1: #4a96f5; --series-2: #f07a38; --series-3: #14b795; --series-4: #dc9a1e; --grid: #2b3338; --axis: #47525a;
+  --sun: #ffc53d; --moon: #cfd6ee; --cloud: #93a3b0; --cloud-2: #6c7c89; --drop: #5ba6ff; --flake: #b5dbf8;
+  --critical-soft: #3d1b1e; --warning-soft: #37290e;
+}
+/* A light or dark control that stands on the sky keeps the colours of the page. */
+:root .on-page { --ink: #14191d; --muted: #596066; --line: rgba(20, 25, 29, 0.12); --raised: #e9e9e4; --accent: #1a4fd6; color: var(--ink); }
+:root[data-theme="dark"] .on-page { --ink: #eef2f3; --muted: #a2acb2; --line: rgba(255, 255, 255, 0.12); --raised: #232b30; --accent: #86b0ff; }
+@media (width < 64rem) {
+  :root[data-sky] main { padding-top: 0; }
+  :root[data-sky] .app-bar { background: var(--bar); --ink: #ffffff; --raised: rgba(255, 255, 255, 0.18); color: var(--ink); }
+}
+/* Everything that is written on the painted sky. */
+.on-sky {
+  --ink: #ffffff; --muted: rgba(255, 255, 255, 0.84); --line: rgba(255, 255, 255, 0.24); --raised: rgba(255, 255, 255, 0.18);
+  --series-1: #a9d3ff; --sun: #ffd23f; --moon: #f3efdd; --cloud: #e9f0f5; --cloud-2: #bccbd6; --drop: #8fc6ff; --flake: #ffffff; --good: #6ee787; --accent: #ffffff;
+  color: var(--ink);
 }
 
 @theme inline {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", "Noto Sans Gujarati", "Noto Sans Kannada", sans-serif;
+  --font-sans: "Figtree Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", "Noto Sans Gujarati", "Noto Sans Kannada", sans-serif;
   --color-page: var(--page); --color-surface: var(--surface); --color-raised: var(--raised); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line);
   --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-on-accent: var(--on-accent);
   --color-good: var(--good); --color-warning: var(--warning); --color-serious: var(--serious); --color-critical: var(--critical);
@@ -32,6 +46,7 @@
   button:disabled { cursor: default; opacity: 0.5; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   h1, h2, h3 { text-wrap: balance; }
+  main table, .tabular-nums { font-variant-numeric: tabular-nums; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
@@ -43,3 +58,27 @@
 [data-theme="dark"] .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
 [data-theme="dark"] .maplibregl-ctrl-attrib { background: rgba(20, 20, 20, 0.8); color: var(--muted); }
 [data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--muted); }
+
+/* The moving parts of the sky. Only transform and opacity change, so the phone moves finished layers and draws nothing again. */
+@keyframes sky-drift { from { transform: translateX(-2.5%); } to { transform: translateX(5%); } }
+@keyframes sky-turn { to { transform: rotate(360deg); } }
+@keyframes sky-fall { to { transform: translate(-22px, 160px); } }
+@keyframes sky-snow { to { transform: translate(0, 160px); } }
+@keyframes sky-flash { 0%, 91%, 94%, 100% { opacity: 0; } 92%, 95%, 97% { opacity: 1; } }
+@keyframes sheet-up { from { transform: translateY(48px); } }
+.sky-drift { animation: sky-drift 30s ease-in-out infinite alternate; }
+.sky-turn { animation: sky-turn 8s linear infinite; }
+.sky-rain { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='160' stroke='%23fff' stroke-width='1.3' stroke-linecap='round' stroke-opacity='.42'%3E%3Cpath d='M20 10l-3 22M62 34l-3 22M96 4l-3 22M38 78l-3 22M82 92l-3 22M12 118l-3 22M58 130l-3 22'/%3E%3C/svg%3E"); animation: sky-fall 0.75s linear infinite; }
+.sky-snow { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='160' fill='%23fff'%3E%3Ccircle cx='16' cy='20' r='2.4'/%3E%3Ccircle cx='70' cy='44' r='3'/%3E%3Ccircle cx='104' cy='12' r='1.8'/%3E%3Ccircle cx='40' cy='88' r='2'/%3E%3Ccircle cx='92' cy='110' r='2.4'/%3E%3Ccircle cx='22' cy='136' r='3'/%3E%3C/svg%3E"); animation: sky-snow 7s linear infinite; }
+.sky-flash { animation: sky-flash 7s linear infinite; }
+.sky-still * { animation: none !important; }
+.sky-still .sky-flash { opacity: 1; }
+/* A spring that overshoots a little and settles. */
+:root { --spring: linear(0, 0.24 9%, 0.72 22%, 0.98 33%, 1.05 42%, 1.06 48%, 1.02 62%, 1 78%, 1); }
+.sheet-up { animation: sheet-up 0.42s var(--spring); }
+.press { transition: transform 0.35s var(--spring); }
+.press:active { transform: scale(0.95); transition-duration: 0.08s; }
+@media (prefers-reduced-motion: reduce) {
+  .sky-drift, .sky-turn, .sky-rain, .sky-snow, .sky-flash { animation: none !important; }
+  .sky-flash { opacity: 1; }
+}

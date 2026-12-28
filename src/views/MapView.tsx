@@ -90,7 +90,7 @@ export function MapView({ place, start, dark, ask, go, compare }: { place: Place
   const state = isGrid(layer) ? grid.data?.dataStatus : layer === "radar" ? tiles.data?.radar.dataStatus : layer === "satellite" ? (picture?.dataStatus === "LIVE" && (picture.ageHours ?? 99) > 1 ? undefined : picture?.dataStatus) : layer === "events" ? events.data?.dataStatus : layer === "warnings" && outlines.data ? "LIVE" : undefined;
 
   return (
-    <div className="relative h-[calc(100dvh-8.5rem)] min-h-[26rem] overflow-hidden rounded-3xl border border-line bg-raised lg:h-[calc(100dvh-6rem)]">
+    <div className="relative h-[calc(100dvh-10rem)] min-h-[26rem] overflow-hidden rounded-3xl border border-line bg-raised lg:h-[calc(100dvh-6rem)]">
       {failed ? <div className="p-6 pt-20"><Notice kind="warning">{t("mapFailed")}</Notice></div> : (
         <Suspense fallback={<div className="p-6 pt-20"><Spinner label={t("loading")} /></div>}>
           <WorldMap label={t("map")} dark={dark} center={center} globe={globe} tiles={overlay} points={points} outlines={active} events={layer === "events" ? events.data?.events : undefined} places={saved} selected={pick}

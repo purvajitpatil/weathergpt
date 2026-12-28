@@ -9,12 +9,12 @@ export const stillActive = (a: Alert) => Date.parse(a.expiresAt) > Date.now();
 export function WarningCard({ alert: a, open = false }: { alert: Alert; open?: boolean }) {
   const { t, f } = useApp();
   return (
-    <details open={open} data-testid="warning" className="group rounded-2xl border border-line bg-surface">
-      <summary className="flex cursor-pointer list-none items-start gap-3 p-4">
-        <TriangleAlert className="mt-0.5 size-5 shrink-0" style={{ color: severityColour[a.severity] }} aria-hidden />
+    <details open={open} data-testid="warning" className="group overflow-hidden rounded-3xl bg-surface">
+      <summary className="flex cursor-pointer list-none items-center gap-4 p-4 sm:p-5">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl text-[#14191d]" style={{ background: severityColour[a.severity] }}><TriangleAlert className="size-6" aria-hidden /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-medium text-muted">{t(a.provenance.isDemo ? "demoWarning" : "officialWarning")} · {t(`severity_${a.severity}`)}</span>
-          <span className="block break-words text-sm font-medium group-[:not([open])]:line-clamp-2">{a.title}</span>
+          <span className="block break-words text-base font-semibold group-[:not([open])]:line-clamp-2">{a.title}</span>
           <span className="block text-xs text-muted">{a.authority ?? a.source} · {t("until")} {f.moment(a.expiresAt)}</span>
         </span>
       </summary>
@@ -39,6 +39,6 @@ export function WarningCard({ alert: a, open = false }: { alert: Alert; open?: b
 export function WarningsState({ info, count }: { info: WarningsInfo; count: number }) {
   const { t, f } = useApp();
   const covered = info.coversLocation !== false;
-  if (info.status === "checked" && covered) return count > 0 ? null : <Notice kind="good">{t("noWarnings")} {info.checkedAt && <span className="text-muted">({t("checked")} {f.ago(info.checkedAt)})</span>}</Notice>;
-  return <Notice>{t(!covered || info.status === "not_configured" ? "warningsNotCovered" : "warningsUnknown")} <strong className="font-medium">{t("notAllClear")}</strong></Notice>;
+  if (info.status === "checked" && covered) return count > 0 ? null : <Notice kind="good" plain>{t("noWarnings")} {info.checkedAt && <span className="text-muted">({t("checked")} {f.ago(info.checkedAt)})</span>}</Notice>;
+  return <Notice plain>{t(!covered || info.status === "not_configured" ? "warningsNotCovered" : "warningsUnknown")} <strong className="font-medium">{t("notAllClear")}</strong></Notice>;
 }

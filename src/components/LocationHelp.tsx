@@ -1,4 +1,5 @@
-import { LocateFixed } from "lucide-react";
+import { useSkyBar } from "../lib/hooks";
+import { colours, phaseOf, sceneOf, Sky } from "./Sky";
 import type { DevicePlace } from "../lib/usePlace";
 import { Button, Notice, useApp } from "./ui";
 import { PlaceSearch } from "./PlaceSearch";
@@ -28,16 +29,20 @@ export function DeviceNotice({ device }: { device: DevicePlace }) {
 export function LocationPrompt({ device }: { device: DevicePlace }) {
   const { t } = useApp();
   const [search, setSearch] = useState(false);
+  // The visitor's own time of day. Nothing is said about the weather yet.
+  const scene = sceneOf(null, phaseOf(new Date().toLocaleString("sv-SE").replace(" ", "T")));
+  useSkyBar(colours(scene)[0]);
   return (
-    <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-5 rounded-3xl border border-line bg-surface px-6 py-10 text-center">
-      <span className="grid size-14 place-items-center rounded-full bg-accent-soft text-accent"><LocateFixed className="size-7" aria-hidden /></span>
-      <div><h1 className="text-xl font-semibold">{t("enableLocation")}</h1><p className="mt-2 text-sm text-muted">{t("locationPrivacy")}</p></div>
-      <div className="flex w-full flex-wrap justify-center gap-2">
-        <Button kind="primary" disabled={device.state.step === "asking"} onClick={() => void device.ask()}>{t(device.state.step === "asking" ? "locating" : "useMyLocation")}</Button>
-        <Button onClick={() => setSearch(true)}>{t("searchManually")}</Button>
+    <section className="-mx-4 sm:-mx-6 lg:mx-0">
+      <Sky scene={scene} wind={18} className="min-h-[34rem] rounded-b-[2rem] px-5 pt-8 sm:px-8 lg:min-h-[32rem] lg:rounded-[2rem] lg:px-12 lg:pt-14">
+      <div><h1 className="max-w-xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">{t("enableLocation")}</h1><p className="mt-3 max-w-md text-[15px] text-muted">{t("locationPrivacy")}</p></div>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button kind="primary" className="min-h-12 !bg-[#ffd23f] px-6 !text-[#14191d]" disabled={device.state.step === "asking"} onClick={() => void device.ask()}>{t(device.state.step === "asking" ? "locating" : "useMyLocation")}</Button>
+        <Button className="min-h-12 px-6 on-page" onClick={() => setSearch(true)}>{t("searchManually")}</Button>
       </div>
-      {search && <div className="w-full text-left"><PlaceSearch autoFocus onPick={choosePlace} /></div>}
-      <div className="w-full text-left"><DeviceNotice device={device} /></div>
+      {search && <div className="on-page mt-4 max-w-lg"><PlaceSearch autoFocus onPick={choosePlace} /></div>}
+      <div className="on-page mt-4 max-w-lg"><DeviceNotice device={device} /></div>
+      </Sky>
     </section>
   );
 }

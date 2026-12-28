@@ -56,8 +56,8 @@ export function PlaceSearch({ onPick, onDevice, autoFocus, placeholder, value = 
   };
 
   return (
-    <div ref={box} className="relative w-full">
-      <div className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-1 focus-within:ring-2 focus-within:ring-accent">
+    <div ref={box} className="on-page relative w-full">
+      <div className="flex on-page min-h-12 items-center gap-2 rounded-full border border-line bg-surface pl-4 pr-1 focus-within:ring-2 focus-within:ring-accent">
         {waiting ? <LoaderCircle className="size-4 shrink-0 animate-spin text-muted" aria-hidden /> : <Search className="size-4 shrink-0 text-muted" aria-hidden />}
         <input role="combobox" aria-expanded={open} aria-controls={`${id}l`} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${id}${active}` : undefined}
           aria-label={placeholder ?? t("searchPlaces")} placeholder={placeholder ?? t("searchPlaces")} value={text} autoFocus={autoFocus} autoComplete="off" spellCheck={false} enterKeyHint="search"

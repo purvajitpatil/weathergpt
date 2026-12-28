@@ -19,7 +19,7 @@ function PlaceRow({ place, turn, open }: { place: Place; turn: number; open: () 
   const alerts = weather.data?.alerts.filter(stillActive).length ?? 0;
   const main = samePlace(place, s.defaultPlace);
   return (
-    <li className="rounded-2xl border border-line bg-surface p-4">
+    <li className="rounded-3xl bg-surface p-5">
       <button type="button" onClick={open} className="flex min-h-12 w-full items-center gap-4 text-left">
         <WeatherIcon code={c?.weatherCode} night={c?.isDay === false} className="size-9 shrink-0" />
         <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 font-medium"><span className="truncate">{place.name}</span>{main && <House className="size-3.5 shrink-0 text-accent" aria-label={t("isDefault")} />}</span>
@@ -38,7 +38,7 @@ export function Places({ go }: { go: (v: string) => void }) {
   const { t, s } = useApp();
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("savedPlaces")}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("savedPlaces")}</h1>
       <Card><PlaceSearch placeholder={t("addPlace")} onPick={(p) => { if (!s.saved.some((x) => samePlace(x, p))) toggleSaved(p); }} /></Card>
       {s.saved.length === 0 ? <p className="text-sm text-muted">{t("nothingSaved")}</p>
         : <ul className="grid gap-3 sm:grid-cols-2">{s.saved.map((p, i) => <PlaceRow key={p.fullLabel} place={p} turn={i} open={() => { choosePlace(p); go("overview"); }} />)}</ul>}

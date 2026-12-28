@@ -16,6 +16,7 @@ RainViewer and Vercel Hobby.
 | xgboost, eccodes, eccodeslib | Apache-2.0 | Models, reading GRIB |
 | scikit-learn, pandas, numpy | BSD-3-Clause | Training and evaluation |
 | jose (npm) | MIT | Checks the identity token of the schedule |
+| @fontsource-variable/figtree (npm) | OFL-1.1 | The font Figtree, served from our own site |
 
 The libraries of 3.0 are listed in [OPEN_SOURCE_RESEARCH.md](OPEN_SOURCE_RESEARCH.md).
 

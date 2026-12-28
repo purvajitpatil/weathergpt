@@ -1,11 +1,12 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, CloudOff, Cloud, CloudDrizzle, CloudFog, CloudHail, CloudLightning, CloudMoon, CloudRain, CloudRainWind, CloudSnow, CloudSun, LoaderCircle, Moon, RefreshCw, Snowflake, Sun, type LucideIcon } from "lucide-react";
-import { conditionOf, type Condition } from "../../shared/i18n/conditions";
+import { CircleAlert, CircleCheck, CloudOff, LoaderCircle, RefreshCw } from "lucide-react";
 import { useSettings } from "../lib/store";
 import { formatter } from "../lib/format";
 import { translator, useLanguageVersion } from "../lib/i18n";
 import type { Loaded } from "../lib/useApi";
 import type { DataStatus } from "../lib/types";
+
+export { WeatherIcon } from "./WeatherIcon";
 
 export function useApp() {
   const s = useSettings();
@@ -14,10 +15,10 @@ export function useApp() {
 }
 
 export const Card = ({ title, action, children, className = "", id }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string; id?: string }) => (
-  <section id={id} className={`rounded-2xl border border-line bg-surface p-4 sm:p-5 ${className}`}>
+  <section id={id} className={`rounded-3xl bg-surface p-5 sm:p-6 ${className}`}>
     {(title || action) && (
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        {title && <h2 className="text-sm font-semibold text-muted">{title}</h2>}
+        {title && <h2 className="text-lg font-semibold tracking-tight">{title}</h2>}
         {action}
       </div>
     )}
@@ -27,7 +28,7 @@ export const Card = ({ title, action, children, className = "", id }: { title?: 
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "plain" | "quiet" };
 export const Button = ({ kind = "plain", className = "", ...p }: ButtonProps) => (
-  <button type="button" {...p} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition-colors ${
+  <button type="button" {...p} className={`press inline-flex min-h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium ${
     kind === "primary" ? "bg-accent text-on-accent hover:opacity-90" : kind === "plain" ? "border border-line bg-surface hover:bg-raised" : "text-accent hover:bg-raised"} ${className}`} />
 );
 export const IconButton = ({ label, className = "", ...p }: Omit<ButtonProps, "kind"> & { label: string }) => (
@@ -82,15 +83,15 @@ export const Spinner = ({ label }: { label: string }) => (
   <div role="status" className="flex items-center gap-2 py-6 text-sm text-muted"><LoaderCircle className="size-4 animate-spin" aria-hidden />{label}</div>
 );
 
-/** Shows the loading, failed or empty state, and the content once there is some. */
 /** A server on a free plan sleeps when nobody visits, so the first answer can take a minute. */
-function Waiting() {
+export function Waiting() {
   const { t } = useApp();
   const [long, setLong] = useState(false);
   useEffect(() => { const timer = setTimeout(() => setLong(true), 6_000); return () => clearTimeout(timer); }, []);
   return <Spinner label={t(long ? "wakingUp" : "loading")} />;
 }
 
+/** Shows the loading, failed or empty state, and the content once there is some. */
 export function Loader<T>({ from, children }: { from: Loaded<T>; children: (data: T) => ReactNode }) {
   const { t } = useApp();
   if (from.data !== undefined) return <>{children(from.data)}</>;
@@ -105,26 +106,15 @@ export function Loader<T>({ from, children }: { from: Loaded<T>; children: (data
   );
 }
 
-export const Notice = ({ kind = "info", children }: { kind?: "info" | "warning" | "critical" | "good"; children: ReactNode }) => {
+export const Notice = ({ kind = "info", plain, children }: { kind?: "info" | "warning" | "critical" | "good"; plain?: boolean; children: ReactNode }) => {
   const Icon = kind === "good" ? CircleCheck : CircleAlert;
   return (
-    <div className={`flex items-start gap-2 rounded-xl p-3 text-sm ${kind === "critical" ? "bg-critical-soft" : kind === "warning" ? "bg-warning-soft" : "bg-raised"}`}>
+    <div className={`flex items-start gap-2 rounded-2xl p-4 text-sm ${plain ? "bg-surface" : kind === "critical" ? "bg-critical-soft" : kind === "warning" ? "bg-warning-soft" : "bg-raised"}`}>
       <Icon className="mt-0.5 size-4 shrink-0" style={{ color: { info: "var(--muted)", warning: "var(--serious)", critical: "var(--critical)", good: "var(--good)" }[kind] }} aria-hidden />
       <div className="min-w-0">{children}</div>
     </div>
   );
 };
-
-const ICONS: Record<Condition, LucideIcon> = {
-  clear: Sun, mostly_clear: CloudSun, partly_cloudy: CloudSun, overcast: Cloud, fog: CloudFog, drizzle: CloudDrizzle, freezing_rain: CloudHail, rain_light: CloudDrizzle, rain: CloudRain, rain_heavy: CloudRainWind,
-  snow_light: Snowflake, snow: CloudSnow, snow_heavy: CloudSnow, showers: CloudRain, snow_showers: CloudSnow, thunderstorm: CloudLightning, hail: CloudHail,
-};
-export function WeatherIcon({ code, night, className = "size-6" }: { code?: number | null; night?: boolean; className?: string }) {
-  const c = conditionOf(code);
-  const Icon = !c ? Cloud : night && c === "clear" ? Moon : night && (c === "mostly_clear" || c === "partly_cloudy") ? CloudMoon : ICONS[c];
-  const colour = !c ? "text-muted" : c === "clear" || c === "mostly_clear" ? "text-[var(--series-4)]" : /rain|drizzle|showers|snow|hail/.test(c) ? "text-[var(--series-1)]" : "text-muted";
-  return <Icon className={`${className} ${colour}`} strokeWidth={1.75} aria-hidden />;
-}
 
 export const Source = ({ list, children }: { list: { label: string; url?: string; retrievedAt?: string; fallbackReason?: string }[]; children?: ReactNode }) => {
   const { t, f } = useApp();
