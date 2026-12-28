@@ -1,4 +1,6 @@
 /** WeatherGPT — API client. Errors are thrown with their code; nothing is ever filled in. */
+import { settings } from "./store";
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public data?: unknown) {
     super(message);
@@ -26,6 +28,8 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   try {
     res = await fetch(`/api/v1${path}`, {
       method, signal,
+      // Tells the service worker not to keep answers about places on this device.
+      cache: settings().rememberPlaces ? "default" : "no-store",
       headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

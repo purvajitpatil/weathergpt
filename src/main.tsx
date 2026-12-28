@@ -11,5 +11,12 @@ void loadLanguage(settings().lang).then(() => {
 });
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => undefined); });
+  window.addEventListener("load", () => {
+    const first = !navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    if (first) navigator.serviceWorker.addEventListener("controllerchange", () => {
+      const urls = performance.getEntriesByType("resource").map((e) => e.name);
+      navigator.serviceWorker.controller?.postMessage({ type: "keep", urls: settings().rememberPlaces ? urls : urls.filter((u) => u.includes("/assets/")) });
+    }, { once: true });
+  });
 }

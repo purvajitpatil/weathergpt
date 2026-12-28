@@ -1,5 +1,5 @@
 import { Droplets, Eye, Gauge, Leaf, RefreshCw, Star, Sun, Sunrise, Umbrella, Wind, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { conditionText } from "../../shared/i18n/conditions";
 import { at } from "../lib/api";
 import { MISSING, nowAt } from "../lib/format";
@@ -65,9 +65,11 @@ const Tile = ({ icon: Icon, label, value, note }: { icon: LucideIcon; label: str
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 export const compass = (deg?: number) => (deg === undefined ? "" : COMPASS[Math.round(deg / 45) % 8]);
 
-export function Overview({ place, ask, go }: { place: Place; ask: (q: string) => void; go: (view: string) => void }) {
+export function Overview({ place, changed, ask, go }: { place: Place; changed: number; ask: (q: string) => void; go: (view: string) => void }) {
   const { t, f, s } = useApp();
   const weather = useApi<WeatherPayload>(`/weather?${at(place)}`);
+  const { reload } = weather;
+  useEffect(() => { if (changed > 0) reload(); }, [changed, reload]);
   const saved = s.saved.some((p) => samePlace(p, place));
   return (
     <Loader from={weather}>{(d) => {

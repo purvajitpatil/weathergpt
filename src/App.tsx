@@ -84,7 +84,7 @@ export default function App() {
         {place && <DeviceNotice device={device} />}
         <Suspense fallback={<Spinner label={t("loading")} />}>
           {page.needsPlace && !place ? <><LocationPrompt device={device} /><WorldNow /></>
-            : route === "overview" ? <Overview key={place!.fullLabel} place={place!} ask={ask} go={go} />
+            : route === "overview" ? <Overview key={place!.fullLabel} place={place!} changed={changed} ask={ask} go={go} />
             : route === "forecast" ? <Forecast key={place!.fullLabel} place={place!} />
             : route === "map" ? <MapView key="map" start="temperature" place={place} dark={dark} ask={ask} go={go} compare={compare} />
             : route === "radar" ? <MapView key="radar" start="radar" place={place} dark={dark} ask={ask} go={go} compare={compare} />

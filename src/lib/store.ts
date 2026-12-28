@@ -47,6 +47,7 @@ let state = load();
 const listeners = new Set<() => void>();
 
 export function update(change: Partial<Settings>): void {
+  if (change.rememberPlaces === false && "caches" in window) void caches.delete("weathergpt-3-data");
   state = { ...state, ...change };
   const kept = state.rememberPlaces ? state : { ...state, place: null, recent: [], saved: [], defaultPlace: null };
   try {
@@ -70,6 +71,8 @@ export function toggleSaved(place: Place): void {
   const { device: _d, ...plain } = place;
   update({ saved: state.saved.some((p) => samePlace(p, place)) ? state.saved.filter((p) => !samePlace(p, place)) : [...state.saved, plain].slice(-20) });
 }
+/** Also removes the saved answers, because they say which places were looked at. */
 export function forgetPlaces(): void {
   update({ place: null, defaultPlace: null, saved: [], recent: [], autoLocation: false, followLocation: false });
+  if ("caches" in window) void caches.delete("weathergpt-3-data");
 }

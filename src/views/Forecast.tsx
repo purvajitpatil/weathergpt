@@ -21,7 +21,7 @@ export function Forecast({ place }: { place: Place }) {
         if (!fc || hours.length === 0) return <Notice>{t("noData")}</Notice>;
         const offset = fc.utcOffsetSeconds;
         const labels = hours.map((h) => `${f.day(h.time)} ${f.time(h.time, offset)}`);
-        const every = Math.max(1, Math.round(hours.length / 8));
+        const every = Math.max(1, Math.round(hours.length / 6));
         const tick = (i: number) => (i % every === 0 && i < hours.length - every / 2 ? (span === "168" ? f.day(hours[i].time) : f.hour(hours[i].time, offset)) : null);
         const long = hours.some((h) => (h.stepHours ?? 1) > 1);
         const hasChance = hours.some((h) => h.precipitationProbability !== undefined);
