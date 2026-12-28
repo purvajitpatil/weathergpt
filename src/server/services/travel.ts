@@ -8,7 +8,7 @@
 import type { Alert, HourlyForecastPoint, ResolvedLocation } from "../core/models";
 import type { RouteResult } from "../providers/osrm";
 import { haversineKm } from "./locationService";
-import { localIsoToEpoch } from "../utils/localTime";
+import { addDays, localIsoToEpoch, toLocalIso } from "../utils/localTime";
 
 export type TravelMode = "driving" | "train" | "flight";
 
@@ -99,6 +99,17 @@ export function waypoints(line: RouteLine, departure: number): Waypoint[] {
       eta: new Date(departure + f * line.durationSeconds * 1000).toISOString(),
     };
   });
+}
+
+/**
+ * When a trip starts. "tomorrow" is eight in the morning there, not the present hour a day later, and a time without an
+ * offset is the clock at the start of the trip.
+ */
+export function departureTime(text: string | undefined, timezone: string | undefined, now = Date.now()): Date {
+  if (!text) return new Date(now);
+  if (text === "tomorrow") return new Date(localIsoToEpoch(`${addDays(toLocalIso(now, timezone).slice(0, 10), 1)}T08:00`, timezone));
+  const at = /(?:Z|[+-]\d\d:?\d\d)$/i.test(text) ? Date.parse(text) : localIsoToEpoch(text.length === 10 ? `${text}T08:00` : text.slice(0, 16), timezone);
+  return new Date(Number.isNaN(at) ? now : at);
 }
 
 /** The forecast step covering an instant, or null when the forecast does not reach it. */

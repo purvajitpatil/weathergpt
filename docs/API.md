@@ -30,7 +30,7 @@ Weather answers carry `dataStatus` (LIVE, STALE, PARTIAL, UNAVAILABLE, DEMO) and
 | `GET /agriculture/crops`, `POST /agriculture/analyze` | `{ crop, stage?, soil?, location, irrigationAvailable? }` |
 | `POST /assistant/chat` | `{ query, location?, language?, conversationId?, units? }`. Rule-based answer |
 | `GET /agents/status` | Is a language model connected, which one, when watches were last checked |
-| `POST /ml/<model>` | `{ location }`. A trained model: `rain`, `heavy-rain`, `strong-wind`, `temperature`, `temperature-confidence`, `temperature-anomaly` |
+| `POST /ml/<model>` | `{ location }`. A trained model: `rain-risk`, `heavy-rain-risk`, `wind-risk`, `temperature-correction`, `forecast-confidence`, `anomaly-detection` |
 | `GET /ml/models`, `/ml/models/:id`, `/ml/health` | Model cards with test results, state of the model service |
 | `GET /health`, `/ready`, `/system/status`, `/providers/health`, `/sources`, `/metrics`, `/metrics/prometheus` | Operation |
 

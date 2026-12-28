@@ -151,7 +151,8 @@ export function evaluate(spec: TaskSpec, input: CheckInput, now = Date.now()): C
     }
     if (values.length === 0) { unknown.push({ metric: c.metric, reason: `No ${label} forecast is available for this time` }); return false; }
     const top = values.reduce((a, b) => (better(b.value, a.value) && b.value !== a.value ? b : a));
-    seen.push({ metric: c.metric, value: round(top.value), time: top.time });
+    // An amount must not be shown later as "0 %".
+    seen.push({ metric: note ? "rain_mm_per_hour" : c.metric, value: round(top.value), time: top.time });
     if (!better(top.value, threshold)) return false;
     const first = values.find((v) => better(v.value, threshold))!;
     const u = note ? "mm/h" : unit;

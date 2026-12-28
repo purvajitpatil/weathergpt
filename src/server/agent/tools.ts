@@ -8,6 +8,8 @@
 import { z } from "zod";
 import type { ResolvedLocation } from "../core/models";
 import { getMapLayers } from "../services/mapLayers";
+import { timezoneForCoordinates } from "../providers/geocoding";
+import { toLocalIso } from "../utils/localTime";
 import { ACTIVITIES } from "../services/activity";
 import { agricultureEngine } from "../services/agricultureEngine";
 import { logger } from "../logger";
@@ -66,9 +68,11 @@ const thin = (h: any[]) => h.filter((_, i) => i < 12 || i % 3 === 0).map((x) => 
 const warningOut = (a: any) => ({ ...pick(a, ["title", "severity", "authority", "source", "issuedAt", "expiresAt", "affectedAreas"]), kind: "official_warning", description: String(a.description ?? "").slice(0, 400), instructions: a.instructions?.slice(0, 3) });
 
 /** Model output for the model: what it is, how good it is, and what it is not. */
-const mlOut = (p: MlPrediction) => ({
+/** The model must not have to convert time zones. */
+const clock = (iso: string, lat: number, lon: number) => toLocalIso(Date.parse(iso), timezoneForCoordinates(lat, lon));
+const mlOut = (p: MlPrediction, tz = "UTC") => ({
   kind: "ml_derived_risk", status: p.status, reason: p.reason, definition: p.definition, model: p.model && `${p.model.name} ${p.model.version}`,
-  windows: p.windows?.map((w) => ({ start: w.start, end: w.end, probability_percent: Math.round(w.probability * 100), usual_chance_percent: w.climatology === undefined ? undefined : Math.round(w.climatology * 100), gfs_forecast_mm: w.unit === "mm" ? w.forecast_amount : undefined, gfs_forecast_wind_kmh: w.unit === "km/h" ? w.forecast_amount : undefined })),
+  windows: p.windows?.map((w) => ({ start: toLocalIso(Date.parse(w.start), tz), end: toLocalIso(Date.parse(w.end), tz), probability_percent: Math.round(w.probability * 100), usual_chance_percent: w.climatology === undefined ? undefined : Math.round(w.climatology * 100), gfs_forecast_mm: w.unit === "mm" ? w.forecast_amount : undefined, gfs_forecast_wind_kmh: w.unit === "km/h" ? w.forecast_amount : undefined })),
   hours: p.hours?.filter((_, i) => i % 2 === 0), anomaly: p.anomaly, skill: p.skill, notes: p.notes, forecast_run: p.source?.run,
 });
 const mlCite = (p: MlPrediction): Citation[] => (p.status !== "ok" ? [] : [
@@ -79,7 +83,7 @@ const ml = (description: string, kinds: MlKind[]) => def(description, z.object(l
   const l = await resolvePlace(ctx, location);
   const found = await ctx.intel.ml(l, kinds);
   return {
-    data: { location: at(l), note: "A statistical estimate by WeatherGPT. It is not an official warning.", predictions: found.map(mlOut) }, citations: found.flatMap(mlCite),
+    data: { location: at(l), note: "A statistical estimate by WeatherGPT. It is not an official warning.", predictions: found.map((p) => mlOut(p, l.timezone)) }, citations: found.flatMap(mlCite),
     unavailable: found.some((p) => p.status === "ok") ? undefined : found[0]?.reason ?? "The model",
   };
 }, { timeoutMs: 45_000 });
@@ -165,7 +169,7 @@ export const AGENT_TOOLS = {
 
   evaluate_travel_weather: def("Weather along a trip at the time of passing, and the daily forecast at the destination. It knows nothing about road closures, traffic, trains or flights.", z.object({
     from: z.string().max(200).optional(), to: z.string().min(1).max(200), mode: z.enum(["driving", "train", "flight"]).default("driving"),
-    departure: z.string().max(40).optional().describe("ISO 8601 time, up to 6 days ahead. Leave out for now"), days_there: z.number().int().min(1).max(7).default(1),
+    departure: z.string().max(40).optional().describe("Local time at the start, YYYY-MM-DDTHH:mm, up to 6 days ahead, or tomorrow. Leave out for now"), days_there: z.number().int().min(1).max(7).default(1),
   }), z.object({ from: z.string(), to: z.string(), stops: z.array(z.object({ place: z.string() }).loose()) }).loose(), async ({ days_there, ...a }, ctx) => {
     const trip = await base("analyzeTravelRoute", a, ctx, (d) => d);
     const t = trip.data as any;
@@ -174,8 +178,8 @@ export const AGENT_TOOLS = {
     const daily = there?.daily.filter((x) => !first || x.date >= first).slice(0, days_there);
     return {
       data: {
-        from: t.from.name, to: t.to.name, mode: t.mode, departure: t.departure, arrival: t.arrival, distance_km: t.route.distanceKm, basis: t.route.basis, summary: t.summary, kind: "numerical_forecast",
-        stops: t.waypoints.map((w: any) => ({ place: w.place, eta: w.eta, weather: pick(w.weather, [...HOUR]), hazards: w.hazards.map((h: any) => pick(h, ["level", "detail"] as any)) })), destination_days: daily?.map((x) => pick(x, [...DAY])),
+        from: t.from.name, to: t.to.name, mode: t.mode, departure: clock(t.departure, t.from.latitude, t.from.longitude), arrival: clock(t.arrival, t.to.latitude, t.to.longitude), times: "local time at each place", distance_km: t.route.distanceKm, basis: t.route.basis, summary: t.summary, kind: "numerical_forecast",
+        stops: t.waypoints.map((w: any) => ({ place: w.place, eta: clock(w.eta, w.latitude, w.longitude), weather: pick(w.weather, [...HOUR]), hazards: w.hazards.map((h: any) => pick(h, ["level", "detail"] as any)) })), destination_days: daily?.map((x) => pick(x, [...DAY])),
         note: "Weather only. Road, rail and air traffic are not checked.",
       },
       citations: [...(trip.citations ?? []), ...(there ? [{ kind: "forecast" as const, label: there.provenance.sourceLabel, url: there.provenance.sourceUrl, retrievedAt: there.provenance.retrievedAt }] : [])],

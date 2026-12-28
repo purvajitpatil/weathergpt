@@ -21,11 +21,11 @@
 
 ## Screens
 
-| World map | Rain radar |
+| World map | Intelligence |
 |---|---|
-| ![World map with temperatures over Europe](screenshots/map.png) | ![Rain radar over Europe in the dark theme](screenshots/radar.png) |
+| ![Weather map with temperatures over India](screenshots/map.png) | ![Risk levels and trained models for Pune](screenshots/intelligence.png) |
 | **Assistant** | **Official warnings** |
-| ![Assistant answering a question about rain](screenshots/assistant.png) | ![Official warning for Jaipur](screenshots/alerts.png) |
+| ![Assistant answering a question about a walk](screenshots/assistant.png) | ![Alerts page for Pune](screenshots/alerts.png) |
 
 <img src="screenshots/mobile-hindi-dark.png" alt="Phone view in Hindi, dark theme" width="260">
 

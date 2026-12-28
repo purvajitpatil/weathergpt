@@ -12,6 +12,7 @@ export interface Specialist { label: string; instructions: string; tools: AgentT
 
 const p = (name: AgentToolName, args: Record<string, unknown> = {}): Planned => ({ name, arguments: args });
 const hoursFor = (u: QueryUnderstanding) => (["tomorrow", "tomorrow_evening"].includes(u.timeRange?.bucket ?? "") ? 48 : 24);
+const asksRain = (u: QueryUnderstanding) => u.variables.includes("precipitation");
 const activityIn = (q: string) => ACTIVITIES.find((a) => q.toLowerCase().includes(a)) ?? (/\brun|\bjog/i.test(q) ? "running" : /\bcycl|\bbike/i.test(q) ? "cycling" : /\bhik|\btrek/i.test(q) ? "hiking" : "general");
 const rangeIn = (q: string) => (/yesterday|काल |कल |நேற்று|నిన్న|গতকাল|ગઈકાલ|ನಿನ್ನೆ/i.test(q) ? "yesterday" : /year|वर्ष|साल|ஆண்டு|సంవత్సర|বছর|વર્ષ|ವರ್ಷ/i.test(q) ? "1y" : /month|30|महिन|महीन|மாத|నెల|মাস|મહિન|ತಿಂಗಳ/i.test(q) ? "30d" : "7d");
 
@@ -27,13 +28,13 @@ export const SPECIALISTS: Record<SpecialistId, Specialist> = {
       const b = u.timeRange?.bucket;
       if (b === "week" || b === "weekend") return [p("get_daily_forecast", { days: 7 }), p("get_weather_warnings")];
       if (!b || b === "now") return [p("get_current_weather"), p("get_hourly_forecast", { hours: 12 }), p("get_weather_warnings")];
-      return [p("get_hourly_forecast", { hours: hoursFor(u) }), p("get_weather_warnings")];
+      return [p("get_hourly_forecast", { hours: hoursFor(u) }), p("get_weather_warnings"), ...(asksRain(u) ? [p("predict_rain_risk")] : [])];
     },
   },
   forecast_comparison: {
     label: "Forecast Comparison", instructions: "Say which sources agree and by how much they differ. If they disagree, explain what that means for the decision. Agreement is not a probability.",
     tools: ["compare_forecast_models", "predict_temperature_error", "predict_rain_risk", "get_daily_forecast", "get_hourly_forecast", "get_weather_warnings", "search_location"],
-    plan: () => [p("compare_forecast_models"), p("predict_temperature_error")],
+    plan: (u) => [p("compare_forecast_models"), p(asksRain(u) ? "predict_rain_risk" : "predict_temperature_error")],
   },
   risk: {
     label: "Weather Risk", instructions: "Keep three things apart: an official warning, the rule-based risk level, and the trained model's probability. Name the usual chance and the model's test result when you quote a probability.",
@@ -48,7 +49,7 @@ export const SPECIALISTS: Record<SpecialistId, Specialist> = {
       if (!a) return [];
       const days = Math.min(7, Number(q.match(/(\d+)[- ]?days?/i)?.[1] ?? 1)) || 1;
       const mode = /flight|\bfly|plane|विमान/i.test(q) ? "flight" : /train|railway|रेल|ट्रेन/i.test(q) ? "train" : "driving";
-      const departure = u.timeRange?.bucket === "tomorrow" ? new Date(Date.now() + 86_400_000).toISOString() : undefined;
+      const departure = u.timeRange?.bucket === "tomorrow" ? "tomorrow" : undefined;
       return [p("evaluate_travel_weather", { ...(b ? { from: a, to: b } : { to: a }), mode, days_there: days, ...(departure ? { departure } : {}) }), p("get_weather_warnings", { location: b ?? a })];
     },
   },

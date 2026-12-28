@@ -85,7 +85,7 @@ export function planTools(u: QueryUnderstanding): { tool: ToolName; args: Record
     case "travel": {
       const [a, b] = u.placePhrases;
       const mode = /flight|\bfly|plane|विमान/i.test(q) ? "flight" : /train|railway|रेल|ट्रेन/i.test(q) ? "train" : "driving";
-      const departure = u.timeRange?.bucket === "tomorrow" ? new Date(Date.now() + 86_400_000).toISOString() : undefined;
+      const departure = u.timeRange?.bucket === "tomorrow" ? "tomorrow" : undefined;
       return b ? [{ tool: "analyzeTravelRoute", args: { from: a, to: b, mode, departure } }] : a ? [{ tool: "analyzeTravelRoute", args: { to: a, mode, departure } }] : [];
     }
     case "comparison": return u.placePhrases.length >= 2 ? [{ tool: "compareLocations", args: { locations: u.placePhrases.slice(0, 4) } }] : [];

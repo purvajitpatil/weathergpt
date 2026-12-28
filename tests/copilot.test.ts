@@ -42,6 +42,10 @@ describe("Hindi and Marathi in Latin letters", () => {
     expect(u.placePhrases[0]).toBe(place);
     expect(u.timeRange?.bucket).toBe(day);
   });
+  it.each([
+    ["Tell me if the chance of rain in Pune goes above 60% tomorrow evening", "Pune"], ["Alert me when the temperature in Nagpur falls below 10 degrees", "Nagpur"],
+    ["Notify me if the AQI in Delhi exceeds 200", "Delhi"], ["Warn me before it rains in Kochi during the week", "Kochi"], ["Is it cold in Niagara Falls today?", "Niagara Falls"],
+  ])("finds the place in %s", (question, place) => { expect(understand(question).placePhrases).toEqual([place]); });
   it("does not take a question word for a place", () => {
     expect(understand("mein kya karu").placePhrases).toEqual([]);
   });

@@ -146,6 +146,7 @@ const NOT_PLACES = new Set(("a an the my our your this that these those here the
   "good bad best better nice great fun safe wise time way chance chances picnic match wedding party walk run ride game outing visit trip " +
   "kal aaj udya parso abhi kya hai hoga hogi hoti mausam baarish barish paus garmi thand mein kitna kitni kaisa kaisi " +
   "me us him her them it is are was will be going to and or with by on at in for of from vs versus than please thanks general fact case " +
+  "goes gets reaches exceeds crosses drops rises stays becomes turns above below beyond before after until while during because whenever " +
   "spraying sowing harvest harvesting irrigation running cycling hiking walking travel driving outdoor outdoors sleeping kids children people farmers sensitive groups rain snow wind weather " +
   "temperature humidity forecast air quality soybean cotton wheat rice sugarcane maize pulses onion celsius fahrenheit english hindi marathi tamil telugu bengali gujarati kannada " +
   "january february march april may june july august september october november december current look looking like some any how what when where why who should can could would do does did if so").split(" "));
@@ -174,7 +175,8 @@ function trimPlace(run: string): string | undefined {
 
 /** Places the question names, in order: "compare Oslo and Cairo" → ["Oslo", "Cairo"]. */
 export function placePhrases(raw: string): string[] {
-  const query = normalizeQuery(raw);
+  // "in Pune falls below 10 degrees": here "falls" is not part of the name, as it is in "Niagara Falls".
+  const query = normalizeQuery(raw).replace(/ falls (?=(?:below|under|to)\b)/g, " drops ");
   const out: string[] = [];
   const add = (p?: string) => {
     if (p && !out.some((x) => x.toLowerCase() === p.toLowerCase())) out.push(p);
