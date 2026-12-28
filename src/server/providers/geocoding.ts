@@ -79,6 +79,9 @@ function normalizeLanguage(lang?: string): string {
     : "en";
 }
 
+/** "Tokyo, Japan", not "Tokyo, Tokyo, Japan" */
+const placeLabel = (...parts: (string | undefined)[]) => parts.filter((p, i) => p && p !== parts[i - 1] && !parts.slice(0, i).includes(p)).join(", ");
+
 export class OpenMeteoGeocodingProvider implements GeolocationProvider {
   readonly id = "open-meteo-geocoding";
   readonly isDemo = false;
@@ -140,7 +143,7 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
         latitude: lat,
         longitude: lon,
         timezone: timezoneForCoordinates(lat, lon),
-        fullLabel: [name, addr.state, addr.country].filter(Boolean).join(", "),
+        fullLabel: placeLabel(name, addr.state, addr.country),
         source: "nominatim",
         isDemo: false,
       });
@@ -188,7 +191,7 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
       latitude: r.latitude,
       longitude: r.longitude,
       timezone: r.timezone ?? timezoneForCoordinates(r.latitude, r.longitude),
-      fullLabel: [r.name, r.admin1, r.country].filter(Boolean).join(", "),
+      fullLabel: placeLabel(r.name, r.admin1, r.country),
       source: this.id,
       isDemo: false,
     };
@@ -269,7 +272,7 @@ export class OpenMeteoGeocodingProvider implements GeolocationProvider {
         latitude: lat,
         longitude: lon,
         timezone: timezoneForCoordinates(lat, lon),
-        fullLabel: [name, state, country].filter(Boolean).join(", "),
+        fullLabel: placeLabel(name, state, country),
         source: "nominatim",
         isDemo: false,
       };

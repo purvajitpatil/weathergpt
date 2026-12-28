@@ -60,6 +60,24 @@ export function parseCapPolygon(value: string): [number, number][] {
   return ring;
 }
 
+/** Drops points closer than about a kilometre: official outlines have thousands of them. */
+export function thinRing(ring: [number, number][], step = 0.01): [number, number][] {
+  if (ring.length <= 60) return ring;
+  const kept = [ring[0]];
+  for (const p of ring.slice(1, -1)) {
+    const [x, y] = kept[kept.length - 1];
+    if (Math.abs(p[0] - x) + Math.abs(p[1] - y) >= step) kept.push(p);
+  }
+  kept.push(ring[ring.length - 1]);
+  return kept.length >= 4 ? kept : ring;
+}
+
+/** Outlines from the separate polygon file that SACHET links to. */
+export function parsePolygonFile(xml: string): [number, number][][] {
+  const root = (parseXml(xml).alert ?? null) as Node | null;
+  return list(root?.polygon).map((p) => thinRing(parseCapPolygon(text(p)))).filter((r) => r.length >= 4);
+}
+
 export function pointInRing([x, y]: [number, number], ring: [number, number][]): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -76,6 +94,8 @@ export interface CapDocument {
   /** identifiers this Update or Cancel replaces */
   references: string[];
   records: AlertIngestionRecord[];
+  /** where the outline is, when the alert itself has none */
+  polygonUrl?: string;
 }
 
 /** Returns null for tests, exercises, drafts and private messages. Never guesses an expiry. */
@@ -113,12 +133,13 @@ export function parseCap(xml: string, originalUrl?: string): CapDocument | null 
       issuedAt: text(info.effective) || text(info.onset) || text(alert.sent),
       expiresAt: expires,
       language: (text(info.language) || "en").slice(0, 2).toLowerCase(),
-      geometry: rings.length > 0 ? { type: "MultiPolygon", coordinates: rings.map((r) => [r]) } : undefined,
+      geometry: rings.length > 0 ? { type: "MultiPolygon", coordinates: rings.map((r) => [thinRing(r)]) } : undefined,
       authority: text(info.senderName) || sender,
       originalUrl: text(info.web) || originalUrl,
       certainty: text(info.certainty) || undefined,
       urgency: text(info.urgency) || undefined,
     }];
   });
-  return { identifier, msgType, references, records };
+  const polygonUrl = infos.flatMap((i) => list(i.parameter)).find((p) => /^polygon url$/i.test(text(p.valueName)));
+  return { identifier, msgType, references, records, polygonUrl: polygonUrl && text(polygonUrl.value) };
 }

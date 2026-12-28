@@ -64,7 +64,7 @@ export function personalRoutes({ cfg, engine, alerts, cache, llm, intel, convers
     res.json(ok({
       conversationId: saved.conversationId, messageId: saved.messageId, query: body.query, status: a.status, understanding: a.understanding, location: a.location, candidates: a.candidates,
       chat: a.chat, toolCalls: a.toolCalls, citations: a.citations, evidence, alerts: a.data?.alerts ?? [], risk: a.data?.risk, sources: a.data?.sources ?? [],
-      dataStatus: a.data?.dataStatus ?? (a.toolCalls.some((t) => t.status === "ok") ? "LIVE" : "UNAVAILABLE"), componentStatus: a.data?.componentStatus,
+      dataStatus: a.dataStatus, componentStatus: a.data?.componentStatus,
       llmUsed: a.llmUsed, modelUsed: a.modelUsed, validationIssues: a.validationIssues, timeRange: a.understanding.timeRange,
     }));
   }));

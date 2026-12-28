@@ -8,7 +8,7 @@
 import type { AlertIngestionRecord, AlertIngestionSource, FetchLike } from "./types";
 import { providerError } from "./types";
 import { getResponse, resilientFetch } from "../utils/http";
-import { parseCap, parseXml, type CapDocument } from "./cap";
+import { parseCap, parsePolygonFile, parseXml, type CapDocument } from "./cap";
 import { logger } from "../logger";
 
 const CONCURRENCY = 6;
@@ -29,6 +29,21 @@ export class CapFeedProvider implements AlertIngestionSource {
   private async text(url: string, timeoutMs: number): Promise<string> {
     const res = await getResponse(this.id, url, { timeoutMs, fetchImpl: this.fetchImpl, headers: { Accept: "application/xml, text/xml, */*" } });
     return res.text();
+  }
+
+  /** SACHET names areas like "8 districts of Rajasthan"; only its polygon file says which. */
+  private async withOutline(doc: CapDocument | null): Promise<CapDocument | null> {
+    if (!doc?.polygonUrl || doc.records.length === 0 || doc.records.every((r) => r.geometry)) return doc;
+    try {
+      const url = new URL(doc.polygonUrl);
+      if (url.host !== new URL(this.feedUrl).host || url.protocol !== "https:") return doc;
+      const rings = parsePolygonFile(await this.text(url.href, 10_000));
+      if (rings.length > 0) for (const r of doc.records) r.geometry ??= { type: "MultiPolygon", coordinates: rings.map((ring) => [ring]) };
+    } catch (err) {
+      // The alert still counts; its place names are used instead.
+      logger.debug("CAP outline failed", { source: this.id, error: (err as Error).message });
+    }
+    return doc;
   }
 
   /** Links to CAP documents, restricted to the feed's own host so a feed cannot point us elsewhere. */
@@ -73,7 +88,7 @@ export class CapFeedProvider implements AlertIngestionSource {
     await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
       for (let url = queue.shift(); url; url = queue.shift()) {
         try {
-          this.documents.set(url, parseCap(await this.text(url, 10_000), url));
+          this.documents.set(url, await this.withOutline(parseCap(await this.text(url, 10_000), url)));
         } catch (err) {
           failures += 1;
           logger.debug("CAP document failed", { source: this.id, error: (err as Error).message });

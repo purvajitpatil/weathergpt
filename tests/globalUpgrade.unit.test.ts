@@ -1,3 +1,4 @@
+import { alertCovers } from "../src/server/services/alertsService";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   computeDataStatus,
@@ -343,5 +344,26 @@ describe("map layers — real metadata with explicit UNAVAILABLE state", () => {
     expect(layers.radar.available).toBe(false);
     expect(layers.radar.frames).toHaveLength(0);
     expect(layers.radar.message).toBeTruthy();
+  });
+});
+
+describe("which warnings belong to a place", () => {
+  const at = (name: string, district: string | undefined, state: string) => ({ name, district, state, country: "India", latitude: 26.9, longitude: 75.8, fullLabel: name, source: "t", isDemo: false });
+  const warning = (area: string, title: string, geometry?: unknown) => ({ title, description: title, affectedAreas: [area], affectedDistricts: [], geometry }) as unknown as Parameters<typeof alertCovers>[0];
+  const fog = warning("8 districts of Rajasthan", "Dense fog over Alwar, Dausa, Sawai Madhopur");
+
+  it("does not give a whole state the warning of eight districts", () => {
+    expect(alertCovers(fog, at("Jaipur", "Jaipur", "Rajasthan"))).toBe(false);
+    expect(alertCovers(fog, at("Alwar", "Alwar", "Rajasthan"))).toBe(true);
+    expect(alertCovers(warning("Ganderbal district of Jammu and Kashmir", "Avalanche over Ganderbal"), at("Srinagar", "Srinagar", "Jammu and Kashmir"))).toBe(false);
+  });
+  it("shows it when the district is unknown, and for state-wide areas", () => {
+    expect(alertCovers(fog, at("Small Village", undefined, "Rajasthan"))).toBe(true);
+    expect(alertCovers(warning("Rajasthan", "Heat"), at("Jaipur", "Jaipur", "Rajasthan"))).toBe(true);
+  });
+  it("trusts the official outline over names", () => {
+    const box = { type: "MultiPolygon", coordinates: [[[[75, 26], [77, 26], [77, 28], [75, 28], [75, 26]]]] };
+    expect(alertCovers(warning("8 districts of Rajasthan", "Fog", box), at("Jaipur", "Jaipur", "Rajasthan"))).toBe(true);
+    expect(alertCovers(warning("Jaipur", "Fog", box), { ...at("Jaipur", "Jaipur", "Rajasthan"), latitude: 10 })).toBe(false);
   });
 });

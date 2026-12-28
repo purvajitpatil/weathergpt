@@ -260,9 +260,17 @@ export function alertCovers(alert: Alert, location: ResolvedLocation): boolean {
   if (g?.type === "MultiPolygon" && Array.isArray(g.coordinates) && g.coordinates.length > 0) {
     return g.coordinates.some((poly) => poly[0] && pointInRing([location.longitude, location.latitude], poly[0]));
   }
-  const places = [location.name, location.district, location.state].map(norm).filter((x) => x.length > 2);
-  return [...(alert.affectedAreas ?? []), ...(alert.affectedDistricts ?? [])].map(norm).filter(Boolean)
-    .some((area) => places.some((p) => area === p || ` ${area} `.includes(` ${p} `)));
+  const named = [location.name, location.district].map(norm).filter((x) => x.length > 2);
+  const state = norm(location.state);
+  const mentions = (text: string, p: string) => ` ${text} `.includes(` ${p} `);
+  // "8 districts of Rajasthan" does not say which; the alert's own text does.
+  const wording = norm(`${alert.title} ${alert.description}`);
+  return [...(alert.affectedAreas ?? []), ...(alert.affectedDistricts ?? [])].map(norm).filter(Boolean).some((area) => {
+    if (area === state || named.some((p) => mentions(area, p))) return true;
+    if (!state || !/\bdistricts? of\b/.test(area) || !mentions(area, state)) return false;
+    // Without a known district the choice is between a missed and an extra warning: show it.
+    return !location.district || named.some((p) => mentions(wording, p));
+  });
 }
 
 /** Normalize a raw (possibly demo) alert into an Alert used by risk engine. */

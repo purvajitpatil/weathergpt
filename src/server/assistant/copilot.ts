@@ -8,7 +8,7 @@
  * 3. Answer. A model's text is only used when every number in it came from a tool and no
  *    safety rule is broken. Otherwise the answer is composed from the tool results.
  */
-import type { QueryUnderstanding, ResolvedLocation } from "../core/models";
+import type { DataStatus, QueryUnderstanding, ResolvedLocation } from "../core/models";
 import type { EngineData, WeatherGPTEngine } from "../engine";
 import type { LLMGateway, LLMMessage } from "../gateway/llmGateway";
 import type { Intelligence } from "../services/intelligence";
@@ -17,6 +17,7 @@ import type { CacheService } from "../cache";
 import type { Embed } from "../rag/verifiedCorpus";
 import { logger } from "../logger";
 import { inspectForPromptInjection } from "../safety/promptGuard";
+import { combineStatus } from "../services/dataStatus";
 import { understand } from "../services/queryUnderstanding";
 import { findAliasMention, normalizeText } from "../services/locationService";
 import { composeAnswer, topAlert, type ChatAnswerData, type Units } from "./compose";
@@ -36,6 +37,8 @@ export interface AskInput {
 export interface AskResult {
   understanding: QueryUnderstanding;
   status: "answered" | "needs_clarification" | "needs_location";
+  /** state of the data the answer rests on */
+  dataStatus: DataStatus;
   location?: ResolvedLocation;
   candidates?: ResolvedLocation[];
   data?: EngineData;
@@ -182,7 +185,7 @@ export class Copilot {
     ctx.current = selected;
 
     const bare = (answer: string, status: AskResult["status"], extra: Partial<AskResult> = {}): AskResult => ({
-      understanding: u, status, toolCalls: [], citations: [], llmUsed: false, modelUsed: "deterministic", validationIssues: issues, ...extra,
+      understanding: u, status, dataStatus: "UNAVAILABLE", toolCalls: [], citations: [], llmUsed: false, modelUsed: "deterministic", validationIssues: issues, ...extra,
       chat: { answer, language: lang, severity: "info", recommendation: "", followUpSuggestions: [], statistics: {} },
     });
 
@@ -228,7 +231,17 @@ export class Copilot {
   private async placeOf(u: QueryUnderstanding, ctx: ToolContext): Promise<ResolvedLocation | undefined> {
     if (u.extractedPlace) return u.extractedPlace;
     const phrase = u.placePhrases[0];
-    if (!phrase) return findAliasMention(u.normalizedQuery) ?? undefined;
+    if (!phrase) {
+      const alias = findAliasMention(u.normalizedQuery);
+      if (alias) return alias;
+      for (const hint of u.placeHints) {
+        const r = await this.d.engine.locationService.resolveDetailed(hint);
+        const known = (l: ResolvedLocation) => normalizeText(l.name) === normalizeText(hint) && (l.population ?? 0) >= 50_000;
+        if (r.status === "resolved" && known(r.location)) return r.location;
+        if (r.status === "ambiguous" && r.candidates.filter(known).length > 0) throw new NeedsClarification(hint, r.candidates);
+      }
+      return undefined;
+    }
     const capitalised = /^[^a-z]/.test(phrase);
     const r = await this.d.engine.locationService.resolveDetailed(phrase);
     if (r.status === "ambiguous") {
@@ -278,14 +291,19 @@ export class Copilot {
   }
 }
 
-function summary(runs: ToolRun[], data?: EngineData): Pick<AskResult, "toolCalls" | "citations"> {
+function summary(runs: ToolRun[], data?: EngineData): Pick<AskResult, "toolCalls" | "citations" | "dataStatus"> {
   const own: Citation[] = data ? [
     ...(data.current ? [{ kind: "model_estimate_now" as const, label: data.current.provenance.sourceLabel, url: data.current.provenance.sourceUrl, retrievedAt: data.current.provenance.retrievedAt }] : []),
     ...(data.forecast ? [{ kind: "forecast" as const, label: data.forecast.provenance.sourceLabel, url: data.forecast.provenance.sourceUrl, retrievedAt: data.forecast.provenance.retrievedAt }] : []),
     ...data.alerts.map((a) => ({ kind: "official_warning" as const, label: a.authority ? `${a.authority} via ${a.source}` : a.source, url: a.originalUrl, publishedAt: a.issuedAt })),
   ] : [];
   const weather = data && (data.current || data.forecast);
+  const states: DataStatus[] = [
+    ...(weather ? [data.dataStatus] : []),
+    ...runs.map((r) => (r.status === "ok" ? ((r.data as { dataStatus?: DataStatus } | null)?.dataStatus ?? "LIVE") : "UNAVAILABLE")),
+  ];
   return {
+    dataStatus: combineStatus(data?.mode ?? "live", states),
     toolCalls: [
       ...(weather ? [{ tool: "getWeather", args: {}, status: "ok", durationMs: 0 }] : []),
       ...runs.map(({ tool, args, status, message, durationMs }) => ({ tool, args, status, message, durationMs })),

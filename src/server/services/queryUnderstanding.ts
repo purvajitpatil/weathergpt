@@ -141,13 +141,15 @@ export function normalizeQuery(raw: string): string {
 
 const NOT_PLACES = new Set(("a an the my our your this that these those here there next coming few last past now today tonight tomorrow yesterday morning afternoon evening night noon midnight " +
   "weekend week month year day days hour hours monday tuesday wednesday thursday friday saturday sunday area city town place location region country state field farm crop crops " +
+  "go going hot cold warm cool wet dry windy sunny cloudy humid rainy snowy clear raining snowing show tell give check please hi hello hey about more less much many up out " +
+  "good bad best better nice great fun safe wise time way chance chances picnic match wedding party walk run ride game outing visit trip " +
   "me us him her them it is are was will be going to and or with by on at in for of from vs versus than please thanks general fact case " +
   "spraying sowing harvest harvesting irrigation running cycling hiking walking travel driving outdoor outdoors sleeping kids children people farmers sensitive groups rain snow wind weather " +
   "temperature humidity forecast air quality soybean cotton wheat rice sugarcane maize pulses onion celsius fahrenheit english hindi marathi tamil telugu bengali gujarati kannada " +
   "january february march april may june july august september october november december current look looking like some any how what when where why who should can could would do does did if so").split(" "));
 
 const PLACE_WORD = "[\\p{L}\\p{M}][\\p{L}\\p{M}'’.-]*";
-const PLACE_RE = new RegExp(`(?:^|\\s)(?:in|at|for|near|around|over|from|to|between|compare|is)\\s+(${PLACE_WORD}(?:[ ,]+${PLACE_WORD}){0,4})`, "giu");
+const PLACE_RE = new RegExp(`(?:^|\\s)(?:in|at|for|near|around|over|from|to|between|compare|is)\\s+(${PLACE_WORD}(?:[ ,]+(?!(?:in|at|near|around|from|to)\\s)${PLACE_WORD}){0,4})`, "giu");
 
 /** Cut a captured run of words down to the part that can be a place name. */
 function trimPlace(run: string): string | undefined {
@@ -182,7 +184,16 @@ export function placePhrases(raw: string): string[] {
     out.length = 0;
   }
   for (const m of query.matchAll(PLACE_RE)) add(trimPlace(m[1]));
-  return out;
+  // "is it hot in Oslo": a name written like a name goes first.
+  const isName = (p: string) => /^[^a-z]/.test(p);
+  return [...out.filter(isName), ...out.filter((p) => !isName(p))];
+}
+
+/** Capitalised words without "in" or "at" in front: "Paris weather tomorrow". Only a hint, because sentences start with capitals too. */
+export function placeHints(raw: string): string[] {
+  const named = placePhrases(raw).map((p) => p.toLowerCase());
+  return [...normalizeQuery(raw).matchAll(/\p{Lu}[\p{L}\p{M}'’-]+(?: \p{Lu}[\p{L}\p{M}'’-]+)*/gu)]
+    .map((m) => m[0]).filter((p) => !p.toLowerCase().split(" ").every((w) => NOT_PLACES.has(w)) && !named.includes(p.toLowerCase())).slice(0, 2);
 }
 
 /** A place we can name without a network call: coordinates or a known city. */
@@ -209,6 +220,7 @@ export function understand(raw: string): QueryUnderstanding {
     rawQuery: raw,
     intent: detectIntent(normalizedQuery),
     placePhrases: placePhrases(normalizedQuery),
+    placeHints: placeHints(normalizedQuery),
     extractedPlace,
     variables: detectVariables(normalizedQuery),
     timeRange: detectTime(normalizedQuery),

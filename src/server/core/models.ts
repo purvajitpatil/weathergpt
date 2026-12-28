@@ -332,6 +332,8 @@ export interface QueryUnderstanding {
   intent: Intent;
   /** place names found in the question, still to be geocoded */
   placePhrases: string[];
+  /** capitalised words that may be a place */
+  placeHints: string[];
   /** Extracted place from the query text (coordinates or alias map match) */
   extractedPlace?: ResolvedLocation;
   /** which weather variables the user asked about */

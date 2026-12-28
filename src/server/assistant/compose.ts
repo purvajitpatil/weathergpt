@@ -101,7 +101,7 @@ export function composeAnswer({ u, data, runs, units }: ComposeInput): ChatAnswe
 
   const alert = data ? topAlert(data.alerts) : undefined;
   const warningLines = () => (data?.alerts ?? []).slice(0, 3).map((a) =>
-    `**${t(a.provenance.isDemo ? "demoWarning" : "officialWarning")}** (${a.severity}, ${a.authority ?? a.source}): ${a.title}, ${t("until")} ${toLocalIso(Date.parse(a.expiresAt), data?.location.timezone).replace("T", " ")}.`);
+    `**${t(a.provenance.isDemo ? "demoWarning" : "officialWarning")}** (${a.severity}, ${a.authority ?? a.source}): ${a.title.replace(/\.\s*$/, "")}, ${t("until")} ${toLocalIso(Date.parse(a.expiresAt), data?.location.timezone).replace("T", " ")}.`);
   if (alert && u.intent !== "greeting") {
     lines.push(...warningLines());
     advice.push(t("adviceWarning"));
@@ -132,7 +132,7 @@ export function composeAnswer({ u, data, runs, units }: ComposeInput): ChatAnswe
     if ((c.feelsLikeC ?? c.temperatureC ?? 0) >= 38) advice.push(t("adviceHeat"));
     if ((c.windGustKmh ?? c.windSpeedKmh ?? 0) >= 60) advice.push(t("adviceWind"));
   };
-  const unavailable = (r?: ToolRun) => lines.push(t("partUnavailable", { what: r?.message ?? "" }));
+  const unavailable = (r?: ToolRun) => lines.push(t("partUnavailable", { what: (r?.message ?? "").replace(/^Not available: /, "") }));
 
   switch (u.intent) {
     case "greeting":
