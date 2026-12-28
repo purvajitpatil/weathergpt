@@ -110,3 +110,16 @@ test.describe("accessibility and small screens", () => {
     });
   }
 });
+
+test.describe("updates", () => {
+  test.use({ serviceWorkers: "block" });
+  test("a page that was open during an update loads the new version", async ({ page }) => {
+    let asked = 0;
+    await page.route(/assets\/Assistant-.*\.js/, (r) => (asked++ === 0 ? r.fulfill({ status: 404, body: "" }) : r.continue()));
+    await withPlace(page);
+    await page.goto("/");
+    await page.getByRole("link", { name: "AI assistant" }).first().click();
+    await expect(page.locator("textarea")).toBeVisible();
+    expect(asked).toBeGreaterThan(1);
+  });
+});

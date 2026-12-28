@@ -5,6 +5,15 @@ import { loadLanguage } from "./lib/i18n";
 import { settings } from "./lib/store";
 import "./index.css";
 
+// After an update the old page files are gone from the server, so a page that was open loads the new version, once.
+window.addEventListener("vite:preloadError", (event) => {
+  const last = Number(sessionStorage.getItem("weathergpt:reloaded") ?? 0);
+  if (!navigator.onLine || Date.now() - last < 60_000) return;
+  sessionStorage.setItem("weathergpt:reloaded", String(Date.now()));
+  event.preventDefault();
+  location.reload();
+});
+
 // The first paint is already in the chosen language.
 void loadLanguage(settings().lang).then(() => {
   createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
