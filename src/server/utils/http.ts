@@ -64,7 +64,8 @@ function fail(h: HostRecord, error: string, openMs?: number): void {
 
 /** Identifying but impersonal. Operators should set OUTBOUND_USER_AGENT with a contact address. */
 export function userAgent(): string {
-  return process.env.OUTBOUND_USER_AGENT || "WeatherGPT/3.0 (global-weather-intelligence)";
+  const site = process.env.RENDER_EXTERNAL_URL; // set by Render
+  return process.env.OUTBOUND_USER_AGENT || (site ? `WeatherGPT/3.0 (+${site})` : "WeatherGPT/3.0 (global-weather-intelligence)");
 }
 
 const pause = (ms: number, signal?: AbortSignal | null) =>

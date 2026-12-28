@@ -66,7 +66,7 @@ Open http://localhost:3000.
 | Command | Does |
 |---|---|
 | `npm run dev` | Starts the app for development |
-| `npm run build` | Builds the production version into `dist/` |
+| `npm run build` | Builds the production version into `dist/` (the website itself in `dist/web/`) |
 | `npm start` | Runs the production version. Needs `NODE_ENV=production` and `SESSION_SECRET` |
 | `npm run lint` | Checks types |
 | `npm test` | Runs unit and integration tests |

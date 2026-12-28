@@ -26,6 +26,9 @@ export function useDark(theme: Settings["theme"]): boolean {
   return dark;
 }
 
+/** Set at build time when the website is on a host that does not pass WebSockets on. */
+const REALTIME_URL: string | undefined = import.meta.env.VITE_REALTIME_URL;
+
 /** Counts how often the server said that the official warnings changed. */
 export function useAlertChanges(): number {
   const [n, setN] = useState(0);
@@ -35,7 +38,7 @@ export function useAlertChanges(): number {
     let wait = 5_000;
     let stopped = false;
     const open = () => {
-      socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/v1/realtime`);
+      socket = new WebSocket(REALTIME_URL || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/v1/realtime`);
       socket.onopen = () => { wait = 5_000; };
       socket.onmessage = (e) => { try { if (JSON.parse(e.data).type === "alerts_update") setN((x) => x + 1); } catch { /* not for us */ } };
       socket.onclose = () => { if (!stopped) { timer = setTimeout(open, wait); wait = Math.min(wait * 2, 300_000); } };

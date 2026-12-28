@@ -14,8 +14,8 @@ import { AlertService } from "./services/alertsService";
 import { createAlertStore } from "./services/alertStore";
 import { LocationService } from "./services/locationService";
 
-/** Where the browser may load things from. */
-const CSP = [
+/** Where the browser may load things from. vercel.json repeats it; a test keeps the two equal. */
+export const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "worker-src 'self' blob:",
   "img-src 'self' data: blob: https://tilecache.rainviewer.com https://gibs.earthdata.nasa.gov https://tiles.openfreemap.org",
   "connect-src 'self' ws: wss: https://tiles.openfreemap.org https://tilecache.rainviewer.com https://gibs.earthdata.nasa.gov",

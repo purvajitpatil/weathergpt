@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   await db.runMigrations();
 
   const { app, api, alerts, cache, engine } = await buildApp(cfg);
-  if (cfg.nodeEnv === "production") serveClient(app, path.join(process.cwd(), "dist"), true);
+  if (cfg.nodeEnv === "production") serveClient(app, path.join(process.cwd(), "dist", "web"), true);
   else {
     const { createServer: createVite } = await import("vite");
     app.use((await createVite({ server: { middlewareMode: true }, appType: "spa" })).middlewares);

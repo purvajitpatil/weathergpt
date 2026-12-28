@@ -25,11 +25,13 @@ export function requestContext(req: Request, res: Response, next: NextFunction):
   res.setHeader("Cache-Control", "no-store");
   res.removeHeader("X-Powered-By");
   const start = Date.now();
+  // How many addresses the proxies in front reported. TRUST_PROXY must match it; the addresses are not logged.
+  const forwards = (req.header("x-forwarded-for") ?? "").split(",").filter(Boolean).length;
   res.on("finish", () => {
     const durationMs = Date.now() - start;
     metricsCollector.recordRequest(res.statusCode, durationMs);
     // The path only: query strings hold places and coordinates.
-    logger.info("http", { requestId: id, endpoint: `${req.method} ${req.path}`, status: res.statusCode, durationMs });
+    logger.info("http", { requestId: id, endpoint: `${req.method} ${req.path}`, status: res.statusCode, durationMs, forwards });
   });
   next();
 }
