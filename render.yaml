@@ -53,6 +53,9 @@ services:
       # Entered by hand on weathergpt-api. It is never in this repository.
       - key: GROQ_API_KEY
         fromService: { type: web, name: weathergpt-api, envVarKey: GROQ_API_KEY }
+      # Entered by hand on weathergpt-api as well. A new setup needs a value there before its first sync.
+      - key: DURABLE_DATABASE_URL
+        fromService: { type: web, name: weathergpt-api, envVarKey: DURABLE_DATABASE_URL }
       - key: DATABASE_URL
         fromDatabase: { name: weathergpt-db, property: connectionString }
 

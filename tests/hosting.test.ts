@@ -22,7 +22,7 @@ describe("hosting settings", () => {
   });
   it("keeps the assistant's stream open to the browser and secrets out of the files", () => {
     const render = readFileSync("render.yaml", "utf8");
-    for (const secret of ["AI_SERVICE_KEY", "ML_API_KEY", "SESSION_SECRET", "GROQ_API_KEY"]) expect(render).not.toMatch(new RegExp(`key: ${secret},\\s*value:`));
+    for (const secret of ["AI_SERVICE_KEY", "ML_API_KEY", "SESSION_SECRET", "GROQ_API_KEY", "DURABLE_DATABASE_URL"]) expect(render).not.toMatch(new RegExp(`key: ${secret},\\s*value:`));
     expect(readFileSync("vercel.json", "utf8")).not.toMatch(/_KEY|SECRET|TOKEN/);
     expect(readFileSync(".github/workflows/schedule.yml", "utf8")).not.toMatch(/secrets\./);
   });
