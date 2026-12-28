@@ -26,7 +26,7 @@ State of 28 December 2026. The last section says what is **not** done.
 | `npm run lint` | No errors |
 | `npm test`, with PostgreSQL and Redis | 188 passed (122 before) |
 | `npm run build` | Succeeds |
-| `npm run test:e2e` (Chromium) | 29 passed (21 before), four of them through the real Python AI service with a stand-in model |
+| `npm run test:e2e` (Chromium) | 33 passed (21 before), four of them through the real Python AI service with a stand-in model |
 | `npm run test:ml` | 28 passed (8 before) |
 | `npm run test:ai` | 30 passed (new) |
 | `npm audit --omit=dev` | No known vulnerabilities |
@@ -72,7 +72,8 @@ Every variable is explained in `.env.example`. Migrations run at start (`npm run
 ## Known limits
 
 - **Free hosting.** Services sleep after 15 minutes; the first question after a pause can take a minute or more. Checks of
-  watches depend on GitHub's schedule, which may be late. Do not rely on it for safety.
+  watches depend on GitHub's schedule. **In its first three hours GitHub did not start it once**, so a watch was checked on
+  time while somebody was on the site, and not at all while nobody was. Do not rely on it for safety.
 - **Language model.** The free plan allows about 100 requests a day for all visitors together. After that the rule-based
   assistant answers and says so.
 - **Database.** Neon's free plan holds 1 GB and makes no backups of its own beyond a short history. Export what must not be lost.
