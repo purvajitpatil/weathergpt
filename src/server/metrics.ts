@@ -23,6 +23,12 @@ class MetricsCollector {
     }
   }
 
+  private counters = new Map<string, number>();
+  /** A named event counter, such as a tool call or a token spent. */
+  incr(name: string, by = 1): void {
+    this.counters.set(name, (this.counters.get(name) ?? 0) + by);
+  }
+
   private percentile(sorted: number[], p: number): number {
     if (sorted.length === 0) return 0;
     const idx = Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length));
@@ -40,6 +46,7 @@ class MetricsCollector {
         p95: this.percentile(sorted, 95),
         p99: this.percentile(sorted, 99),
       },
+      counters: Object.fromEntries(this.counters),
     };
   }
 
@@ -71,6 +78,9 @@ class MetricsCollector {
       `weathergpt_dependency_up{component="cache"} ${extra.cacheOk ? 1 : 0}`,
       `weathergpt_dependency_up{component="database"} ${extra.databaseOk ? 1 : 0}`,
       `weathergpt_dependency_up{component="llm"} ${extra.llmAvailable ? 1 : 0}`,
+      "# HELP weathergpt_events_total Agent, model and monitoring events since the start",
+      "# TYPE weathergpt_events_total counter",
+      ...[...this.counters].map(([name, n]) => `weathergpt_events_total{event="${name}"} ${n}`),
     ];
     return lines.join("\n") + "\n";
   }

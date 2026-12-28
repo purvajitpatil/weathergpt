@@ -1,0 +1,644 @@
+{
+ "name": "strong-wind",
+ "version": "2026.12.1",
+ "definition": "A 10 minute mean wind of at least 39 km/h (Beaufort 6) within 24 hours",
+ "kind": "probability of an event in a 24 hour window",
+ "dataset": {
+  "name": "gfs-isd/1",
+  "rows_training": 608398,
+  "events_training": 49018,
+  "rows_test": 253296,
+  "stations_training": 413,
+  "stations_held_out": 106,
+  "stations_rejected": 0
+ },
+ "provenance": [
+  {
+   "name": "NOAA GFS 0.5 degree forecasts, 18Z runs",
+   "url": "https://registry.opendata.aws/noaa-gfs-bdp-pds/",
+   "licence": "US government work"
+  },
+  {
+   "name": "NOAA Integrated Surface Database, Global Hourly",
+   "url": "https://registry.opendata.aws/noaa-isd/",
+   "licence": "US government data set; some national reports fall under WMO Resolution 40"
+  }
+ ],
+ "feature_schema": "gfs-0p50/1",
+ "features": [
+  "rain_mm",
+  "rain_max_3h",
+  "rain_steps",
+  "rain_before_6h",
+  "rain_after_6h",
+  "gust_max",
+  "wind_mean",
+  "wind_max",
+  "t_mean",
+  "t_max",
+  "dewpoint_mean",
+  "dew_depression_min",
+  "cape_max",
+  "cape_mean",
+  "pwat_mean",
+  "pwat_max",
+  "cloud_mean",
+  "pressure_min",
+  "pressure_change",
+  "u_mean",
+  "v_mean",
+  "lead_h",
+  "season_sin",
+  "season_cos"
+ ],
+ "feature_range": {
+  "rain_mm": [
+   0.0,
+   76.8126
+  ],
+  "rain_max_3h": [
+   0.0,
+   27.8984
+  ],
+  "rain_steps": [
+   0.0,
+   8.0
+  ],
+  "rain_before_6h": [
+   0.0,
+   25.6594
+  ],
+  "rain_after_6h": [
+   0.0,
+   25.7365
+  ],
+  "gust_max": [
+   0.9641,
+   28.7928
+  ],
+  "wind_mean": [
+   0.4381,
+   16.5684
+  ],
+  "wind_max": [
+   0.7554,
+   20.9095
+  ],
+  "t_mean": [
+   -49.465,
+   38.966
+  ],
+  "t_max": [
+   -46.0913,
+   45.1878
+  ],
+  "dewpoint_mean": [
+   -59.0607,
+   26.4561
+  ],
+  "dew_depression_min": [
+   0.0067,
+   32.25
+  ],
+  "cape_max": [
+   0.0,
+   3476.1893
+  ],
+  "cape_mean": [
+   0.0,
+   2877.6688
+  ],
+  "pwat_mean": [
+   0.2413,
+   71.1411
+  ],
+  "pwat_max": [
+   0.2864,
+   73.9803
+  ],
+  "cloud_mean": [
+   0.0,
+   100.0
+  ],
+  "pressure_min": [
+   964.2505,
+   1045.86
+  ],
+  "pressure_change": [
+   -26.5957,
+   26.4141
+  ],
+  "u_mean": [
+   -11.5475,
+   13.8725
+  ],
+  "v_mean": [
+   -11.8626,
+   10.9879
+  ],
+  "lead_h": [
+   6.0,
+   36.0
+  ],
+  "season_sin": [
+   -1.0,
+   1.0
+  ],
+  "season_cos": [
+   -1.0,
+   1.0
+  ]
+ },
+ "training_period": [
+  "2023-01-01",
+  "2024-12-28"
+ ],
+ "test_period": [
+  "2025-01-01",
+  "2025-08-23"
+ ],
+ "coverage": {
+  "area": "world, 80S to 80N",
+  "lead_hours": [
+   6,
+   60
+  ],
+  "runs": "trained on 18Z runs"
+ },
+ "config": {
+  "objective": "binary:logistic",
+  "tree_method": "hist",
+  "max_depth": 4,
+  "eta": 0.06,
+  "min_child_weight": 60,
+  "subsample": 0.7,
+  "colsample_bytree": 0.7,
+  "reg_lambda": 5.0,
+  "max_bin": 128,
+  "seed": 4,
+  "trees": 67,
+  "tried_in_training_period": [
+   {
+    "depth": 4,
+    "place_features": true,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.16061
+   },
+   {
+    "depth": 4,
+    "place_features": true,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.16175
+   },
+   {
+    "depth": 4,
+    "place_features": false,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.15373
+   },
+   {
+    "depth": 4,
+    "place_features": false,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.15381
+   },
+   {
+    "depth": 6,
+    "place_features": true,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.16138
+   },
+   {
+    "depth": 6,
+    "place_features": true,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.16145
+   },
+   {
+    "depth": 6,
+    "place_features": false,
+    "starts_at_corrected_forecast": true,
+    "log_loss": 0.15423
+   },
+   {
+    "depth": 6,
+    "place_features": false,
+    "starts_at_corrected_forecast": false,
+    "log_loss": 0.15435
+   }
+  ]
+ },
+ "start": {
+  "coef": [
+   -6.292513847351074,
+   1.525315523147583,
+   -0.0447533093392849
+  ],
+  "intercept": 1.6141290664672852,
+  "terms": [
+   "log1p(amount)",
+   "log1p(amount)^2",
+   "lead_h/24"
+  ]
+ },
+ "calibration": {
+  "method": "Platt scaling on the rolling-origin folds, at stations left out of each fold",
+  "a": 1.0155445454384013,
+  "b": 0.0023573761447237057
+ },
+ "threshold": 0.23,
+ "metrics": {
+  "unseen_places_and_time": {
+   "n": 53407,
+   "events": 4131,
+   "rate": 0.07735,
+   "brier": 0.04825,
+   "roc_auc": 0.8924,
+   "pr_auc": 0.5691,
+   "precision": 0.5397,
+   "recall": 0.528,
+   "f1": 0.5338,
+   "skill_vs_corrected_gfs": 0.0728,
+   "skill_vs_corrected_gfs_95": [
+    0.0573,
+    0.0909
+   ],
+   "skill_vs_climatology": 0.0662,
+   "skill_vs_climatology_95": [
+    0.0354,
+    0.0965
+   ],
+   "baselines": {
+    "corrected_gfs": {
+     "n": 53407,
+     "events": 4131,
+     "rate": 0.07735,
+     "brier": 0.05204,
+     "roc_auc": 0.8537,
+     "pr_auc": 0.502
+    },
+    "climatology": {
+     "n": 53407,
+     "events": 4131,
+     "rate": 0.07735,
+     "brier": 0.05168,
+     "roc_auc": 0.8975,
+     "pr_auc": 0.4902
+    },
+    "gfs_yes_no": {
+     "brier": 0.07007,
+     "precision": 0.5646,
+     "recall": 0.4115,
+     "f1": 0.4761
+    },
+    "rules_3_0": {
+     "rule": "forecast wind of 50 km/h or more",
+     "precision": 0.8347,
+     "recall": 0.1699,
+     "f1": 0.2824
+    },
+    "persistence": {
+     "n": 52269,
+     "brier": 0.09088,
+     "precision": 0.4146,
+     "recall": 0.4152,
+     "f1": 0.4149
+    }
+   }
+  },
+  "seen_places_new_time": {
+   "n": 199889,
+   "events": 15349,
+   "rate": 0.07679,
+   "brier": 0.04684,
+   "roc_auc": 0.901,
+   "pr_auc": 0.5747,
+   "precision": 0.4995,
+   "recall": 0.5927,
+   "f1": 0.5421,
+   "skill_vs_corrected_gfs": 0.1301,
+   "skill_vs_corrected_gfs_95": [
+    0.1191,
+    0.1402
+   ],
+   "skill_vs_climatology": 0.0841,
+   "skill_vs_climatology_95": [
+    0.0631,
+    0.1022
+   ],
+   "baselines": {
+    "corrected_gfs": {
+     "n": 199889,
+     "events": 15349,
+     "rate": 0.07679,
+     "brier": 0.05385,
+     "roc_auc": 0.8493,
+     "pr_auc": 0.46
+    },
+    "climatology": {
+     "n": 199889,
+     "events": 15349,
+     "rate": 0.07679,
+     "brier": 0.05114,
+     "roc_auc": 0.8928,
+     "pr_auc": 0.4948
+    },
+    "gfs_yes_no": {
+     "brier": 0.07534,
+     "precision": 0.5119,
+     "recall": 0.4056,
+     "f1": 0.4526
+    },
+    "rules_3_0": {
+     "rule": "forecast wind of 50 km/h or more",
+     "precision": 0.7582,
+     "recall": 0.173,
+     "f1": 0.2818
+    },
+    "persistence": {
+     "n": 193605,
+     "brier": 0.09059,
+     "precision": 0.4148,
+     "recall": 0.4149,
+     "f1": 0.4149
+    }
+   }
+  },
+  "rolling_origin": [
+   {
+    "from": "2023-07-01",
+    "to": "2024-01-01",
+    "trees": 15,
+    "n": 48621,
+    "events": 5688,
+    "rate": 0.11699,
+    "brier": 0.06838,
+    "roc_auc": 0.8909,
+    "pr_auc": 0.613
+   },
+   {
+    "from": "2024-01-01",
+    "to": "2024-07-01",
+    "trees": 119,
+    "n": 47895,
+    "events": 3360,
+    "rate": 0.07015,
+    "brier": 0.04713,
+    "roc_auc": 0.9002,
+    "pr_auc": 0.4987
+   },
+   {
+    "from": "2024-07-01",
+    "to": "2025-01-01",
+    "trees": 67,
+    "n": 53862,
+    "events": 3057,
+    "rate": 0.05676,
+    "brier": 0.03832,
+    "roc_auc": 0.9005,
+    "pr_auc": 0.5173
+   }
+  ],
+  "by_season": {
+   "January to March": {
+    "n": 97090,
+    "events": 8377,
+    "brier": 0.05252,
+    "roc_auc": 0.8947,
+    "pr_auc": 0.5724,
+    "f1": 0.5499,
+    "skill_vs_corrected_gfs": 0.1016,
+    "skill_vs_climatology": 0.0976
+   },
+   "April to June": {
+    "n": 99025,
+    "events": 7598,
+    "brier": 0.04727,
+    "roc_auc": 0.896,
+    "pr_auc": 0.5723,
+    "f1": 0.5326,
+    "skill_vs_corrected_gfs": 0.1271,
+    "skill_vs_climatology": 0.0759
+   },
+   "July and August": {
+    "n": 57181,
+    "events": 3505,
+    "brier": 0.03778,
+    "roc_auc": 0.9085,
+    "pr_auc": 0.5721,
+    "f1": 0.5338,
+    "skill_vs_corrected_gfs": 0.1376,
+    "skill_vs_climatology": 0.0469
+   }
+  },
+  "by_lead": {
+   "day 1": {
+    "n": 169690,
+    "events": 12917,
+    "brier": 0.04717,
+    "roc_auc": 0.895,
+    "pr_auc": 0.5636,
+    "f1": 0.5342,
+    "skill_vs_corrected_gfs": 0.1086,
+    "skill_vs_climatology": 0.0751
+   },
+   "day 2": {
+    "n": 83606,
+    "events": 6563,
+    "brier": 0.04707,
+    "roc_auc": 0.9051,
+    "pr_auc": 0.5899,
+    "f1": 0.5531,
+    "skill_vs_corrected_gfs": 0.1375,
+    "skill_vs_climatology": 0.0906
+   }
+  },
+  "by_region": {
+   "Indian region": {
+    "n": 41062,
+    "events": 73,
+    "brier": 0.00265,
+    "roc_auc": 0.6445,
+    "pr_auc": 0.0043,
+    "f1": 0.0209,
+    "skill_vs_corrected_gfs": 0.7361,
+    "skill_vs_climatology": -0.273
+   },
+   "elsewhere": {
+    "n": 212234,
+    "events": 19407,
+    "brier": 0.05574,
+    "roc_auc": 0.8868,
+    "pr_auc": 0.5772,
+    "f1": 0.5429,
+    "skill_vs_corrected_gfs": 0.0989,
+    "skill_vs_climatology": 0.0826
+   }
+  },
+  "reliability_unseen": [
+   {
+    "from": 0.0,
+    "to": 0.1,
+    "n": 45936,
+    "forecast": 0.018,
+    "observed": 0.0277
+   },
+   {
+    "from": 0.1,
+    "to": 0.2,
+    "n": 2939,
+    "forecast": 0.1416,
+    "observed": 0.1905
+   },
+   {
+    "from": 0.2,
+    "to": 0.3,
+    "n": 1398,
+    "forecast": 0.2452,
+    "observed": 0.299
+   },
+   {
+    "from": 0.3,
+    "to": 0.4,
+    "n": 865,
+    "forecast": 0.3476,
+    "observed": 0.3584
+   },
+   {
+    "from": 0.4,
+    "to": 0.5,
+    "n": 634,
+    "forecast": 0.4479,
+    "observed": 0.4842
+   },
+   {
+    "from": 0.5,
+    "to": 0.6,
+    "n": 516,
+    "forecast": 0.5483,
+    "observed": 0.6105
+   },
+   {
+    "from": 0.6,
+    "to": 0.7,
+    "n": 388,
+    "forecast": 0.645,
+    "observed": 0.7448
+   },
+   {
+    "from": 0.7,
+    "to": 0.8,
+    "n": 270,
+    "forecast": 0.749,
+    "observed": 0.837
+   },
+   {
+    "from": 0.8,
+    "to": 0.9,
+    "n": 242,
+    "forecast": 0.8491,
+    "observed": 0.9132
+   },
+   {
+    "from": 0.9,
+    "to": 1.0,
+    "n": 219,
+    "forecast": 0.9494,
+    "observed": 0.9726
+   }
+  ],
+  "runs_at_06z": {
+   "n": 44221,
+   "events": 3762,
+   "rate": 0.08507,
+   "brier": 0.05184,
+   "roc_auc": 0.8926,
+   "pr_auc": 0.5748,
+   "skill_vs_corrected_gfs": 0.114,
+   "skill_vs_corrected_gfs_95": [
+    0.1004,
+    0.128
+   ]
+  },
+  "confirmation_2022_unseen_places": {
+   "n": 29756,
+   "events": 2471,
+   "rate": 0.08304,
+   "brier": 0.04759,
+   "roc_auc": 0.9152,
+   "pr_auc": 0.6297,
+   "skill_vs_corrected_gfs": 0.1045,
+   "skill_vs_corrected_gfs_95": [
+    0.0854,
+    0.1247
+   ]
+  },
+  "confirmation_2022_all_places": {
+   "n": 147111,
+   "events": 12379,
+   "rate": 0.08415,
+   "brier": 0.04842,
+   "roc_auc": 0.9119,
+   "pr_auc": 0.6169,
+   "skill_vs_corrected_gfs": 0.1337,
+   "skill_vs_corrected_gfs_95": [
+    0.1252,
+    0.1421
+   ]
+  }
+ },
+ "baselines": [
+  "corrected_gfs",
+  "climatology",
+  "gfs_yes_no",
+  "rules_3_0",
+  "persistence"
+ ],
+ "gate": {
+  "passed": true,
+  "rule": "Brier skill against the corrected GFS forecast and against climatology, 95% interval above zero, places and time not seen in training. The first must hold again on forecasts of 2022, which no choice was based on",
+  "reason": "skill +0.073 [0.0573, 0.0909] against the corrected forecast, +0.066 [0.0354, 0.0965] against climatology, +0.104 [0.0854, 0.1247] against the corrected forecast of 2022"
+ },
+ "importance": [
+  {
+   "feature": "t_max",
+   "gain": 0.336
+  },
+  {
+   "feature": "t_mean",
+   "gain": 0.124
+  },
+  {
+   "feature": "pressure_min",
+   "gain": 0.108
+  },
+  {
+   "feature": "dewpoint_mean",
+   "gain": 0.06
+  },
+  {
+   "feature": "wind_max",
+   "gain": 0.058
+  },
+  {
+   "feature": "lead_h",
+   "gain": 0.045
+  },
+  {
+   "feature": "dew_depression_min",
+   "gain": 0.033
+  },
+  {
+   "feature": "gust_max",
+   "gain": 0.032
+  }
+ ],
+ "amount": {
+  "feature": "wind_max",
+  "unit": "km/h"
+ },
+ "created_at": "2026-12-28T19:47:17+00:00",
+ "checksums": {
+  "model.ubj": "b30d47fb33c2e28714a3d13375f124c872abf5fcf92489d50826fb52c0c976a0"
+ }
+}

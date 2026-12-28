@@ -51,7 +51,7 @@ export const pushSchema = z.object({
 }).strict();
 export type PushSubscriptionData = z.infer<typeof pushSchema>;
 
-export interface Notice { title: string; body: string; type: Rule["type"]; url: string; read: boolean; ruleId: string }
+export interface Notice { title: string; body: string; type: Rule["type"] | "monitoring"; url: string; read: boolean; ruleId: string }
 interface Finding { key: string; title: string; body: string; urgent?: boolean; official?: boolean }
 
 export const MAX_RULES = 20;
@@ -107,10 +107,15 @@ export class NotificationService {
     if (found.key === lastKey && (found.official || (lastSentAt && now - Date.parse(lastSentAt) < COOLDOWN_MS))) return false;
     if (inQuietHours(settings, now) && !found.urgent) return false;
     const notice: Notice = { title: found.title, body: found.body, type: rule.data.type, url: rule.data.type === "warning" ? "/#/alerts" : "/#/overview", read: false, ruleId: rule.id };
-    await this.d.store.put(rule.sessionId, "notice", notice);
     await this.d.store.put(rule.sessionId, "rule", { ...rule.data, lastSentAt: new Date(now).toISOString(), lastKey: found.key }, rule.id);
-    await this.push(rule.sessionId, notice, found.urgent);
+    await this.deliver(rule.sessionId, notice, found.urgent);
     return true;
+  }
+
+  /** Puts a notice in the in-app list and sends it to the person's devices. */
+  async deliver(sessionId: string, notice: Notice, urgent = false): Promise<void> {
+    await this.d.store.put(sessionId, "notice", notice);
+    await this.push(sessionId, notice, urgent);
   }
 
   async evaluate(rule: Rule, lang: string, now = Date.now()): Promise<Finding | null> {

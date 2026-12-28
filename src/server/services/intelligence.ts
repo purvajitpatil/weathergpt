@@ -15,7 +15,7 @@ import { openMeteoAirPoints, openMeteoModelRun, openMeteoPoints, type ModelRun, 
 import { summarizeHistory, type HistoricalDailyPoint } from "../providers/openMeteoHistorical";
 import { agricultureEngine } from "./agricultureEngine";
 import { computeMultiHazardRisk } from "./riskEngine";
-import { predictHazards } from "./mlClient";
+import { ML_KINDS, predict, type MlKind, type MlPrediction } from "./mlClient";
 import { aqiStatus, combineStatus } from "./dataStatus";
 import { haversineKm } from "./locationService";
 import { assessOutdoor, comparePlaces, type Activity } from "./activity";
@@ -255,17 +255,26 @@ export class Intelligence {
   // ── risk ─────────────────────────────────────────────────────────────────
   async risk(location: ResolvedLocation) {
     const data = await this.d.engine.gatherData(location, "precipitation");
-    const model = data.current ? await predictHazards(this.d.cfg.mlInferenceUrl, location, data.current, { apiKey: this.d.cfg.mlApiKey }) : null;
-    const rain = model?.predictions.find((p) => p.hazard === "rain_6h")?.probability ?? undefined;
-    const flood = data.mode === "live" ? await this.flood(location).catch(() => null) : null;
+    const [models, flood] = await Promise.all([this.ml(location), data.mode === "live" ? this.flood(location).catch(() => null) : null]);
     return {
       location, risk: data.risk,
-      hazards: computeMultiHazardRisk({ weather: data.current, forecast: data.forecast, alerts: data.alerts, hazardType: "heavy_rain", modelVersion: model?.modelVersion, calibratedProbability: rain }),
-      hazardModel: model, hazardModelStatus: model ? "LIVE" : this.d.cfg.mlInferenceUrl ? "UNAVAILABLE" : "NOT_CONFIGURED",
+      hazards: computeMultiHazardRisk({ weather: data.current, forecast: data.forecast, alerts: data.alerts, hazardType: "heavy_rain" }),
+      models, modelStatus: models.some((m) => m.status === "ok") ? "LIVE" : this.d.cfg.mlInferenceUrl ? "UNAVAILABLE" : "NOT_CONFIGURED",
       river: flood?.floodRisk ?? null, alerts: data.alerts, warningsInfo: data.warningsInfo,
       dataStatus: data.dataStatus, componentStatus: data.componentStatus, sources: data.sources, mode: data.mode,
       note: "A computed assessment from forecasts. It is not an official warning or an official probability.",
     };
+  }
+
+  /** Trained models for one place. Only answers are cached, so a service that was asleep is asked again. */
+  async ml(location: { latitude: number; longitude: number; elevationM?: number }, kinds: readonly MlKind[] = ML_KINDS): Promise<MlPrediction[]> {
+    if (getRegistry().mode === "demo") return kinds.map((kind) => ({ kind, status: "unavailable", reason: "Models need live forecasts and are not invented in demo mode.", definition: "", generated_at: new Date().toISOString() }));
+    const key = `ml:v4:${this.at(location)}`;
+    const known = await this.d.cache.get<MlPrediction[]>(key);
+    if (known) return kinds.map((k) => known.find((p) => p.kind === k)!).filter(Boolean);
+    const all = await predict({ url: this.d.cfg.mlInferenceUrl, apiKey: this.d.cfg.mlApiKey, timeoutMs: 40_000 }, location);
+    if (all.some((p) => p.status === "ok")) await this.d.cache.set(key, all, 1800);
+    return all.filter((p) => kinds.includes(p.kind));
   }
 
   async outdoor(location: ResolvedLocation, activity: Activity) {

@@ -59,6 +59,25 @@ export interface AppConfig {
   vapidPrivateKey?: string;
   vapidSubject?: string;
   retentionDays: number;
+  // ─── 4.0: agents ───────────────────────────────────────────────────
+  /** the Python service that runs the agent graph and talks to the language model */
+  aiServiceUrl?: string;
+  /** shared secret between this server and the AI service; also signs run tokens */
+  aiServiceKey?: string;
+  /** model requests all visitors together may cause in one day (UTC) */
+  llmDailyRequests: number;
+  llmSessionDailyQuestions: number;
+  /** where the schedule must call from: "owner/repository" on GitHub */
+  scheduleRepository?: string;
+  scheduleRef: string;
+  scheduleKey?: string;
+  publicUrl?: string;
+  /** false when a separate worker process does the monitoring */
+  embeddedWorker: boolean;
+  /** false: without visitors the recurring work is left to the schedule, so that a free database can go to sleep */
+  idleJobs: boolean;
+  /** the database used before, copied once into an empty new one */
+  previousDatabaseUrl?: string;
   /** proxies in front of the app whose X-Forwarded-For can be believed */
   trustProxy: number;
 }
@@ -77,7 +96,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (demoModeRaw === "on" || demoModeRaw === "true") demoMode = "on";
   else if (demoModeRaw === "off" || demoModeRaw === "false") demoMode = "off";
 
-  const databaseUrl = env.DATABASE_URL || undefined;
+  // The free database of the host is deleted after 30 days, so a lasting one wins when it is set.
+  const databaseUrl = env.DURABLE_DATABASE_URL || env.DATABASE_URL || undefined;
   const redisUrl = env.REDIS_URL || undefined;
   const geminiApiKey = env.GEMINI_API_KEY || undefined;
   const mlInferenceUrl = env.ML_INFERENCE_URL || undefined;
@@ -134,6 +154,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     vapidSubject: env.VAPID_SUBJECT || undefined,
     retentionDays: Number(env.RETENTION_DAYS || 90),
     trustProxy: Number(env.TRUST_PROXY || 0),
+    // Render gives the address of a private service as host:port without a scheme.
+    aiServiceUrl: env.AI_SERVICE_URL ? (/^https?:/.test(env.AI_SERVICE_URL) ? env.AI_SERVICE_URL : `http://${env.AI_SERVICE_URL}`) : undefined,
+    aiServiceKey: env.AI_SERVICE_KEY || undefined,
+    llmDailyRequests: Number(env.LLM_DAILY_REQUESTS || 90),
+    llmSessionDailyQuestions: Number(env.LLM_SESSION_DAILY_QUESTIONS || 15),
+    scheduleRepository: env.SCHEDULE_REPOSITORY || undefined,
+    scheduleRef: env.SCHEDULE_REF || "refs/heads/master",
+    scheduleKey: env.SCHEDULE_KEY || undefined,
+    publicUrl: env.PUBLIC_API_URL || env.RENDER_EXTERNAL_URL || undefined,
+    embeddedWorker: (env.EMBEDDED_WORKER || "true").toLowerCase() !== "false",
+    idleJobs: (env.IDLE_JOBS || "true").toLowerCase() !== "false",
+    previousDatabaseUrl: env.DURABLE_DATABASE_URL && env.DATABASE_URL !== env.DURABLE_DATABASE_URL ? env.DATABASE_URL || undefined : undefined,
   };
 
   return config;

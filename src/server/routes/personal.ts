@@ -22,7 +22,7 @@ const feedbackBody = z.object({
 }).strip();
 const SESSION_SECONDS = 86_400 * 30;
 
-export function personalRoutes({ cfg, engine, alerts, cache, llm, intel, conversations, store, notifications }: RouteDeps): Router {
+export function personalRoutes({ cfg, engine, alerts, cache, llm, intel, conversations, store, notifications, agents }: RouteDeps): Router {
   const r = Router();
   const copilot = new Copilot({ engine, intel, alerts, cache, llm, embed: huggingFaceEmbed(cfg.hfApiKey, cfg.embeddingModel) });
   const uuid = (v: unknown) => parse(z.uuid(), v, "invalid_id");
@@ -36,7 +36,7 @@ export function personalRoutes({ cfg, engine, alerts, cache, llm, intel, convers
   }));
   r.delete("/auth/session", handler(async (req, res) => {
     const id = needSession(req);
-    await Promise.all([conversations.deleteForSession(id), store.removeAll(id)]);
+    await Promise.all([conversations.deleteForSession(id), store.removeAll(id), agents.removeAll(id)]);
     res.json(ok({ deleted: true }));
   }));
 

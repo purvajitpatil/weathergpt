@@ -76,7 +76,8 @@ def daily_totals(rain: pd.DataFrame) -> pd.Series:
     """Rain over the 24 hours that end at each 3 hourly time. A total exists only when the whole day is accounted for."""
     if rain.empty:
         return pd.Series(dtype=float)
-    rain = rain.assign(end=rain.time.dt.round("h"))
+    # A year without any rain report is an empty, untyped column; it must not change the type of the others.
+    rain = rain.assign(end=pd.to_datetime(rain.time).dt.round("h"), stated_zero=rain.stated_zero.astype(bool))
     measured = rain[~rain.stated_zero].groupby(["end", "hours"]).mm.max()
     by_period = {h: s.droplevel("hours") for h, s in measured.groupby(level="hours")}
     stated = set(rain[rain.stated_zero].end)
@@ -109,14 +110,14 @@ def daily_totals(rain: pd.DataFrame) -> pd.Series:
     return pd.Series(out, dtype=float)
 
 
-def one(job: tuple[str, Path]) -> tuple[str, int, int]:
-    station, out = job
+def one(job: tuple[str, Path, list[int]]) -> tuple[str, int, int]:
+    station, out, years = job
     a, b = out / f"{station}.obs.parquet", out / f"{station}.rain.parquet"
     if a.exists() and b.exists():
         return station, -1, -1
     obs, rain = [], []
     with requests.Session() as http:
-        for year in YEARS:
+        for year in years:
             r = http.get(f"{ISD}/{year}/{station}.csv", timeout=120)
             if r.status_code == 404:
                 continue
@@ -124,6 +125,8 @@ def one(job: tuple[str, Path]) -> tuple[str, int, int]:
             o, p = parse(r.text)
             obs.append(o)
             rain.append(p)
+    if not obs:
+        obs, rain = [parse("DATE,REPORT_TYPE,WND,TMP,DEW,REM\n")[0]], [parse("DATE,REPORT_TYPE,WND,TMP,DEW,REM\n")[1]]
     o = pd.concat(obs, ignore_index=True)
     total = daily_totals(pd.concat(rain, ignore_index=True))
     # Physical limits: the world record for 24 hours is 1825 mm, and QC lets some coding errors through.
@@ -142,11 +145,12 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--processes", type=int, default=4)
     ap.add_argument("--only", help="one station id")
+    ap.add_argument("--years", type=int, nargs="*", default=list(YEARS))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     ids = [a.only] if a.only else pd.read_csv(STATIONS, dtype={"station": str}).station
     with ProcessPoolExecutor(a.processes) as pool:
-        for n, (s, o, r) in enumerate(pool.map(one, [(s, a.out) for s in ids]), 1):
+        for n, (s, o, r) in enumerate(pool.map(one, [(s, a.out, a.years) for s in ids]), 1):
             if n % 50 == 0 or a.only:
                 print(n, "of", len(ids), s, o, "reports,", r, "24 h totals", flush=True)
 

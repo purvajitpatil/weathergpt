@@ -97,7 +97,7 @@ function Risks({ place }: { place: Place }) {
               {h.drivers.length > 0 && <p className="mt-1 text-xs text-muted">{t("because")}: {h.drivers.join("; ").replaceAll("_", " ")}</p>}
               {h.missingInputs.length > 0 && <p className="text-xs text-muted">{t("missing")}: {h.missingInputs.join(", ").replaceAll("_", " ")}</p>}</div>
           ); })}
-          {d.hazardModel && <div className="text-sm"><h3 className="font-medium">{t("mlTitle")}</h3><ul className="mt-1 space-y-1">{d.hazardModel.predictions.map((p) => <li key={p.hazard} className="flex justify-between gap-3"><span>{p.definition}</span><span className="shrink-0">{p.probability === null ? t("withheld") : f.percent(p.probability * 100)}</span></li>)}</ul><p className="mt-1 text-xs text-muted">{d.hazardModel.disclaimer}</p></div>}
+          <ModelRisks list={d.models} />
           <p className="text-xs text-muted">{t("riskNote")}</p>
         </div>
       )}</Loader>
