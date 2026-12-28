@@ -1,720 +1,113 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { 
-  Header 
-} from './components/Header';
-import { 
-  QuickPrompts 
-} from './components/QuickPrompts';
-import { 
-  MobilePreviewCard 
-} from './components/MobilePreviewCard';
-import { 
-  AssistantAnswerCard 
-} from './components/AssistantAnswerCard';
-import { 
-  AlertCard 
-} from './components/AlertCard';
-import { 
-  AQIGauge 
-} from './components/AQIGauge';
-import { 
-  BottomFeatureStrip 
-} from './components/BottomFeatureStrip';
-import { 
-  FooterTrustBar 
-} from './components/FooterTrustBar';
-import { 
-  MobileBottomNav 
-} from './components/MobileBottomNav';
-import { 
-  MapModal, 
-  AlertDetailModal, 
-  SetAlertModal, 
-  MoreDetailsModal 
-} from './components/Modals';
-import { 
-  ChatMessage, 
-  LocationWeather, 
-  AlertItem, 
-  AQIData, 
-  WeatherStats 
-} from './types';
-import { 
-  api, 
-  mapChatToStructured, 
-  mapWeatherToLocationWeather, 
-  mapAlertsToItems, 
-  mapAqi,
-  type ServerLocation
-} from './lib/api';
-import { LocationBar, type SavedLocationPref } from './components/LocationBar';
-import { useRealtime } from './lib/realtime';
-import { 
-  Mic, 
-  MicOff, 
-  ArrowUp, 
-  Sparkles
-} from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Activity, Bell, Bot, CalendarDays, CloudSun, Ellipsis, History as HistoryIcon, Info, LocateFixed, Map as MapIcon, Radar, Route, Scale, Settings as SettingsIcon, Sprout, WifiOff, Wind, X, type LucideIcon } from "lucide-react";
+import { DeviceNotice, LocationPrompt } from "./components/LocationHelp";
+import { PlaceSearch } from "./components/PlaceSearch";
+import { Card, IconButton, Spinner, useApp } from "./components/ui";
+import { loadLanguage, type Key } from "./lib/i18n";
+import { choosePlace, type Place } from "./lib/store";
+import { useAlertChanges, useDark, useOnline, useRoute } from "./lib/hooks";
+import { useDevicePlace } from "./lib/usePlace";
+import { Overview, WorldNow } from "./views/Overview";
+import { Forecast } from "./views/Forecast";
+import { Alerts } from "./views/Alerts";
+import { Air } from "./views/Air";
+import { History } from "./views/History";
 
-const DEFAULT_CITY = 'Pune';
+const MapView = lazy(() => import("./views/MapView").then((m) => ({ default: m.MapView })));
+const Assistant = lazy(() => import("./views/Assistant").then((m) => ({ default: m.Assistant })));
+const plan = () => import("./views/Plan");
+const Trip = lazy(() => plan().then((m) => ({ default: m.Trip })));
+const Farm = lazy(() => plan().then((m) => ({ default: m.Farm })));
+const Activities = lazy(() => plan().then((m) => ({ default: m.Activities })));
+const Compare = lazy(() => plan().then((m) => ({ default: m.Compare })));
+const SettingsView = lazy(() => import("./views/SettingsView").then((m) => ({ default: m.SettingsView })));
 
-// Neutral loading placeholder — real values are fetched from /api/v1 on mount.
-const PLACEHOLDER_LOCATION: LocationWeather = {
-  city: DEFAULT_CITY,
-  state: '',
-  country: '',
-  temp: NaN,
-  feelsLike: NaN,
-  condition: 'loading live/demo data…',
-  high: NaN,
-  low: NaN,
-  humidity: 0,
-  windSpeed: 0,
-  aqi: 0,
-  aqiLabel: 'Good',
-  banner: undefined,
-  bgImage: undefined,
-};
-
-const INITIAL_ALERTS: AlertItem[] = [];
-
-const INITIAL_AQI: AQIData | null = null;
-
-const INITIAL_MESSAGES: ChatMessage[] = [
-  {
-    id: 'msg-welcome',
-    sender: 'assistant',
-    text: 'Ask about current weather, forecasts, alerts, air quality, or crops (e.g. soybean) — I will answer using real Open-Meteo data when available, or clearly labeled demo fixtures offline.',
-    timestamp: '10:14 AM'
-  }
+interface Page { id: string; label: Key; icon: LucideIcon; needsPlace?: boolean; more?: boolean }
+const PAGES: Page[] = [
+  { id: "overview", label: "overview", icon: CloudSun, needsPlace: true },
+  { id: "forecast", label: "forecast", icon: CalendarDays, needsPlace: true },
+  { id: "map", label: "worldMap", icon: MapIcon },
+  { id: "radar", label: "radar", icon: Radar },
+  { id: "air", label: "airQuality", icon: Wind, needsPlace: true },
+  { id: "alerts", label: "alerts", icon: Bell },
+  { id: "history", label: "history", icon: HistoryIcon, needsPlace: true },
+  { id: "assistant", label: "assistant", icon: Bot },
+  { id: "trip", label: "trip", icon: Route, more: true },
+  { id: "farm", label: "farm", icon: Sprout, needsPlace: true, more: true },
+  { id: "outdoor", label: "outdoor", icon: Activity, needsPlace: true, more: true },
+  { id: "compare", label: "compare", icon: Scale, more: true },
+  { id: "settings", label: "settings", icon: SettingsIcon, more: true },
 ];
+const TABS = ["overview", "forecast", "map", "assistant"];
 
 export default function App() {
-  const [currentLanguage, setCurrentLanguage] = useState<string>('en');
-  const [activeTab, setActiveTab] = useState<string>('Dashboard');
-  const [mobilePreviewMode, setMobilePreviewMode] = useState<boolean>(false);
-  const [activeMobileNav, setActiveMobileNav] = useState<string>('Home');
-  
-  // Data States
-  const [weather, setWeather] = useState<LocationWeather>(PLACEHOLDER_LOCATION);
-  const [alerts, setAlerts] = useState<AlertItem[]>(INITIAL_ALERTS);
-  const [aqi, setAqi] = useState<AQIData | null>(INITIAL_AQI);
-  const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
-  const [dataMode, setDataMode] = useState<'live' | 'demo' | undefined>(undefined);
-  const [isWeatherLoading, setIsWeatherLoading] = useState<boolean>(true);
-  const [needsPermissionPrompt, setNeedsPermissionPrompt] = useState<boolean>(() => {
-    try { return !localStorage.getItem('weathergpt_last_location'); } catch { return true; }
-  });
-  const [favorites, setFavorites] = useState<SavedLocationPref[]>(() => {
-    try {
-      const raw = localStorage.getItem('weathergpt_favorites');
-      return raw ? JSON.parse(raw) : [];
-    } catch { return []; }
-  });
-  const [activeCoords, setActiveCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const { t, s } = useApp();
+  const [route, go] = useRoute(PAGES.map((p) => p.id));
+  const dark = useDark(s.theme);
+  const online = useOnline();
+  const changed = useAlertChanges();
+  const device = useDevicePlace();
+  const [question, setQuestion] = useState<string | null>(null);
+  const [comparing, setComparing] = useState<Place[]>([]);
+  const [sheet, setSheet] = useState(false);
+  const page = PAGES.find((p) => p.id === route)!;
+  const { place } = s;
 
-  // Realtime (WebSocket) state
-  const realtime = useRealtime(DEFAULT_CITY);
+  useEffect(() => { document.documentElement.lang = s.lang; void loadLanguage(s.lang); }, [s.lang]);
+  useEffect(() => { document.title = `${place && page.needsPlace ? `${place.name} · ` : ""}${t(page.label)} · WeatherGPT`; setSheet(false); });
+  const ask = (q: string) => { setQuestion(q); go("assistant"); };
+  const compare = (p: Place) => { setComparing((l) => (l.some((x) => x.fullLabel === p.fullLabel) ? l : [...l, p].slice(-5))); go("compare"); };
 
-  // Track which location we're subscribed to on the WebSocket
-  const subscribedLocationRef = useRef<string | null>(DEFAULT_CITY);
-  
-  // Chat composer state
-  const [inputText, setInputText] = useState<string>('');
-  const [isAiLoading, setIsAiLoading] = useState<boolean>(false);
-  
-  // Voice state
-  const [voiceState, setVoiceState] = useState<'idle' | 'listening' | 'processing' | 'unsupported'>('idle');
-  const speechRecognitionRef = useRef<SpeechRecognition | null>(null);
-
-  // Modals state
-  const [mapModalOpen, setMapModalOpen] = useState<boolean>(false);
-  const [selectedAlertForModal, setSelectedAlertForModal] = useState<AlertItem | null>(null);
-  const [setAlertModalOpen, setSetAlertModalOpen] = useState<boolean>(false);
-  const [moreDetailsModalOpen, setMoreDetailsModalOpen] = useState<boolean>(false);
-  const [activeStatsForModal, setActiveStatsForModal] = useState<WeatherStats>({
-    rainChance: 0, tempMax: 0, tempMin: 0, wind: 0, humidity: 0, cloudCover: 0,
-  });
-
-  const chatContainerRef = useRef<HTMLDivElement>(null);
-
-  // Scroll to bottom when messages update
-  useEffect(() => {
-    if (chatContainerRef.current) {
-      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
-    }
-  }, [messages, isAiLoading]);
-
-  // Load weather + alerts + aqi for a given city (shared by mount, location change, and realtime)
-  const loadWeatherForCity = useCallback(async (cityName: string) => {
-    try {
-      const data = await api.weather(cityName);
-      setWeather(mapWeatherToLocationWeather(data));
-      if (!dataMode) setDataMode(data.mode);
-      setAlerts(mapAlertsToItems(data.alerts));
-      setAqi(mapAqi(data.aqi, data.location?.name));
-    } catch (err) {
-      console.error('Failed to load weather:', err);
-    }
-  }, [dataMode]);
-
-  // Load system meta + saved location (if any) on mount
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const meta = await api.meta();
-        if (!cancelled) setDataMode(meta.mode);
-      } catch { /* offline — leave undefined */ }
-
-      let savedCoords: { lat: number; lon: number; city?: string } | null = null;
-      try {
-        const raw = localStorage.getItem('weathergpt_last_location');
-        if (raw) savedCoords = JSON.parse(raw);
-      } catch { /* ignore */ }
-
-      if (savedCoords && typeof savedCoords.lat === 'number' && typeof savedCoords.lon === 'number') {
-        try {
-          const data = await api.weatherByCoordinates(savedCoords.lat, savedCoords.lon);
-          if (!cancelled) {
-            setWeather(mapWeatherToLocationWeather(data));
-            setDataMode(data.mode);
-            setAlerts(mapAlertsToItems(data.alerts));
-            setAqi(mapAqi(data.aqi, data.location?.name));
-            setActiveCoords({ lat: data.location.latitude, lon: data.location.longitude });
-          }
-        } catch {
-          await loadWeatherForCity(savedCoords.city || DEFAULT_CITY);
-        }
-      } else {
-        await loadWeatherForCity(DEFAULT_CITY);
-      }
-      if (!cancelled) setIsWeatherLoading(false);
-    })();
-    return () => { cancelled = true; };
-  }, [loadWeatherForCity]);
-
-  // Realtime: whenever the server pushes a fresh update for the current city,
-  // refetch from the API so the UI always shows live data.
-  useEffect(() => {
-    if (!realtime.connected || !realtime.dataByLocation[DEFAULT_CITY]) return;
-    loadWeatherForCity(DEFAULT_CITY);
-  }, [realtime.connected, realtime.dataByLocation[DEFAULT_CITY], loadWeatherForCity]);
-
-  // Handle location switch by coordinates (used by Geolocation, global search, & saved favorites)
-  const handleSelectByCoordinates = async (lat: number, lon: number, labelHint?: string) => {
-    setIsWeatherLoading(true);
-    try {
-      const data = await api.weatherByCoordinates(lat, lon);
-      setWeather(mapWeatherToLocationWeather(data));
-      setDataMode(data.mode);
-      setAlerts(mapAlertsToItems(data.alerts));
-      setAqi(mapAqi(data.aqi, data.location?.name));
-      setActiveCoords({ lat: data.location.latitude, lon: data.location.longitude });
-      try {
-        localStorage.setItem('weathergpt_last_location', JSON.stringify({
-          lat: data.location.latitude,
-          lon: data.location.longitude,
-          city: labelHint || data.location.name,
-        }));
-      } catch { /* ignore */ }
-      const nextCity = data.location.name || labelHint || DEFAULT_CITY;
-      if (subscribedLocationRef.current && subscribedLocationRef.current !== nextCity) {
-        realtime.unsubscribe(subscribedLocationRef.current);
-      }
-      realtime.subscribe(nextCity);
-      subscribedLocationRef.current = nextCity;
-    } catch (e) {
-      console.error('Error loading location by coordinates:', e);
-    } finally {
-      setIsWeatherLoading(false);
-    }
-  };
-
-  const handleSelectLocation = async (loc: ServerLocation) => {
-    await handleSelectByCoordinates(loc.latitude, loc.longitude, loc.name);
-  };
-
-  const isCurrentFavorite = !!(activeCoords && favorites.some(
-    (f) => Math.abs(f.latitude - activeCoords.lat) < 0.01 && Math.abs(f.longitude - activeCoords.lon) < 0.01
-  ));
-
-  const handleToggleFavorite = () => {
-    if (!activeCoords) return;
-    const label = weather.city ? [weather.city, weather.country].filter(Boolean).join(', ') : `${activeCoords.lat.toFixed(2)}, ${activeCoords.lon.toFixed(2)}`;
-    const next = isCurrentFavorite
-      ? favorites.filter((f) => !(Math.abs(f.latitude - activeCoords.lat) < 0.01 && Math.abs(f.longitude - activeCoords.lon) < 0.01))
-      : [...favorites, { label, latitude: activeCoords.lat, longitude: activeCoords.lon }].slice(0, 8);
-    setFavorites(next);
-    try { localStorage.setItem('weathergpt_favorites', JSON.stringify(next)); } catch { /* ignore */ }
-  };
-
-  // Handle location switch
-  const handleLocationChange = async (cityName: string) => {
-    setIsWeatherLoading(true);
-    try {
-      await loadWeatherForCity(cityName);
-      // Follow the new location on the realtime feed
-      if (subscribedLocationRef.current && subscribedLocationRef.current !== cityName) {
-        realtime.unsubscribe(subscribedLocationRef.current);
-      }
-      realtime.subscribe(cityName);
-      subscribedLocationRef.current = cityName;
-    } catch (e) {
-      console.error("Error fetching location data:", e);
-    } finally {
-      setIsWeatherLoading(false);
-    }
-  };
-
-  // Send message to backend (v1 chat, deterministic or LLM-grounded)
-  const handleSendMessage = async (textToSend?: string) => {
-    const query = (textToSend || inputText).trim();
-    if (!query || isAiLoading) return;
-
-    const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    
-    // Add user message
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: query,
-      timestamp: timeStr
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setInputText('');
-    setIsAiLoading(true);
-
-    const locationLabel = weather.city ? `${weather.city}, ${weather.state || ''}`.replace(/,\s*$/, '') : DEFAULT_CITY;
-
-    try {
-      const { data } = await api.chat(query, locationLabel, currentLanguage);
-      const structured = mapChatToStructured(data);
-
-      const assistantMsg: ChatMessage = {
-        id: `assistant-${Date.now()}`,
-        sender: 'assistant',
-        structuredData: structured,
-        timestamp: timeStr
-      };
-
-      setMessages((prev) => [...prev, assistantMsg]);
-      setActiveStatsForModal(structured.stats);
-      if (data.mode) setDataMode(data.mode);
-
-      // Optional text to speech feedback if the user asked via voice
-      if (voiceState === 'listening' || voiceState === 'processing') {
-        speakText(structured.summaryText.replace(/\*\*/g, ''));
-      }
-    } catch (error) {
-      console.error('Chat error:', error);
-      // Only genuine transport/API failures land here. Never reuse stale
-      // dashboard numbers as if they were a fresh answer.
-      const reason = error instanceof Error ? error.message : 'network error';
-      const fallbackMsg: ChatMessage = {
-        id: `assistant-${Date.now()}`,
-        sender: 'assistant',
-        text: `The assistant request failed (${reason}). No answer was generated — please retry in a moment.`,
-        timestamp: timeStr
-      };
-      setMessages((prev) => [...prev, fallbackMsg]);
-    } finally {
-      setIsAiLoading(false);
-    }
-  };
-
-  // Text to Speech playback
-  const speakText = (text: string) => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      if (currentLanguage === 'hi') utterance.lang = 'hi-IN';
-      else if (currentLanguage === 'mr') utterance.lang = 'mr-IN';
-      else utterance.lang = 'en-US';
-      window.speechSynthesis.speak(utterance);
-    }
-  };
-
-  // Real-time Voice Recognition
-  const handleToggleVoice = () => {
-    if (voiceState === 'listening') {
-      if (speechRecognitionRef.current) {
-        speechRecognitionRef.current.stop();
-      }
-      setVoiceState('idle');
-      return;
-    }
-
-    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognitionAPI) {
-      setVoiceState('unsupported');
-      setTimeout(() => setVoiceState('idle'), 4000);
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognitionAPI();
-      speechRecognitionRef.current = recognition;
-      recognition.lang = currentLanguage === 'hi' ? 'hi-IN' : currentLanguage === 'mr' ? 'mr-IN' : 'en-IN';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-
-      recognition.onstart = () => {
-        setVoiceState('listening');
-      };
-
-      recognition.onresult = (event: SpeechRecognitionEvent) => {
-        const transcript = event.results[0][0].transcript;
-        setVoiceState('processing');
-        setInputText(transcript);
-        handleSendMessage(transcript);
-      };
-
-      recognition.onerror = (err: SpeechRecognitionErrorEvent) => {
-        console.warn('Speech recognition error:', err);
-        setVoiceState('idle');
-      };
-
-      recognition.onend = () => {
-        setVoiceState('idle');
-      };
-
-      recognition.start();
-    } catch (e) {
-      console.error("Speech recognition initialization error:", e);
-      setVoiceState('idle');
-    }
-  };
-
-  // Get active follow up suggestions from the latest assistant message
-  const latestAssistantMessage = [...messages].reverse().find(m => m.sender === 'assistant' && m.structuredData?.followUpSuggestions);
-  const followUpChips = latestAssistantMessage?.structuredData?.followUpSuggestions || [
-    "Should I carry an umbrella?",
-    "How is the weather this weekend?",
-    "Air quality in Pune?"
-  ];
+  const link = (p: Page, className: string) => (
+    <a key={p.id} href={`#/${p.id}`} aria-current={p.id === route ? "page" : undefined} className={className}><p.icon className="size-5 shrink-0" aria-hidden /><span className="truncate">{t(p.label)}</span></a>
+  );
+  const side = (p: Page) => link(p, `flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm ${p.id === route ? "bg-accent-soft font-medium text-accent" : "text-muted hover:bg-raised hover:text-ink"}`);
 
   return (
-    <div className="min-h-screen bg-[#0B1120] text-[#F5F7FA] flex flex-col font-['Geist'] selection:bg-[#2E7BFA]/30 selection:text-white">
-      
-      {/* Top Navbar */}
-      <Header
-        currentLanguage={currentLanguage}
-        onLanguageChange={(lang) => setCurrentLanguage(lang)}
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          if (tab === 'Radar') setMapModalOpen(true);
-        }}
-        mobilePreviewMode={mobilePreviewMode}
-        onToggleMobilePreview={() => setMobilePreviewMode(!mobilePreviewMode)}
-        dataMode={dataMode}
-        connectionStatus={realtime.connected ? 'LIVE' : realtime.connecting ? 'RECONNECTING' : 'OFFLINE'}
-      />
+    <div className="min-h-dvh lg:pl-60">
+      <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:p-3">{t("skip")}</a>
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 overflow-y-auto border-r border-line bg-surface p-3 lg:flex">
+        <p className="flex items-center gap-2 px-3 py-3 font-semibold"><CloudSun className="size-6 text-accent" aria-hidden />WeatherGPT</p>
+        <nav aria-label={t("mainMenu")} className="flex flex-1 flex-col gap-1">{PAGES.filter((p) => !p.more).map(side)}<div className="my-2 border-t border-line" />{PAGES.filter((p) => p.more).map(side)}</nav>
+      </aside>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex flex-col gap-4">
-        
-        {/* Global Location Intelligence Bar */}
-        <LocationBar
-          currentLabel={weather.city ? [weather.city, weather.state, weather.country].filter(Boolean).join(', ') : undefined}
-          needsPermissionPrompt={needsPermissionPrompt}
-          isLoading={isWeatherLoading}
-          favorites={favorites}
-          onSelectLocation={handleSelectLocation}
-          onSelectByCoordinates={(lat, lon) => handleSelectByCoordinates(lat, lon)}
-          onToggleFavorite={handleToggleFavorite}
-          isCurrentFavorite={isCurrentFavorite}
-          onDismissPrompt={() => setNeedsPermissionPrompt(false)}
-        />
-
-        {/* Quick Prompts Row */}
-        <QuickPrompts 
-          onSelectPrompt={(p) => handleSendMessage(p)} 
-          isLoading={isAiLoading}
-        />
-
-        {/* 3-Column Layout or Mobile View */}
-        <div className={`grid gap-6 flex-1 ${
-          mobilePreviewMode
-            ? 'max-w-md mx-auto grid-cols-1'
-            : 'grid-cols-1 lg:grid-cols-12'
-        }`}>
-          
-          {/* LEFT COLUMN: Mobile Preview Card (Desktop: 3 or 4 cols) */}
-          <div className={`${mobilePreviewMode ? 'w-full' : 'lg:col-span-3'} flex flex-col gap-4`}>
-            <MobilePreviewCard
-              weather={weather}
-              onLocationChange={handleLocationChange}
-              onQuickQuery={(q) => handleSendMessage(q)}
-            />
-          </div>
-
-          {/* CENTER COLUMN: Chat Panel (Desktop: 6 cols) */}
-          <div className={`${
-            mobilePreviewMode ? 'w-full' : 'lg:col-span-6'
-          } bg-[#141B2E] border border-[#1F2A44] rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl relative min-h-[560px]`}>
-            
-            {/* Messages Thread */}
-            <div 
-              ref={chatContainerRef}
-              className="flex-1 overflow-y-auto pr-1 space-y-4 max-h-[500px] mb-4 scrollbar-thin"
-            >
-              {messages.map((msg) => {
-                if (msg.sender === 'user') {
-                  return (
-                    <div key={msg.id} className="flex items-start justify-end gap-2.5 my-2 animate-fadeIn">
-                      <div className="bg-[#2E7BFA]/20 border border-[#2E7BFA]/40 text-[#F5F7FA] rounded-2xl rounded-tr-none px-4 py-2.5 text-sm max-w-[85%] sm:max-w-[75%] leading-relaxed shadow-sm">
-                        {msg.text}
-                      </div>
-                      <div
-                        className="w-7 h-7 rounded-full border border-white/20 mt-1 shrink-0 bg-[#2E7BFA]/20 flex items-center justify-center text-[10px] font-bold text-[#2E7BFA]"
-                      >
-                        U
-                      </div>
-                    </div>
-                  );
-                }
-
-                // Assistant structured block
-                if (msg.structuredData) {
-                  return (
-                    <AssistantAnswerCard
-                      key={msg.id}
-                      summaryText={msg.structuredData.summaryText}
-                      stats={msg.structuredData.stats}
-                      recommendation={msg.structuredData.recommendation}
-                      source={msg.structuredData.source}
-                      mapData={msg.structuredData.mapData}
-                      dataMode={msg.structuredData.mode}
-                      dataSourceLabel={msg.structuredData.dataSourceLabel}
-                      disclaimer={msg.structuredData.disclaimer}
-                      evidenceCount={msg.structuredData.evidenceCount}
-                      llmUsed={msg.structuredData.llmUsed}
-                      onShowMap={() => setMapModalOpen(true)}
-                      onMoreDetails={() => {
-                        setActiveStatsForModal(msg.structuredData!.stats);
-                        setMoreDetailsModalOpen(true);
-                      }}
-                      onSetAlert={() => setSetAlertModalOpen(true)}
-                    />
-                  );
-                }
-
-                // Plain assistant text (honest fallback / welcome)
-                if (msg.text) {
-                  return (
-                    <div key={msg.id} className="flex items-start gap-2.5 my-2 animate-fadeIn">
-                      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#141B2E] to-[#1F2A44] border border-[#2E7BFA]/40 flex items-center justify-center shrink-0 mt-1">
-                        <Sparkles className="w-4 h-4 text-[#2E7BFA]" />
-                      </div>
-                      <div className="bg-[#141B2E] border border-[#1F2A44] rounded-2xl rounded-tl-none px-4 py-2.5 text-sm max-w-[85%] leading-relaxed text-[#F5F7FA]">
-                        {msg.text}
-                      </div>
-                    </div>
-                  );
-                }
-
-                return null;
-              })}
-
-              {/* AI Loading State */}
-              {isAiLoading && (
-                <div className="flex items-center gap-3 p-4 bg-[#0B1120]/60 border border-[#1F2A44] rounded-2xl animate-pulse">
-                  <div className="w-8 h-8 rounded-xl bg-[#2E7BFA]/20 border border-[#2E7BFA]/40 flex items-center justify-center text-[#2E7BFA]">
-                    <Sparkles className="w-4 h-4 animate-spin" />
-                  </div>
-                  <div>
-                    <span className="text-xs font-semibold text-[#afc6ff]">
-                      Analysing weather data and preparing your answer...
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Section: Follow-up chips + Composer Input */}
-            <div className="mt-auto pt-2 border-t border-[#1F2A44]/60">
-              
-              {/* Follow-up Suggestion Chips */}
-              <div className="flex gap-2 mb-3 overflow-x-auto pb-1.5 scrollbar-none">
-                {followUpChips.map((chip, idx) => (
-                  <button
-                    key={idx}
-                    id={`follow-up-chip-${idx}`}
-                    onClick={() => handleSendMessage(chip)}
-                    className="whitespace-nowrap bg-[#0B1120]/70 hover:bg-[#1F2A44] text-[#8B95A8] hover:text-[#F5F7FA] text-xs px-3 py-1.5 rounded-full border border-[#1F2A44] hover:border-[#2E7BFA]/40 transition-all shrink-0"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-
-              {/* Composer Input Bar */}
-              <form 
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSendMessage();
-                }}
-                className="relative flex items-center"
-              >
-                <input
-                  type="text"
-                  id="chat-composer-input"
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Ask anything about weather, rain, crops, or travel..."
-                  className="w-full bg-[#0B1120]/90 border border-[#1F2A44] hover:border-[#2E7BFA]/40 focus:border-[#2E7BFA] rounded-full py-3.5 pl-4 pr-24 text-sm text-[#F5F7FA] placeholder-[#8B95A8] focus:outline-none focus:ring-1 focus:ring-[#2E7BFA] transition-all shadow-inner"
-                />
-
-                <div className="absolute right-2 flex items-center gap-1.5">
-                  
-                  {/* Mic Button */}
-                  <button
-                    type="button"
-                    id="chat-mic-btn"
-                    onClick={handleToggleVoice}
-                    className={`p-2 rounded-full transition-all ${
-                      voiceState === 'listening'
-                        ? 'bg-red-500 text-white animate-bounce'
-                        : 'text-[#8B95A8] hover:text-white hover:bg-[#1F2A44]'
-                    }`}
-                    title={
-                      voiceState === 'listening'
-                        ? 'Listening... Tap to stop'
-                        : voiceState === 'unsupported'
-                        ? 'Voice input is not supported in this browser'
-                        : 'Speak voice prompt'
-                    }
-                  >
-                    {voiceState === 'listening' ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                  </button>
-
-                  {/* Send Button */}
-                  <button
-                    type="submit"
-                    id="chat-send-btn"
-                    disabled={!inputText.trim() && !isAiLoading}
-                    className="w-8 h-8 rounded-full bg-[#2E7BFA] hover:bg-[#2563EB] disabled:opacity-40 text-white flex items-center justify-center shadow-md shadow-[#2E7BFA]/30 transition-all hover:scale-105"
-                  >
-                    <ArrowUp className="w-4 h-4" />
-                  </button>
-
-                </div>
-              </form>
-
-            </div>
-
-          </div>
-
-          {/* RIGHT COLUMN: Active Alerts & AQI (Desktop: 3 cols) */}
-          <div className={`${mobilePreviewMode ? 'w-full' : 'lg:col-span-3'} flex flex-col gap-4`}>
-            
-            {/* Active Alerts Rail */}
-            <div className="bg-[#141B2E] border border-[#1F2A44] rounded-2xl p-4 shadow-xl flex flex-col">
-              
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#1F2A44]">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-[#C0392B] animate-ping" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#F5F7FA] font-['Manrope']">
-                    Active Alerts
-                  </h3>
-                </div>
-                <span className="text-[10px] font-mono text-[#8B95A8] bg-[#0B1120] px-1.5 py-0.5 rounded border border-white/5">
-                  {alerts.length} Warnings
-                </span>
-              </div>
-
-              {/* Stacked Severity Alerts */}
-              <div className="space-y-3">
-                {alerts.map((alert) => (
-                  <AlertCard
-                    key={alert.id}
-                    alert={alert}
-                    onClick={(a) => setSelectedAlertForModal(a)}
-                  />
-                ))}
-              </div>
-
-            </div>
-
-            {/* AQI Widget */}
-            {aqi ? (
-              <AQIGauge
-                data={aqi}
-                onOpenDetails={() => setMoreDetailsModalOpen(true)}
-              />
-            ) : (
-              <div className="bg-[#141B2E] border border-[#1F2A44] rounded-2xl p-4 shadow-xl text-xs text-[#8B95A8]">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#F5F7FA] mb-1">Air Quality</div>
-                AQI data unavailable for this location in the current configuration.
-              </div>
-            )}
-
-          </div>
-
+      <header className="sticky top-0 z-30 border-b border-line bg-page/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5 sm:px-6">
+          <div className="min-w-0 flex-1 sm:max-w-md"><PlaceSearch onPick={(p) => { choosePlace(p); if (["trip", "compare", "settings"].includes(route)) go("overview"); }} onDevice={() => void device.ask(true)} placeholder={place ? `${place.name} – ${t("searchPlaces")}` : undefined} /></div>
+          <IconButton label={t("useMyLocation")} disabled={device.state.step === "asking"} onClick={() => void device.ask(true)}><LocateFixed className={`size-5 ${device.state.step === "asking" ? "animate-pulse" : ""} ${place?.device ? "text-accent" : ""}`} aria-hidden /></IconButton>
+          <a href="#/settings" aria-label={t("settings")} title={t("settings")} className="ml-auto grid size-10 shrink-0 place-items-center rounded-full hover:bg-raised"><SettingsIcon className="size-5" aria-hidden /></a>
         </div>
+      </header>
 
-        {/* Bottom Feature Strip (5 Columns) */}
-        <BottomFeatureStrip
-          currentLanguage={currentLanguage}
-          onLanguageChange={(l) => setCurrentLanguage(l)}
-          voiceState={voiceState}
-          onToggleVoice={handleToggleVoice}
-          onSelectRecommendation={(rec) => handleSendMessage(rec)}
-          onSelectUseCase={(uc) => handleSendMessage(`Provide weather advisory and decision metrics for ${uc} in ${weather.city}`)}
-        />
-
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl space-y-4 px-3 pb-28 pt-4 outline-none sm:px-6 lg:pb-8">
+        {!online && <p role="status" data-testid="offline" className="flex items-center gap-2 rounded-xl bg-warning-soft p-3 text-sm"><WifiOff className="size-4 shrink-0" aria-hidden />{t("offlineNote")}</p>}
+        {place && <DeviceNotice device={device} />}
+        <Suspense fallback={<Spinner label={t("loading")} />}>
+          {page.needsPlace && !place ? <><LocationPrompt device={device} /><WorldNow /></>
+            : route === "overview" ? <Overview key={place!.fullLabel} place={place!} ask={ask} go={go} />
+            : route === "forecast" ? <Forecast key={place!.fullLabel} place={place!} />
+            : route === "map" ? <MapView key="map" start="temperature" place={place} dark={dark} ask={ask} go={go} compare={compare} />
+            : route === "radar" ? <MapView key="radar" start="radar" place={place} dark={dark} ask={ask} go={go} compare={compare} />
+            : route === "air" ? <Air place={place!} />
+            : route === "alerts" ? <Alerts key={place?.fullLabel} place={place} changed={changed} />
+            : route === "history" ? <History place={place!} />
+            : route === "assistant" ? <Assistant place={place} question={question} done={() => setQuestion(null)} />
+            : route === "trip" ? <Trip place={place} dark={dark} />
+            : route === "farm" ? <Farm key={place!.fullLabel} place={place!} />
+            : route === "outdoor" ? <Activities place={place!} />
+            : route === "compare" ? <Compare places={comparing} setPlaces={setComparing} />
+            : <SettingsView place={place} />}
+        </Suspense>
+        <p className="flex items-start gap-2 pt-2 text-xs text-muted"><Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />{t("safetyNote")}</p>
       </main>
 
-      {/* Footer Trust Bar */}
-      <FooterTrustBar />
-
-      {/* Mobile Bottom Nav */}
-      <MobileBottomNav
-        activeTab={activeMobileNav}
-        onTabChange={(tab) => {
-          setActiveMobileNav(tab);
-          if (tab === 'Alerts' && alerts[0]) {
-            setSelectedAlertForModal(alerts[0]);
-          } else if (tab === 'Map') {
-            setMapModalOpen(true);
-          } else if (tab === 'Profile') {
-            setMoreDetailsModalOpen(true);
-          }
-        }}
-        unreadAlertsCount={alerts.length}
-      />
-
-      {/* Modals & Dialogs */}
-      <MapModal
-        isOpen={mapModalOpen}
-        onClose={() => setMapModalOpen(false)}
-        locationName={`${weather.city}, ${weather.state}`}
-        weather={weather}
-        alerts={alerts}
-        onSelectCoordinates={handleSelectByCoordinates}
-      />
-
-      <AlertDetailModal
-        alert={selectedAlertForModal}
-        onClose={() => setSelectedAlertForModal(null)}
-      />
-
-      <SetAlertModal
-        isOpen={setAlertModalOpen}
-        onClose={() => setSetAlertModalOpen(false)}
-        locationName={`${weather.city}, ${weather.state}`}
-      />
-
-      <MoreDetailsModal
-        isOpen={moreDetailsModalOpen}
-        onClose={() => setMoreDetailsModalOpen(false)}
-        stats={activeStatsForModal}
-        locationName={`${weather.city}, ${weather.state}`}
-      />
-
+      <nav aria-label={t("mainMenu")} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {TABS.map((id) => link(PAGES.find((p) => p.id === id)!, `flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] ${id === route ? "font-medium text-accent" : "text-muted"}`))}
+        <button type="button" aria-expanded={sheet} onClick={() => setSheet(!sheet)} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] ${TABS.includes(route) ? "text-muted" : "font-medium text-accent"}`}><Ellipsis className="size-5" aria-hidden />{t("more")}</button>
+      </nav>
+      {sheet && (
+        <div className="fixed inset-x-0 bottom-14 z-40 p-3 lg:hidden"><Card title={t("more")} action={<IconButton label={t("close")} onClick={() => setSheet(false)}><X className="size-5" aria-hidden /></IconButton>} className="shadow-2xl"><nav aria-label={t("more")} className="grid grid-cols-2 gap-1">{PAGES.filter((p) => !TABS.includes(p.id)).map(side)}</nav></Card></div>
+      )}
     </div>
   );
 }

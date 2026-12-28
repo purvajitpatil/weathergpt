@@ -61,7 +61,7 @@ export function forecastWindow(data: Pick<EngineData, "forecast" | "location">, 
     case "weekend": { days = fc.daily.filter((d) => d.date >= today && isWeekend(d.date)).slice(0, 2); hourly = upcoming.filter((h) => days.some((d) => h.time.startsWith(d.date))); break; }
     case "week": days = fc.daily.filter((d) => d.date >= today).slice(0, 7); hourly = upcoming; break;
     case "today": days = fc.daily.filter((d) => d.date === today); hourly = upcoming.filter((h) => h.time.startsWith(today)); break;
-    default: hourly = upcoming.filter((h) => localIsoToEpoch(h.time, tz) <= now + 12 * 3_600_000);
+    default: hourly = upcoming.filter((h) => localIsoToEpoch(h.time, tz) <= now + (bucket === "next_day" ? 24 : 12) * 3_600_000);
   }
   const wet = hourly.reduce<HourlyForecastPoint | undefined>((a, h) => ((h.precipitationMm ?? 0) > (a?.precipitationMm ?? 0) ? h : a), undefined);
   return {

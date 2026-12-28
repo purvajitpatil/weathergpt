@@ -48,7 +48,12 @@ export const placeInput = z.union([
 export type PlaceInput = z.infer<typeof placeInput>;
 
 export async function resolvePlaceInput(engine: WeatherGPTEngine, input: PlaceInput): Promise<ResolvedLocation> {
-  if (typeof input !== "string") return engine.locationService.describe(input.latitude, input.longitude);
+  if (typeof input !== "string") {
+    const found = await engine.locationService.describe(input.latitude, input.longitude);
+    // Keep the name the person chose: the nearest address may be a part of that city.
+    if (!input.name || input.name === found.name) return found;
+    return { ...found, name: input.name, fullLabel: [...new Set([input.name, found.state, found.country])].filter(Boolean).join(", ") };
+  }
   const r = await engine.locationService.resolveDetailed(input);
   if (r.status === "resolved") return r.location;
   if (r.status === "ambiguous") throw ambiguous(input, r.candidates);

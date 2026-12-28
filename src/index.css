@@ -1,68 +1,45 @@
 @import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root {
+  color-scheme: light;
+  --page: #f5f5f7; --surface: #ffffff; --raised: #f0f1f4; --ink: #191919; --muted: #5f6168; --line: rgba(11, 11, 11, 0.1);
+  --accent: #1b64be; --accent-soft: #e6f0fd; --on-accent: #ffffff;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --grid: #e7e7e7; --axis: #c2c2c2;
+  --cool: #519ced; --warm: #f47230;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --critical-soft: #fdecec; --warning-soft: #fff6e0;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0c; --surface: #191919; --raised: #242426; --ink: #efefef; --muted: #a3a5ab; --line: rgba(255, 255, 255, 0.1);
+  --accent: #6aabf1; --accent-soft: #16283d; --on-accent: #0b0b0b;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --grid: #303030; --axis: #474747;
+  --cool: #338ced; --warm: #e76624;
+  --critical-soft: #3a1c1c; --warning-soft: #352a12;
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", "Noto Sans Gujarati", "Noto Sans Kannada", sans-serif;
+  --color-page: var(--page); --color-surface: var(--surface); --color-raised: var(--raised); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line);
+  --color-accent: var(--accent); --color-accent-soft: var(--accent-soft); --color-on-accent: var(--on-accent);
+  --color-good: var(--good); --color-warning: var(--warning); --color-serious: var(--serious); --color-critical: var(--critical);
+  --color-critical-soft: var(--critical-soft); --color-warning-soft: var(--warning-soft);
+}
 
 @layer base {
-  body {
-    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #0B1120;
-    color: #F5F7FA;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Manrope', sans-serif;
-  }
+  body { background: var(--page); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: 0.5; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
 }
-
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
-::-webkit-scrollbar-track {
-  background: rgba(11, 17, 32, 0.6);
-}
-::-webkit-scrollbar-thumb {
-  background: #1F2A44;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #2E7BFA;
-}
-
-/* Subtle radar scan effect */
-@keyframes radar-sweep {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.animate-radar-sweep {
-  animation: radar-sweep 4s linear infinite;
-}
-
-/* Waveform pulse */
-@keyframes wave-bar {
-  0%, 100% { height: 6px; }
-  50% { height: 28px; }
-}
-
-.animate-wave-bar {
-  animation: wave-bar 1.2s ease-in-out infinite;
-}
-
-/* Fade-in animation used across messages, modals, and cards */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.3s ease-out forwards;
-}
-
-/* Hide scrollbar utility for follow-up chips and hourly rows */
-.scrollbar-none {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
-}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+[data-theme="dark"] .maplibregl-ctrl-group { background: var(--raised); }
+[data-theme="dark"] .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
+[data-theme="dark"] .maplibregl-ctrl-attrib { background: rgba(20, 20, 20, 0.8); color: var(--muted); }
+[data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--muted); }

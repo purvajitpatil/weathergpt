@@ -142,6 +142,12 @@ function fieldTasks(env: ConditionEnv): FieldTask[] {
   return [spray, water, cut];
 }
 
+function soilNote(soil: string | undefined, env: ConditionEnv): string | undefined {
+  if ((soil === "clay" || soil === "black") && (env.rainSum ?? 0) >= 20) return "Clay and black soils drain slowly. Check for standing water after this rain.";
+  if (soil === "sandy" && env.rainSum !== undefined && env.rainSum < 2 && (env.tempMax ?? 0) >= 32) return "Sandy soil dries quickly in this heat. Check soil moisture more often.";
+  return undefined;
+}
+
 export class AgricultureEngine {
   private crops: CropConfig[];
 
@@ -200,6 +206,7 @@ export class AgricultureEngine {
       missingInputs,
       inputs: env as Record<string, number | undefined>,
       soil: ctx.soil,
+      soilNote: soilNote(ctx.soil, env),
       irrigationNote: ctx.irrigationAvailable ? undefined : "No irrigation is available, so advice about watering applies only to rain-fed measures such as mulching.",
       riskLevel: rule.riskLevel,
       window: rule.window ?? "next_48h",

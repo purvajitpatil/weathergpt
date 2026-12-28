@@ -103,6 +103,7 @@ export function detectTime(q: string): { bucket: TimeBucket; label: string } {
   const tomorrow = has(q, TIME.tomorrow);
   const evening = has(q, TIME.evening);
   if (tomorrow && evening) return { bucket: "tomorrow_evening", label: "tomorrow evening" };
+  if (/(?:24|२४)\s*(?:h\b|hours?\b|hrs?\b|घं|तास|மணி|గంట|ঘ|કલાક|ಗಂಟೆ)/i.test(q)) return { bucket: "next_day", label: "in the next 24 hours" };
   if (has(q, TIME.weekend)) return { bucket: "weekend", label: "this weekend" };
   if (has(q, TIME.week)) return { bucket: "week", label: "over the next days" };
   if (tomorrow) return { bucket: "tomorrow", label: "tomorrow" };

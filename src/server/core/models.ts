@@ -319,7 +319,7 @@ export type Intent =
   | "greeting"
   | "unknown";
 
-export type TimeBucket = "now" | "today" | "tonight" | "tomorrow" | "tomorrow_evening" | "evening" | "weekend" | "week" | "next_hours";
+export type TimeBucket = "now" | "today" | "tonight" | "tomorrow" | "tomorrow_evening" | "evening" | "weekend" | "week" | "next_hours" | "next_day";
 
 export interface TimeRange {
   bucket: TimeBucket;
@@ -387,6 +387,7 @@ export interface AgricultureAdvisory {
   missingInputs?: string[];
   inputs?: Record<string, number | undefined>;
   soil?: string;
+  soilNote?: string;
   irrigationNote?: string;
   /** explicit boundary between weather-derived guidance and agronomic advice */
   advisoryType: "weather_derived" | "professional_agronomic";

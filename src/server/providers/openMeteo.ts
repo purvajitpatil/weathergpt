@@ -352,7 +352,7 @@ export class OpenMeteoProvider implements WeatherProvider {
     const loc = this.withTimezone(location, data.timezone);
 
     const h = data.hourly;
-    const hourly: HourlyForecastPoint[] = h.time.map((t, i) => {
+    const hourly: HourlyForecastPoint[] = h.time!.map((t, i) => {
       const windMs = finite(h.wind_speed_10m?.[i]);
       return {
         time: t,
@@ -377,7 +377,7 @@ export class OpenMeteoProvider implements WeatherProvider {
     });
 
     const d = data.daily;
-    const daily: DailyForecastPoint[] = d.time.map((t, i) => ({
+    const daily: DailyForecastPoint[] = d.time!.map((t, i) => ({
       date: t,
       weatherCode: finite(d.weather_code?.[i]),
       weatherText: wmoText(finite(d.weather_code?.[i])),

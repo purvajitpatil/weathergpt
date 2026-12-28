@@ -80,8 +80,8 @@ export function modelAgreement(models: Pick<ModelForecast, "daily">[]): ModelAgr
   });
 }
 
-const GRID_STEPS = [30, 20, 10, 5, 2.5, 1, 0.5, 0.25];
-const MAX_GRID_POINTS = 40;
+const GRID_STEPS = [30, 20, 15, 10, 7.5, 5, 2.5, 1, 0.5, 0.25];
+const MAX_GRID_POINTS = 80;
 
 /** Points on a fixed world grid inside the view, so neighbouring views share cached values. */
 export function gridPoints(b: { west: number; south: number; east: number; north: number }): { step: number; points: { latitude: number; longitude: number }[] } {

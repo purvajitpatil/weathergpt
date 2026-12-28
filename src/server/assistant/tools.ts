@@ -136,6 +136,7 @@ export const TOOLS = {
 
   getFloodForecast: tool("River discharge forecast compared with the past month.", where, async ({ location }, ctx) => {
     const f = await ctx.intel.flood(await resolvePlace(ctx, location));
+    if (!f) return { data: null, citations: [], unavailable: "river discharge" };
     return { data: { ...f, location: placeOut(f.location) }, citations: cite("forecast", f.provenance) };
   }),
 

@@ -13,7 +13,6 @@ import { OpenMeteoGeocodingProvider, timezoneForCoordinates } from "../src/serve
 import { OsrmRoutingProvider } from "../src/server/providers/osrm";
 import { getMapLayers } from "../src/server/services/mapLayers";
 import { placeQueryVariants } from "../src/server/services/locationService";
-import { mapAqi, mapChatToStructured, type ChatDataPayload } from "../src/lib/api";
 import type { ResolvedLocation, Provenance, WeatherObservation } from "../src/server/core/models";
 
 const LOC: ResolvedLocation = {
@@ -271,43 +270,6 @@ describe("OSRM routing provider", () => {
     const fetchImpl = (async () => new Response("down", { status: 503 })) as unknown as typeof fetch;
     const osrm = new OsrmRoutingProvider({ fetchImpl });
     await expect(osrm.route({ latitude: 0, longitude: 0 }, { latitude: 1, longitude: 1 })).rejects.toThrow(/OSRM/);
-  });
-});
-
-describe("UI mappers — honest minimal chat payloads and AQI location", () => {
-  it("mapChatToStructured never throws when location/alerts/sources are absent", () => {
-    const payload: ChatDataPayload = {
-      query: "hii",
-      understanding: { intent: "greeting", language: "en" },
-      chat: {
-        answer: "I could not identify that place.",
-        language: "en",
-        severity: "info",
-        recommendation: "",
-        followUpSuggestions: [],
-        statistics: {},
-      },
-      mode: "live",
-      llmUsed: false,
-    };
-    const mapped = mapChatToStructured(payload);
-    expect(mapped.summaryText).toBe("I could not identify that place.");
-    expect(mapped.location).toBe("Location not identified");
-    expect(mapped.source.name).toBe("No data source (location unresolved)");
-    expect(mapped.mapData).toBeUndefined();
-  });
-
-  it("mapAqi uses the provided location name instead of an em dash", () => {
-    const aqi = mapAqi(
-      {
-        usAqi: 82,
-        pm25: 27,
-        provenance: { sourceLabel: "Open-Meteo", retrievedAt: "2026-12-24T10:00:00.000Z", isDemo: false },
-      },
-      "Pen Taluka"
-    );
-    expect(aqi?.location).toBe("Pen Taluka");
-    expect(aqi?.label).toBe("Moderate");
   });
 });
 

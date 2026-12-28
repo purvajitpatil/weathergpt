@@ -105,6 +105,7 @@ export function weatherRoutes({ cfg, engine, alerts, cache, intel }: RouteDeps):
     }));
   });
   r.get(["/alerts", "/alerts/nearby"], alertList);
+  r.get("/alerts/outlines", handler(async (_req, res) => { res.json(ok(await alerts.getOutlines())); }));
   r.get("/hazards", handler(async (req, res) => {
     const near = req.query.lat !== undefined || req.query.location !== undefined ? await placeFromQuery(engine, req) : undefined;
     const radiusKm = parse(z.coerce.number().min(50).max(20_000).default(1000), req.query.radiusKm);

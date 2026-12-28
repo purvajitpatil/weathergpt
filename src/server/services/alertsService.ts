@@ -189,12 +189,21 @@ export class AlertService {
       const bySeverity = rank[a.severity] - rank[b.severity];
       if (bySeverity !== 0) return bySeverity;
       return Date.parse(a.expiresAt) - Date.parse(b.expiresAt);
-    });
+    }).map(withoutOutline);
   }
 
   /** All active alerts (unfiltered). */
   async getAllActive(): Promise<Alert[]> {
-    return this.store.findActive();
+    return (await this.store.findActive()).map(withoutOutline);
+  }
+
+  /** Simplified shapes for a map. The exact outlines are over a megabyte and stay on the server. */
+  async getOutlines(): Promise<AlertOutline[]> {
+    return (await this.store.findActive()).flatMap((a) => {
+      const g = a.geometry as MultiPolygon | undefined;
+      const rings = g?.type === "MultiPolygon" ? g.coordinates.map((poly) => coarseRing(poly[0])).filter((r): r is Ring => !!r) : [];
+      return rings.length > 0 ? [{ id: a.id, title: a.title, severity: a.severity, expiresAt: a.expiresAt, coordinates: rings.map((r): Ring[] => [r]) }] : [];
+    });
   }
 
   /** Honest answer when no official source is configured. */
@@ -252,11 +261,33 @@ export class AlertService {
   }
 }
 
+export type Position = [number, number];
+type Ring = Position[];
+interface MultiPolygon { type: string; coordinates: Ring[][] }
+export interface AlertOutline extends Pick<Alert, "id" | "title" | "severity" | "expiresAt"> { coordinates: Ring[][] }
+
+const withoutOutline = ({ geometry: _geometry, ...alert }: Alert): Alert => alert;
+
+/** Points about 3 km apart. Null for slivers too small to see. */
+export function coarseRing(ring: Ring | undefined, step = 0.03): Ring | null {
+  if (!ring || ring.length < 4) return null;
+  const [xs, ys] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
+  if (Math.max(...xs) - Math.min(...xs) < step && Math.max(...ys) - Math.min(...ys) < step) return null;
+  const round = ([x, y]: [number, number]): [number, number] => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000];
+  const out: Ring = [round(ring[0])];
+  for (const p of ring) {
+    const last = out[out.length - 1];
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) >= step) out.push(round(p));
+  }
+  if (out.length < 3) return null;
+  return [...out, out[0]];
+}
+
 const norm = (s: string | undefined) => (s ?? "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 /** Geometry decides when the alert has any; otherwise whole-word place names do. */
 export function alertCovers(alert: Alert, location: ResolvedLocation): boolean {
-  const g = alert.geometry as { type?: string; coordinates?: [number, number][][][] } | undefined;
+  const g = alert.geometry as MultiPolygon | undefined;
   if (g?.type === "MultiPolygon" && Array.isArray(g.coordinates) && g.coordinates.length > 0) {
     return g.coordinates.some((poly) => poly[0] && pointInRing([location.longitude, location.latitude], poly[0]));
   }
