@@ -334,7 +334,9 @@ If you add a data source, state its terms in [Outside services](docs/API_PROVIDE
 
 ## Licence and credits
 
-A prototype for the Smart India Hackathon. The code is public to read, but there is no open-source licence, so ask the owner before reusing it.
+A prototype for the Smart India Hackathon. The code is under the [MIT licence](LICENSE). The weather
+data, maps and outside services keep their own terms, and several free plans are for non-commercial use only; see
+[Licences](docs/THIRD_PARTY_LICENSE_AUDIT.md).
 
 Weather data by [Open-Meteo](https://open-meteo.com/) and [MET Norway](https://api.met.no/) (CC BY 4.0). Map data ©
 OpenStreetMap contributors (ODbL), map by OpenFreeMap. Satellite pictures and history by NASA. Radar by RainViewer.

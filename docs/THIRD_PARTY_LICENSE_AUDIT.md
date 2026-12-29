@@ -54,4 +54,4 @@ The libraries of 3.0 are listed in [OPEN_SOURCE_RESEARCH.md](OPEN_SOURCE_RESEARC
 
 ## Open point
 
-The repository itself has no licence file. Until the owner adds one, nobody else may reuse the code.
+The code of this repository is under the [MIT licence](../LICENSE). That does not cover the data and services above.

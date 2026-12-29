@@ -83,4 +83,4 @@ Every variable is explained in `.env.example`. Migrations run at start (`npm run
 - Official warnings are connected for India only.
 - The translations were not checked by native speakers.
 - Browser tests ran in Chromium only. No load test and no outside penetration test were made.
-- Non-commercial use only, because of Open-Meteo's free plan, RainViewer and Vercel Hobby. The repository has no licence file.
+- Non-commercial use only, because of Open-Meteo's free plan, RainViewer and Vercel Hobby. The code itself is under the MIT licence.
