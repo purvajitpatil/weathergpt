@@ -65,7 +65,7 @@ push keys (you create them yourself).
 - RainViewer allows personal and educational use only. A commercial product needs another radar source.
 - Open-Meteo's free tier is for non-commercial use.
 - Credits for OpenStreetMap, Open-Meteo, MET Norway, NASA, GDACS and RainViewer must stay visible.
-- The repository has no licence file.
+- The code is under the MIT licence since 29 December 2026.
 
 ## Known limits
 
@@ -82,4 +82,4 @@ push keys (you create them yourself).
 1. Get a free OpenAQ key and enter it on Render as `OPENAQ_API_KEY`. That settles criterion 7.
 2. ~~Replace the free database before 27 January 2027.~~ Done with 4.0: the data is in Neon.
 3. If wanted: a language model key, and push keys (you create them yourself).
-4. Choose a licence. Without one, others may not reuse the code.
+4. Done: the code is under the MIT licence.

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import xgboost as xgb
 from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from features import FEATURES, HAZARDS, time_features
 
@@ -53,7 +53,9 @@ class Conditions(BaseModel):
 
 
 def predict(c: Conditions) -> dict:
-    at = (c.at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    at = c.at or datetime.now(timezone.utc)
+    # A time without a zone is UTC, whatever clock the server runs on.
+    at = at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at.astimezone(timezone.utc)
     hs, hc, ss, sc = time_features(at.hour + at.minute / 60, at.timetuple().tm_yday, c.lat, c.lon)
     row = {k: getattr(c, k) for k in INPUTS}
     missing = [k for k, v in row.items() if v is None]
@@ -115,12 +117,16 @@ class LegacyRequest(BaseModel):
 
 @app.post("/risk/predict", dependencies=[Depends(require_key)])
 def legacy(req: LegacyRequest) -> dict:
-    r = predict(Conditions(lat=req.lat, lon=req.lon, temp_c=req.temp_celsius, humidity_pct=req.humidity_percent, dewpoint_c=req.dew_point_celsius,
-                           wind_kmh=req.wind_speed_kmh, pressure_msl_hpa=req.pressure_hpa, cloud_pct=req.cloud_cover_percent))
+    try:
+        conditions = Conditions(lat=req.lat, lon=req.lon, temp_c=req.temp_celsius, humidity_pct=req.humidity_percent, dewpoint_c=req.dew_point_celsius,
+                                wind_kmh=req.wind_speed_kmh, pressure_msl_hpa=req.pressure_hpa, cloud_pct=req.cloud_cover_percent)
+    except ValidationError as e:
+        raise HTTPException(422, "; ".join(f"{'.'.join(map(str, i['loc']))}: {i['msg']}" for i in e.errors())) from None
+    r = predict(conditions)
     rain = next(p for p in r["predictions"] if p["hazard"] == "rain_6h")
     p = rain["probability"]
-    return {"location": req.location, "rain_risk_score": round(p * 100), "calibrated_probability": p,
-            "risk_level": "high" if p >= 0.7 else "moderate" if p >= 0.4 else "low", "model_version": r["model_version"],
+    return {"location": req.location, "rain_risk_score": None if p is None else round(p * 100), "calibrated_probability": p,
+            "risk_level": "unknown" if p is None else "high" if p >= 0.7 else "moderate" if p >= 0.4 else "low", "model_version": r["model_version"],
             "data_source_note": CARD["training_data"], "contributing_factors": rain["drivers"], "missing_inputs": r["missing_inputs"], "predicted_at": r["predicted_at"]}
 
 

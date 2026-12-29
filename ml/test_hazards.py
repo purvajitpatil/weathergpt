@@ -1,5 +1,6 @@
 """python -m pytest ml/test_hazards.py  (run from the repository root or ml/)"""
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -49,3 +50,34 @@ def test_card_reports_both_validations(hazard):
     e = serve.CARD["hazards"][hazard]
     for split in ("temporal_holdout", "unseen_cities"):
         assert {"roc_auc", "pr_auc", "brier", "brier_climatology", "precision", "recall", "confusion_matrix", "calibration"} <= e[split].keys()
+
+
+LEGACY = dict(location="Singapore", temp_celsius=25, humidity_percent=97, dew_point_celsius=24.5, wind_speed_kmh=12, pressure_hpa=1006, cloud_cover_percent=100, lat=1.35, lon=103.82)
+
+
+def test_older_clients_get_the_same_rain_probability():
+    r = client.post("/risk/predict", json=LEGACY).json()
+    assert r["rain_risk_score"] == round(100 * r["calibrated_probability"])
+
+
+def test_older_clients_get_no_number_when_the_model_is_withheld(monkeypatch):
+    monkeypatch.setattr(serve, "MIN_SKILL", 2)
+    r = client.post("/risk/predict", json=LEGACY)
+    assert r.status_code == 200
+    assert (r.json()["rain_risk_score"], r.json()["calibrated_probability"], r.json()["risk_level"]) == (None, None, "unknown")
+
+
+def test_older_clients_are_told_about_impossible_values():
+    lenient = TestClient(serve.app, raise_server_exceptions=False)
+    assert lenient.post("/risk/predict", json={**LEGACY, "lat": 123}).status_code == 422
+
+
+def test_a_time_without_a_zone_is_utc(monkeypatch):
+    monkeypatch.setenv("TZ", "Asia/Kolkata")
+    time.tzset()
+    try:
+        plain, marked = (client.post("/predict", json={**WET, "at": at}).json()["predicted_at"] for at in ("2026-12-28T08:00:00", "2026-12-28T08:00:00Z"))
+        assert plain == marked
+    finally:
+        monkeypatch.undo()
+        time.tzset()

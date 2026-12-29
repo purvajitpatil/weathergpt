@@ -270,7 +270,8 @@ pip install -r ai/requirements.txt pytest && npm run test:ai
 The browser tests go through the whole journey, from allowing the location to a favourite that is still there after a
 reload, and cover refused permissions, failing sources, offline use and phone width. They use fixed provider answers, so
 they need no outside service. Tests that need PostgreSQL and Redis are skipped unless you name them; see
-[Testing](docs/TESTING.md). CI runs everything and builds the Docker images.
+[Testing](docs/TESTING.md). CI runs everything, builds the Docker images, and fails when line coverage falls below 74 % for
+the server, 90 % for the AI service or 75 % for the model services.
 
 ## Deployment
 
@@ -333,7 +334,9 @@ If you add a data source, state its terms in [Outside services](docs/API_PROVIDE
 
 ## Licence and credits
 
-A prototype for the Smart India Hackathon. The code is public to read, but there is no open-source licence, so ask the owner before reusing it.
+A prototype for the Smart India Hackathon. The code is under the [MIT licence](LICENSE). The weather
+data, maps and outside services keep their own terms, and several free plans are for non-commercial use only; see
+[Licences](docs/THIRD_PARTY_LICENSE_AUDIT.md).
 
 Weather data by [Open-Meteo](https://open-meteo.com/) and [MET Norway](https://api.met.no/) (CC BY 4.0). Map data ©
 OpenStreetMap contributors (ODbL), map by OpenFreeMap. Satellite pictures and history by NASA. Radar by RainViewer.

@@ -3,6 +3,7 @@
  * Missing values are named, never replaced by a typical day.
  */
 import type { AirQualityObservation, ResolvedLocation, WeatherForecast, WeatherObservation } from "../core/models";
+import { addMinutes } from "../utils/localTime";
 import { next24h } from "./riskEngine";
 
 export const ACTIVITIES = ["running", "cycling", "cricket", "football", "hiking", "beach", "general"] as const;
@@ -46,7 +47,9 @@ export function assessOutdoor(activity: Activity, obs?: WeatherObservation, fc?:
   let best: { i: number; p: number } | undefined;
   for (let i = 0; i + 2 < scored.length; i++) {
     const hour = Number(scored[i].h.time.slice(11, 13));
-    if (hour < 5 || hour > 20 || scored[i].h.stepHours === 6) continue;
+    if (hour < 5 || hour > 20 || scored.slice(i, i + 3).some(({ h }) => (h.stepHours ?? 1) > 1)) continue;
+    // Hours without a forecast are not good hours.
+    if (scored.slice(i, i + 3).some(({ h }) => (h.feelsLikeC ?? h.temperatureC) === undefined && (h.precipitationProbability ?? h.precipitationMm) === undefined)) continue;
     const p = scored[i].p + scored[i + 1].p + scored[i + 2].p;
     if (!best || p < best.p) best = { i, p };
   }
@@ -55,7 +58,7 @@ export function assessOutdoor(activity: Activity, obs?: WeatherObservation, fc?:
     rating: missingInputs.includes("temperature") && missingInputs.includes("rain") ? null : sum >= 80 ? "avoid" : sum >= 45 ? "poor" : sum >= 20 ? "fair" : "good",
     limiters: found.sort((a, b) => b[0] - a[0]).map(([, text]) => text),
     missingInputs,
-    bestWindow: best && { start: scored[best.i].h.time, end: scored[best.i + 2].h.time, reason: best.p === 0 ? "no limiting weather forecast" : "least limiting weather in the next 24 h" },
+    bestWindow: best && { start: scored[best.i].h.time, end: addMinutes(scored[best.i].h.time, 180), reason: best.p === 0 ? "no limiting weather forecast" : "least limiting weather in the next 24 h" },
     note: "A rule-based comfort rating, not medical or safety advice.",
   };
 }
