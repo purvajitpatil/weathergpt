@@ -47,6 +47,11 @@ export function localIsoToEpoch(local: string, timeZone = "UTC"): number {
   return guess - utcOffsetSeconds(first, timeZone) * 1000;
 }
 
+/** Moves a local wall time ("YYYY-MM-DDTHH:mm"). */
+export function addMinutes(local: string, minutes: number): string {
+  return new Date(Date.parse(`${local.slice(0, 16)}:00Z`) + minutes * 60_000).toISOString().slice(0, 16);
+}
+
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }

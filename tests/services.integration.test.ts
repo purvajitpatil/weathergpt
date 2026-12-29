@@ -105,6 +105,12 @@ describe.skipIf(!pg)("PostgreSQL", () => {
     expect(decided.filter(Boolean)).toHaveLength(1);
     const results = await Promise.allSettled(Array.from({ length: MAX_TASKS + 4 }, () => store.createTask("l", "x", spec())));
     expect(results.filter((r) => r.status === "rejected" && r.reason instanceof TooManyTasks)).toHaveLength(5);
+    // A task that failed does not count, but starting it again must not pass the limit.
+    const [one, two] = await store.listTasks("l");
+    await db.query("UPDATE agent_tasks SET status = 'failed' WHERE id = ANY($1)", [[one.id, two.id]]);
+    await store.createTask("l", "x", spec());
+    const again = await Promise.allSettled([one, two].map((t) => store.updateTask("l", t.id, { status: "active" })));
+    expect(again.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
   });
 
   it("keeps executions apart, marks lost ones and deletes everything of a person", async () => {
@@ -113,6 +119,11 @@ describe.skipIf(!pg)("PostgreSQL", () => {
     await store.updateExecution(e.id, { detail: { response: "r" } });
     expect((await store.getExecution("w", e.id))?.detail).toEqual({ plan: ["a"], response: "r" });
     expect(await store.getExecution("l", e.id)).toBeNull();
+    await store.updateExecution(e.id, { status: "completed" });
+    await store.updateExecution(e.id, { agent: "weather" });
+    expect((await store.getExecution("w", e.id))?.completedAt).toBeTruthy();
+    await store.updateExecution(e.id, { status: "running" });
+    expect((await store.getExecution("w", e.id))?.completedAt).toBeUndefined();
     await db.query("UPDATE agent_executions SET updated_at = NOW() - INTERVAL '10 minutes' WHERE id = $1", [e.id]);
     expect(await store.markInterrupted()).toBe(1);
     await store.audit("w", "person", "x");

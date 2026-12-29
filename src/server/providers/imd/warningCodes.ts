@@ -142,7 +142,8 @@ export const IMD_WARNING_CODES: Record<number, WarningCodeInfo> = {
  */
 export function getWarningText(code: number, lang: "en" | "hi" | "mr"): string {
   const info = IMD_WARNING_CODES[code];
-  if (!info) return IMD_WARNING_CODES[1][lang]; // default to "No Warning"
+  // An unknown code must not read as "No Warning".
+  if (!info) return { en: "Weather warning", hi: "मौसम चेतावनी", mr: "हवामान इशारा" }[lang];
   return info[lang];
 }
 

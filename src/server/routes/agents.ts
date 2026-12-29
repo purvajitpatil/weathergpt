@@ -10,6 +10,11 @@ import { RunError, type RunEvent, type RunResult } from "../agent/runs";
 import { MAX_TASKS, TooManyTasks, type Task } from "../agent/taskStore";
 import { needSession, ok, parse, placeInput, resolvePlaceInput, type RouteDeps } from "./shared";
 
+const tooMany = (err: unknown): never => {
+  if (err instanceof TooManyTasks) throw new HttpError(409, "too_many_tasks", err.message);
+  throw err;
+};
+
 const askBody = z.object({
   query: z.string().trim().min(1, "query is required").max(1000),
   location: placeInput.optional(),
@@ -123,19 +128,14 @@ export function agentRoutes({ cfg, cache, engine, conversations, store, agents, 
     const id = needSession(req);
     const body = parse(taskBody, req.body, "invalid_task");
     const spec = readTask(body.spec);
-    try {
-      const task = await agents.createTask(id, body.title ?? `${spec.place.name}`, spec);
-      await agents.audit(id, "person", "create_monitoring_task", task.id);
-      res.status(201).json(ok(view(task)));
-    } catch (err) {
-      if (err instanceof TooManyTasks) throw new HttpError(409, "too_many_tasks", `One person can have ${MAX_TASKS} monitoring tasks.`);
-      throw err;
-    }
+    const task = await agents.createTask(id, body.title ?? `${spec.place.name}`, spec).catch(tooMany);
+    await agents.audit(id, "person", "create_monitoring_task", task.id);
+    res.status(201).json(ok(view(task)));
   }));
   r.put("/agents/tasks/:id", handler(async (req, res) => {
     const [session, id] = [needSession(req), uuid(req.params.id)];
     const { spec, ...change } = parse(taskChange, req.body, "invalid_task");
-    const task = await agents.updateTask(session, id, { ...change, ...(spec === undefined ? {} : { spec: readTask(spec) }) });
+    const task = await agents.updateTask(session, id, { ...change, ...(spec === undefined ? {} : { spec: readTask(spec) }) }).catch(tooMany);
     if (!task) throw new HttpError(404, "task_not_found", "This task was not found, or it has ended.");
     await agents.audit(session, "person", "update_monitoring_task", id, change);
     res.json(ok(view(task)));

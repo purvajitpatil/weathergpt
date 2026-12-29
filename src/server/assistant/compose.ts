@@ -229,7 +229,7 @@ export function composeAnswer({ u, data, runs, units }: ComposeInput): ChatAnswe
       const o = ok("analyzeOutdoorRisk")?.assessment;
       if (!o || o.rating === null) { lines.push(t("noWeather", { place })); break; }
       lines.push(`${t("outdoor")}, ${place}: **${t(`rating_${o.rating}` as Phrase)}**${o.limiters.length && lang === "en" ? ` (${o.limiters.join(", ")})` : ""}.`);
-      if (o.bestWindow) lines.push(`${t("bestTime")}: **${o.bestWindow.start.slice(11, 16)} – ${String((Number(o.bestWindow.end.slice(11, 13)) + 1) % 24).padStart(2, "0")}:00**.`);
+      if (o.bestWindow) lines.push(`${t("bestTime")}: **${o.bestWindow.start.slice(11, 16)} – ${o.bestWindow.end.slice(11, 16)}**.`);
       if (w) rain(w, t(FAST_CHECKS[bucket] ?? (bucket as Phrase)));
       disclaimer = o.note;
       break;

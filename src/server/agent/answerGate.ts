@@ -53,8 +53,16 @@ export class AnswerGate {
     if (DOSE.test(sentence)) return this.drop("agronomic_dose", "A sentence that named a dose was removed.");
     const referenced = this.runs().some((r) => r.name === "search_knowledge" && r.status === "ok");
     if (this.warnings().length === 0 && !referenced && WARNING_CLAIM.test(sentence) && !/\bno\b|\bnot\b|\bcannot\b|\bif\b/i.test(sentence)) return this.drop("invented_warning", "A sentence about an official warning that is not active was removed.");
+    if (this.wrongLevel(sentence)) return this.drop("wrong_warning_level", "A sentence that gave an active warning another level was removed.");
     this.text += sentence;
     return sentence;
+  }
+  /** A yellow warning must not become a red one. Colours that the sources use themselves are fine, and so are watches for a level. */
+  private wrongLevel(sentence: string): boolean {
+    const active = new Set(this.warnings().map((w) => w.severity));
+    if (active.size === 0 || /\bno\b|\bnot\b|\bcannot\b|\bif\b/i.test(sentence) || this.runs().some((r) => r.name.endsWith("_monitoring_task"))) return false;
+    const source = JSON.stringify(this.evidence()).toLowerCase();
+    return [...sentence.matchAll(/\b(red|orange|yellow)\s+(?:alert|warning)/gi)].some(([phrase, level]) => !active.has(level.toLowerCase()) && !source.includes(phrase.toLowerCase()));
   }
   private drop(type: string, description: string): string { this.issue(type, description); return ""; }
   private issue(type: string, description: string) { this.issues.push({ type, description, severity: "error" }); }

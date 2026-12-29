@@ -1,0 +1,10 @@
+[run]
+# What the services run. Downloading and training are run by hand and are described in docs/ML_MODEL_EVALUATION.md.
+source = .
+omit =
+    test_*.py
+    pipeline/*
+    fetch_power.py
+    train40.py
+    train_anomaly.py
+    train_hazards.py

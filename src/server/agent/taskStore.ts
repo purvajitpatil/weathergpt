@@ -28,7 +28,9 @@ export interface Approval { id: string; sessionId: string; executionId?: string;
 export interface NotificationEvent { taskId: string; key: string; title: string; body: string; delivered: boolean; createdAt: string }
 
 export const MAX_TASKS = 20;
-export class TooManyTasks extends Error {}
+export class TooManyTasks extends Error {
+  constructor() { super(`One person can have ${MAX_TASKS} open monitoring tasks.`); }
+}
 
 const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : undefined);
 const toTask = (r: any): Task => ({
@@ -57,7 +59,7 @@ export class AgentStore {
     if (!db.isConnected()) {
       const same = approvalId && [...this.tasks.values()].find((t) => t.approvalId === approvalId);
       if (same) return same;
-      if ([...this.tasks.values()].filter((t) => t.sessionId === sessionId && ["active", "paused"].includes(t.status)).length >= MAX_TASKS) throw new TooManyTasks();
+      if (this.openTasks(sessionId) >= MAX_TASKS) throw new TooManyTasks();
       this.tasks.set(task.id, task);
       return task;
     }
@@ -78,6 +80,8 @@ export class AgentStore {
     });
   }
 
+  private openTasks(sessionId: string): number { return [...this.tasks.values()].filter((t) => t.sessionId === sessionId && ["active", "paused"].includes(t.status)).length; }
+
   async listTasks(sessionId: string): Promise<Task[]> {
     if (db.isConnected()) return (await rows("SELECT * FROM agent_tasks WHERE session_id = $1 ORDER BY created_at DESC LIMIT 100", [sessionId])).map(toTask);
     return [...this.tasks.values()].filter((t) => t.sessionId === sessionId).reverse().slice(0, 100);
@@ -92,17 +96,24 @@ export class AgentStore {
   /** Pause, resume, or a changed specification. A finished task cannot be woken up again. */
   async updateTask(sessionId: string, id: string, change: { status?: "active" | "paused"; spec?: TaskSpec; title?: string }, now = Date.now()): Promise<Task | null> {
     const next = change.status === "active" || change.spec ? new Date(now).toISOString() : null;
-    if (db.isConnected()) {
-      const r = await rows(
+    if (db.isConnected()) return db.transaction(async (c: PoolClient) => {
+      // A failed task does not count as open. Starting it again must not pass the limit.
+      if (change.status) {
+        await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`tasks:${sessionId}`]);
+        const open = await c.query("SELECT count(*)::int AS n FROM agent_tasks WHERE session_id = $1 AND status IN ('active', 'paused') AND EXISTS (SELECT 1 FROM agent_tasks WHERE id = $2 AND session_id = $1 AND status = 'failed')", [sessionId, id]);
+        if (open.rows[0].n >= MAX_TASKS) throw new TooManyTasks();
+      }
+      const r = await c.query(
         `UPDATE agent_tasks SET status = COALESCE($3, status), spec = COALESCE($4, spec), title = COALESCE($5, title), expires_at = COALESCE($6, expires_at),
            next_run_at = COALESCE($7, next_run_at), state = CASE WHEN $4::jsonb IS NULL THEN state ELSE '{}'::jsonb END, failures = 0, lease_until = NULL, updated_at = NOW()
          WHERE id = $1 AND session_id = $2 AND status IN ('active', 'paused', 'failed') RETURNING *`,
         [id, sessionId, change.status ?? null, change.spec ? JSON.stringify(change.spec) : null, change.title ?? null, change.spec?.expiresAt ?? null, next]
       );
-      return r.map(toTask)[0] ?? null;
-    }
+      return r.rows.map(toTask)[0] ?? null;
+    });
     const t = this.tasks.get(id);
     if (!t || t.sessionId !== sessionId || !["active", "paused", "failed"].includes(t.status)) return null;
+    if (change.status && t.status === "failed" && this.openTasks(sessionId) >= MAX_TASKS) throw new TooManyTasks();
     Object.assign(t, { status: change.status ?? t.status, spec: change.spec ?? t.spec, title: change.title ?? t.title, expiresAt: change.spec?.expiresAt ?? t.expiresAt, nextRunAt: next ?? t.nextRunAt, failures: 0, leaseUntil: undefined }, change.spec ? { state: {} } : {});
     return t;
   }
@@ -186,12 +197,12 @@ export class AgentStore {
   async updateExecution(id: string, change: { status?: ExecutionStatus; detail?: ExecutionDetail; agent?: string }): Promise<void> {
     const done = !!change.status && FINISHED.includes(change.status);
     if (db.isConnected()) {
-      await db.query("UPDATE agent_executions SET status = COALESCE($2, status), detail = detail || $3::jsonb, agent = COALESCE($4, agent), updated_at = NOW(), completed_at = CASE WHEN $5 THEN NOW() ELSE NULL END WHERE id = $1",
+      await db.query("UPDATE agent_executions SET status = COALESCE($2, status), detail = detail || $3::jsonb, agent = COALESCE($4, agent), updated_at = NOW(), completed_at = CASE WHEN $5 THEN NOW() WHEN $2::varchar IS NULL THEN completed_at ELSE NULL END WHERE id = $1",
         [id, change.status ?? null, JSON.stringify(change.detail ?? {}), change.agent ?? null, done]);
       return;
     }
     const e = this.executions.get(id);
-    if (e) Object.assign(e, { status: change.status ?? e.status, agent: change.agent ?? e.agent, detail: { ...e.detail, ...change.detail }, updatedAt: Date.now(), completedAt: done ? new Date().toISOString() : undefined });
+    if (e) Object.assign(e, { status: change.status ?? e.status, agent: change.agent ?? e.agent, detail: { ...e.detail, ...change.detail }, updatedAt: Date.now(), completedAt: done ? new Date().toISOString() : change.status ? undefined : e.completedAt });
   }
   async getExecution(sessionId: string, id: string): Promise<Execution | null> {
     if (db.isConnected()) return (await rows("SELECT * FROM agent_executions WHERE id = $1 AND session_id = $2", [id, sessionId])).map(toExecution)[0] ?? null;

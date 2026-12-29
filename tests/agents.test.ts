@@ -400,6 +400,25 @@ describe("the background worker", () => {
     for (let i = 0; i < MAX_TASKS; i++) await store.createTask("s", "x", rain());
     await expect(store.createTask("s", "x", rain())).rejects.toBeInstanceOf(TooManyTasks);
   });
+
+  it("counts a failed task again when it is started again", async () => {
+    const { store } = make(good);
+    const first = await store.createTask("s", "x", rain());
+    first.status = "failed";
+    for (let i = 0; i < MAX_TASKS; i++) await store.createTask("s", "x", rain());
+    await expect(store.updateTask("s", first.id, { status: "active" })).rejects.toBeInstanceOf(TooManyTasks);
+    expect((await store.getTask("s", first.id))!.status).toBe("failed");
+  });
+
+  it("keeps the end time of a run when only its details change", async () => {
+    const { store } = make(good);
+    const e = await store.startExecution({ sessionId: "s", agent: "weather", trigger: "chat", request: "q" });
+    await store.updateExecution(e.id, { status: "completed" });
+    await store.updateExecution(e.id, { detail: { response: "r" } });
+    expect((await store.getExecution("s", e.id))!.completedAt).toBeTruthy();
+    await store.updateExecution(e.id, { status: "running" });
+    expect((await store.getExecution("s", e.id))!.completedAt).toBeUndefined();
+  });
 });
 
 describe("the answer gate", () => {
@@ -412,6 +431,13 @@ describe("the answer gate", () => {
     expect(pass("Expect 41 degrees. Chance of rain is 90 percent. कल 41 डिग्री। It is 24 degrees.", [weather]).out.trim()).toBe("It is 24 degrees.");
     expect(pass("It is completely safe to swim. It is 24 °C.", [weather]).types).toEqual(["fabricated_certainty"]);
     expect(pass("An official red warning has been issued for the city.", [weather]).types).toEqual(["invented_warning"]);
+  });
+  it("does not let an active warning be given another colour", () => {
+    const yellow = run("get_weather_warnings", { alerts: [{ title: "Thunderstorm in Pune", severity: "yellow", description: "Lightning is likely." }] });
+    expect(pass("A red warning is active for Pune. Stay inside.", [weather, yellow])).toEqual({ out: " Stay inside.", types: ["wrong_warning_level"] });
+    expect(pass("A yellow warning is active for Pune. There is no red alert.", [weather, yellow]).types).toEqual([]);
+    const own = run("get_weather_warnings", { alerts: [{ title: "Red alert for heavy rain", severity: "orange" }] });
+    expect(pass("The authority calls it a red alert.", [own]).types).not.toContain("wrong_warning_level");
   });
   it("leaves out our own names of codes", () => {
     expect(pass("The rain model (ml_derived_risk) says it is 24.3 °C (warm).", [weather]).out).toBe("The rain model says it is 24.3 °C (warm).");

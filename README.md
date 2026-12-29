@@ -270,7 +270,8 @@ pip install -r ai/requirements.txt pytest && npm run test:ai
 The browser tests go through the whole journey, from allowing the location to a favourite that is still there after a
 reload, and cover refused permissions, failing sources, offline use and phone width. They use fixed provider answers, so
 they need no outside service. Tests that need PostgreSQL and Redis are skipped unless you name them; see
-[Testing](docs/TESTING.md). CI runs everything and builds the Docker images.
+[Testing](docs/TESTING.md). CI runs everything, builds the Docker images, and fails when line coverage falls below 74 % for
+the server, 90 % for the AI service or 75 % for the model services.
 
 ## Deployment
 

@@ -17,3 +17,4 @@ ml/data/power/
 test-results/
 playwright-report/
 *.rdb
+.coverage
