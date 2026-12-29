@@ -333,7 +333,7 @@ If you add a data source, state its terms in [Outside services](docs/API_PROVIDE
 
 ## Licence and credits
 
-Private: a prototype for the Smart India Hackathon. There is no open-source licence, so ask the owner before reusing the code.
+A prototype for the Smart India Hackathon. The code is public to read, but there is no open-source licence, so ask the owner before reusing it.
 
 Weather data by [Open-Meteo](https://open-meteo.com/) and [MET Norway](https://api.met.no/) (CC BY 4.0). Map data ©
 OpenStreetMap contributors (ODbL), map by OpenFreeMap. Satellite pictures and history by NASA. Radar by RainViewer.
