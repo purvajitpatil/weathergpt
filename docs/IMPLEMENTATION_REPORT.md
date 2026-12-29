@@ -10,7 +10,7 @@ State of 28 December 2026. The last section says what is **not** done.
 | 2 Interface | Done | Nine main pages, 8 languages, light and dark, phone and desktop |
 | 3 Language model | Done. The real model (gpt-oss-120b on Groq) answers on the public site | [LLM_INTEGRATION.md](LLM_INTEGRATION.md) |
 | 4 LangGraph | Done, state in PostgreSQL | [AGENTIC_WORKFLOWS.md](AGENTIC_WORKFLOWS.md) |
-| 5 Tools and evidence check | Done, 28 tools | `src/server/agent/tools.ts` |
+| 5 Tools and evidence check | Done, 27 tools | `src/server/agent/tools.ts` |
 | 6 Monitoring | Done | As phase 4 |
 | 7 Training data | Done, real forecasts and measurements | [ML_DATA_PIPELINE.md](ML_DATA_PIPELINE.md) |
 | 8 Trained models | Six models, all passed their gate | [ML_MODEL_EVALUATION.md](ML_MODEL_EVALUATION.md) |

@@ -38,7 +38,7 @@
 | **World map** | Flat map or globe. Temperature, rain, clouds, wind, humidity, pressure and air quality. Radar for the past two hours, NASA satellite pictures, warning areas, disaster events. Click anywhere for the weather there |
 | **Air quality** | US AQI and six pollutants from a model. Measured values from nearby stations with a free OpenAQ key |
 | **Warnings** | Official warnings with issuer, area, times, instructions and a link to the original. Disaster events worldwide, kept apart from warnings |
-| **AI assistant** | An open language model (gpt-oss) with 28 weather tools. Ask in 8 languages, typed or spoken. Every number is looked up, and the sources are listed |
+| **AI assistant** | An open language model (gpt-oss) with 27 weather tools. Ask in 8 languages, typed or spoken. Every number is looked up, and the sources are listed |
 | **My Agents** | "Tell me if rain is likely in Pune tomorrow evening": the app shows the exact terms, you approve, it checks in the background |
 | **Trained models** | Rain, heavy rain, strong wind, temperature correction, confidence and unusual temperatures, tested against the forecast at stations they had never seen |
 | **Decisions** | Weather along a trip at the time you pass, field advice for 8 crops, the best time for sport or a walk, up to five places compared |
