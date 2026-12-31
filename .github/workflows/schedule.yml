@@ -22,10 +22,21 @@ jobs:
     timeout-minutes: 5
     env:
       API: https://weathergpt-api-wrcm.onrender.com
+      SITE: https://weathergpt-azure-mu.vercel.app
     steps:
       - name: Wake the server
-        run: curl --silent --show-error --fail --output /dev/null --max-time 120 --retry 4 --retry-delay 15 --retry-all-errors "$API/api/v1/health"
+        run: |
+          for try in 1 2 3; do
+            for url in "$API" "$SITE"; do
+              echo "== $try $url"
+              curl --silent --max-time 45 --dump-header head.txt --output body.txt --write-out '%{http_code} %{time_total}s\n' "$url/api/v1/health" || true
+              grep -iE '^(server|cf-ray|cf-mitigated|x-render|rndr|retry-after|x-vercel-id|x-vercel-error)' head.txt || true
+              head -c 300 body.txt; echo
+              sleep 10
+            done
+          done
       - name: Run the checks
+        if: github.ref == 'refs/heads/master'
         run: |
           TOKEN=$(curl --silent --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=weathergpt-schedule" | jq -r .value)
           echo "::add-mask::$TOKEN"
