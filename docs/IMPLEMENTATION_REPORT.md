@@ -72,9 +72,9 @@ Every variable is explained in `.env.example`. Migrations run at start (`npm run
 ## Known limits
 
 - **Free hosting.** Services sleep after 15 minutes; the first question after a pause can take a minute or more. Checks of
-  watches depend on GitHub's schedule. In its first
-  eleven and a half hours GitHub started it by itself **only once** instead of about 23 times. That one run woke the sleeping
-  server and checked the watches. Otherwise they are checked when somebody opens the site. Do not rely on it for safety.
+  watches depend on GitHub's schedule. GitHub starts
+  it by itself about three times a day instead of 48, and on 30 and 31 December Render refused to start the sleeping server
+  for three runs in a row. Between runs, watches are checked when somebody opens the site. Do not rely on it for safety.
 - **Language model.** The free plan allows about 100 requests a day for all visitors together. After that the rule-based
   assistant answers and says so.
 - **Database.** Neon's free plan holds 1 GB and makes no backups of its own beyond a short history. Export what must not be lost.
