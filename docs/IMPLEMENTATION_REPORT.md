@@ -40,7 +40,7 @@ No test was deleted or switched off.
 | Real language model through the website | Questions in English and Hindi about rain, a walk and a trip were answered with tool data, in about 5 to 15 seconds with all services awake |
 | A watch asked for in a sentence | Proposed with exact terms, started after approval, checked against a fresh forecast. Another session could not touch it |
 | Trained models | All six loaded, predictions from the GFS run of the same day |
-| GitHub schedule | Started by hand, accepted by its signed token, warnings, rules and watches checked |
+| GitHub schedule | Accepted by its signed token, by hand and once by itself (29 December, 04:58 UTC). Warnings, rules and watches checked |
 | Move to Neon | Tables created on PostgreSQL 18 and the old chats, runs and watches copied; an earlier chat and a running watch were still there |
 | Private endpoints without a key or session | Refused with 401 |
 | Open-Meteo | Refused our server's shared address. MET Norway answered, so the comparison of forecast models was unavailable |
@@ -72,8 +72,9 @@ Every variable is explained in `.env.example`. Migrations run at start (`npm run
 ## Known limits
 
 - **Free hosting.** Services sleep after 15 minutes; the first question after a pause can take a minute or more. Checks of
-  watches depend on GitHub's schedule. **In its first three hours GitHub did not start it once**, so a watch was checked on
-  time while somebody was on the site, and not at all while nobody was. Do not rely on it for safety.
+  watches depend on GitHub's schedule. GitHub starts
+  it by itself about three times a day instead of 48, and on 30 and 31 December Render refused to start the sleeping server
+  for three runs in a row. Between runs, watches are checked when somebody opens the site. Do not rely on it for safety.
 - **Language model.** The free plan allows about 100 requests a day for all visitors together. After that the rule-based
   assistant answers and says so.
 - **Database.** Neon's free plan holds 1 GB and makes no backups of its own beyond a short history. Export what must not be lost.

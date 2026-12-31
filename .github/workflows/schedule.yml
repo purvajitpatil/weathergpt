@@ -19,12 +19,27 @@ jobs:
     # A copy of this repository has no server of its own.
     if: github.repository == 'purvajitpatil/weathergpt'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       API: https://weathergpt-api-wrcm.onrender.com
+      SITE: https://weathergpt-azure-mu.vercel.app
     steps:
+      # Render sometimes answers 502 at once and leaves the server asleep, for reasons it does not tell. The same request
+      # through the website comes from another network. What was answered is printed, so that a failure can be explained.
       - name: Wake the server
-        run: curl --silent --show-error --fail --output /dev/null --max-time 120 --retry 4 --retry-delay 15 --retry-all-errors "$API/api/v1/health"
+        run: |
+          end=$((SECONDS + 240))
+          while [ $SECONDS -lt $end ]; do
+            for url in "$API" "$SITE"; do
+              code=$(curl --silent --show-error --max-time 60 --dump-header head.txt --output /dev/null --write-out '%{http_code}' "$url/api/v1/health" || true)
+              echo "$(date -u +%T) $url $code"
+              if [ "$code" = 200 ]; then exit 0; fi
+              grep -iE '^(cf-ray|cf-mitigated|x-render|rndr-id|retry-after|x-vercel-error)' head.txt || true
+              sleep 10
+            done
+          done
+          echo "::error::The host did not start the server for four minutes."
+          exit 1
       - name: Run the checks
         run: |
           TOKEN=$(curl --silent --fail -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=weathergpt-schedule" | jq -r .value)
